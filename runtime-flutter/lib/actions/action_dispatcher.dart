@@ -226,9 +226,11 @@ class ActionDispatcher {
         break;
 
       case 'command':
-        if (actionConfig is Map && onCommand != null) {
-          final cmd = actionConfig['command']?.toString() ?? '';
-          final params = actionConfig['params'] is Map
+        if (onCommand != null) {
+          final cmd = actionConfig is String
+              ? actionConfig
+              : (actionConfig is Map ? actionConfig['command']?.toString() ?? '' : '');
+          final params = (actionConfig is Map && actionConfig['params'] is Map)
               ? Map<String, dynamic>.from(actionConfig['params'] as Map)
               : <String, dynamic>{};
           await onCommand!(cmd, params);

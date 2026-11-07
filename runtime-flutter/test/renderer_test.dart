@@ -323,5 +323,85 @@ void main() {
       expect(find.text('Assets'), findsOneWidget);
       expect(find.text('Cash'), findsOneWidget);
     });
+
+    testWidgets('Card and Chip render with click handling', (tester) async {
+      String? executedCommand;
+      const doc = UidlDocument(
+        version: '1.0.0',
+        id: 'card-chip-screen',
+        name: 'Cards and Chips',
+        root: UidlNode(
+          id: 'root',
+          type: 'Column',
+          children: [
+            UidlNode(
+              id: 'card_1',
+              type: 'Card',
+              props: {
+                'payload': 'card_clicked',
+              },
+              events: {
+                'onClick': {
+                  'command': 'select_card',
+                },
+              },
+              children: [
+                UidlNode(
+                  id: 'card_text',
+                  type: 'Text',
+                  props: {'value': 'Card Title'},
+                ),
+              ],
+            ),
+            UidlNode(
+              id: 'chip_1',
+              type: 'Chip',
+              props: {
+                'label': 'Discount',
+                'value': 'chip_val',
+              },
+              events: {
+                'onClick': {
+                  'command': 'select_chip',
+                },
+              },
+            ),
+            UidlNode(
+              id: 'btn_outline',
+              type: 'Button',
+              props: {
+                'label': 'Outlined',
+                'variant': 'outline',
+              },
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: doc,
+              onCommand: (command, params) async {
+                executedCommand = command;
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Card Title'), findsOneWidget);
+      expect(find.text('Discount'), findsOneWidget);
+      expect(find.text('Outlined'), findsOneWidget);
+
+      await tester.tap(find.text('Card Title'));
+      await tester.pump();
+      expect(executedCommand, 'select_card');
+
+      await tester.tap(find.text('Discount'));
+      await tester.pump();
+      expect(executedCommand, 'select_chip');
+    });
   });
 }

@@ -79,9 +79,7 @@ class SseStreamAdapter {
               cancelOnError: true,
             );
 
-        controller.onCancel = () {
-          subscription.cancel();
-        };
+        controller.onCancel = subscription.cancel;
       } catch (e) {
         if (!controller.isClosed) {
           controller.addError(e);

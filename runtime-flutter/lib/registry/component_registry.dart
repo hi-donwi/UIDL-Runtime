@@ -79,16 +79,48 @@ class ComponentRegistry {
       final color = ThemeResolver.parseColor(props['backgroundColor'] ?? node.style?['backgroundColor']);
       final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']);
       final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin']);
+      final width = (props['width'] is num) ? (props['width'] as num).toDouble() : null;
+      final height = (props['height'] is num) ? (props['height'] as num).toDouble() : null;
+      final borderRadiusVal = (props['borderRadius'] is num)
+          ? (props['borderRadius'] as num).toDouble()
+          : (node.style?['borderRadius'] is num ? (node.style!['borderRadius'] as num).toDouble() : null);
+      final borderColor = ThemeResolver.parseColor(props['borderColor'] ?? node.style?['borderColor']);
+      final borderWidth = (props['borderWidth'] is num)
+          ? (props['borderWidth'] as num).toDouble()
+          : (node.style?['borderWidth'] is num ? (node.style!['borderWidth'] as num).toDouble() : 1.0);
 
-      return Container(
+      BoxDecoration? decoration;
+      if (borderRadiusVal != null || borderColor != null) {
+        decoration = BoxDecoration(
+          color: color,
+          borderRadius: borderRadiusVal != null ? BorderRadius.circular(borderRadiusVal) : null,
+          border: borderColor != null ? Border.all(color: borderColor, width: borderWidth) : null,
+        );
+      }
+
+      Widget content = Container(
         key: ValueKey(node.id),
-        color: color,
+        width: width,
+        height: height,
+        color: decoration == null ? color : null,
+        decoration: decoration,
         padding: padding,
         margin: margin,
         child: children.isNotEmpty
             ? (children.length == 1 ? children.first : Column(children: children))
             : null,
       );
+
+      if (props.containsKey('onClick') || (node.events?.containsKey('onClick') ?? false)) {
+        content = InkWell(
+          key: ValueKey('${node.id}_inkwell'),
+          borderRadius: borderRadiusVal != null ? BorderRadius.circular(borderRadiusVal) : null,
+          onTap: () => onEvent('onClick', props['payload'] ?? props['value']),
+          child: content,
+        );
+      }
+
+      return content;
     });
 
     register('Text', (context, node, props, children, onEvent) {
@@ -102,11 +134,38 @@ class ComponentRegistry {
     });
 
     register('Button', (context, node, props, children, onEvent) {
-      final label = props['label']?.toString() ?? props['text']?.toString() ?? 'Button';
+      final label = props['label']?.toString() ?? props['text']?.toString() ?? (children.isEmpty ? 'Button' : null);
+      final variant = props['variant']?.toString().toLowerCase();
+      final childWidget = children.isNotEmpty
+          ? (children.length == 1 ? children.first : Row(mainAxisSize: MainAxisSize.min, children: children))
+          : (label != null ? Text(label) : const SizedBox.shrink());
+
+      void onPressed() => onEvent('onClick', props['payload'] ?? props['value']);
+
+      if (variant == 'outline' || variant == 'outlined') {
+        return OutlinedButton(
+          key: ValueKey(node.id),
+          onPressed: onPressed,
+          child: childWidget,
+        );
+      } else if (variant == 'text') {
+        return TextButton(
+          key: ValueKey(node.id),
+          onPressed: onPressed,
+          child: childWidget,
+        );
+      } else if (variant == 'tonal') {
+        return FilledButton.tonal(
+          key: ValueKey(node.id),
+          onPressed: onPressed,
+          child: childWidget,
+        );
+      }
+
       return FilledButton(
         key: ValueKey(node.id),
-        onPressed: () => onEvent('onClick'),
-        child: Text(label),
+        onPressed: onPressed,
+        child: childWidget,
       );
     });
 
@@ -300,7 +359,9 @@ class ComponentRegistry {
           return RadioListTile<String>(
             title: Text(option['label']?.toString() ?? value),
             value: value,
+            // ignore: deprecated_member_use
             groupValue: groupValue,
+            // ignore: deprecated_member_use
             onChanged: (v) => onEvent('onChange', v),
           );
         }).toList(),
@@ -357,7 +418,69 @@ class ComponentRegistry {
     });
 
     register('Panel', (context, node, props, children, onEvent) {
-      return Card(key: ValueKey(node.id), child: _childColumn(children));
+      final elevation = (props['elevation'] is num) ? (props['elevation'] as num).toDouble() : null;
+      final color = ThemeResolver.parseColor(props['backgroundColor'] ?? props['color'] ?? node.style?['backgroundColor']);
+      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin']);
+      final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']);
+
+      Widget content = _childColumn(children);
+      if (padding != null) {
+        content = Padding(padding: padding, child: content);
+      }
+
+      return Card(
+        key: ValueKey(node.id),
+        elevation: elevation,
+        color: color,
+        margin: margin,
+        child: content,
+      );
+    });
+
+    register('Card', (context, node, props, children, onEvent) {
+      final elevation = (props['elevation'] is num) ? (props['elevation'] as num).toDouble() : null;
+      final color = ThemeResolver.parseColor(props['backgroundColor'] ?? props['color'] ?? node.style?['backgroundColor']);
+      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin']);
+      final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']) ?? const EdgeInsets.all(12);
+      final borderRadiusVal = (props['borderRadius'] is num)
+          ? (props['borderRadius'] as num).toDouble()
+          : (node.style?['borderRadius'] is num ? (node.style!['borderRadius'] as num).toDouble() : 12.0);
+
+      Widget content = Padding(
+        padding: padding,
+        child: _childColumn(children),
+      );
+
+      if (props.containsKey('onClick') || (node.events?.containsKey('onClick') ?? false)) {
+        content = InkWell(
+          key: ValueKey('${node.id}_inkwell'),
+          borderRadius: BorderRadius.circular(borderRadiusVal),
+          onTap: () => onEvent('onClick', props['payload'] ?? props['value']),
+          child: content,
+        );
+      }
+
+      return Card(
+        key: ValueKey(node.id),
+        elevation: elevation,
+        color: color,
+        margin: margin,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(borderRadiusVal),
+        ),
+        child: content,
+      );
+    });
+
+    register('Chip', (context, node, props, children, onEvent) {
+      final label = props['label']?.toString() ?? props['value']?.toString() ?? props['text']?.toString() ?? '';
+      final color = ThemeResolver.parseColor(props['backgroundColor'] ?? props['color'] ?? node.style?['backgroundColor']);
+      return ActionChip(
+        key: ValueKey(node.id),
+        label: Text(label),
+        backgroundColor: color,
+        onPressed: () => onEvent('onClick', props['value'] ?? label),
+      );
     });
 
     register('Popover', (context, node, props, children, onEvent) {
@@ -716,6 +839,14 @@ class ComponentRegistry {
       'email': Icons.email,
       'phone': Icons.phone,
       'location_on': Icons.location_on,
+      'place': Icons.place,
+      'storefront': Icons.storefront,
+      'radar': Icons.radar,
+      'sensors': Icons.sensors,
+      'qr_code': Icons.qr_code,
+      'directions': Icons.directions,
+      'navigation': Icons.navigation,
+      'discount': Icons.discount,
       'notifications': Icons.notifications,
       'favorite': Icons.favorite,
       'favorite_border': Icons.favorite_border,
