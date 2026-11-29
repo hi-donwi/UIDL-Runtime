@@ -156,6 +156,36 @@ describe("DataTable cell rendering — ListCell parity", () => {
     expect(status.className).toMatch(/green/);
   });
 
+  it("sizes, wraps and hides columns from the column's own layout fields", () => {
+    const doc = listDocument();
+    const props = doc.root.props as { columns: Array<Record<string, unknown>> };
+    props.columns = props.columns.map((column) => {
+      if (column.key === "name") return { ...column, width: "16rem", wrap: true };
+      if (column.key === "date") return { ...column, width: "12rem; color: red", hideBelow: "md" };
+      if (column.key === "status") return { ...column, hideBelow: "xl" };
+      return column;
+    });
+    const { container } = render(
+      <UIDocumentRenderer document={doc} dataSources={doc.dataSources} stateStore={createDocumentState({}).getState()} />,
+    );
+    const cols = Array.from(container.querySelectorAll("col"));
+    // The index column comes first, then the document's columns in order.
+    expect(cols[1].style.width).toBe("16rem");
+    expect(cols[2].style.width).toBe("");
+    expect(cols[2].className).toBe("hidden md:table-column");
+    expect(cols[4].className).toBe("");
+
+    const name = screen.getByText("Sales Order 001");
+    expect(name.className).toContain("whitespace-normal");
+    expect(name.className).not.toContain("truncate");
+
+    const dateHeader = screen.getByRole("columnheader", { name: "Date" });
+    expect(dateHeader.className).toContain("hidden md:table-cell");
+    expect(screen.getByText(/31 Agu|31 Agt|Agu 31|31\/08\/2026/).closest("td")?.className).toContain("hidden md:table-cell");
+    // An unknown breakpoint is ignored rather than hiding the column everywhere.
+    expect(screen.getByRole("columnheader", { name: "Status" }).className).not.toContain("hidden");
+  });
+
   it("right-aligns the numeric column without the document asking", () => {
     renderList();
     const cell = screen.getByText(/Rp\s?1\.500\.000/).closest("td");

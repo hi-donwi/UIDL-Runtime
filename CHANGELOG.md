@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-11-29
+
+### Added
+- Add optional `DataTableColumn.width`, a CSS length that fixes a column's width while columns
+  without one share the rest. Values that are not a plain length are ignored.
+- Add optional `DataTableColumn.wrap`, which wraps long cell text instead of truncating it.
+- Add optional `DataTableColumn.hideBelow` (`sm`, `md`, `lg`), which hides a column on narrower
+  viewports so a phone keeps the columns that identify the row.
+- Export the `DataTableBreakpoint` type.
+
 ## [0.1.17] - 2026-11-28
 
 ### Added

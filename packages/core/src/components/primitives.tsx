@@ -716,7 +716,44 @@ export interface DataTableColumn {
    * status colours, which stay the fallback. An unknown colour renders gray.
    */
   statusColors?: Record<string, BadgeColor>;
+  /**
+   * Fixed width of this column as a CSS length (`8rem`, `120px`, `12ch`, `20%`). Columns
+   * without a width share what is left equally. Anything that is not a plain length is
+   * ignored, so a document cannot inject other CSS through this field.
+   */
+  width?: string;
+  /** Wrap long cell text onto more lines instead of truncating it with an ellipsis. */
+  wrap?: boolean;
+  /**
+   * Hide this column below a viewport breakpoint (`sm` 40rem, `md` 48rem, `lg` 64rem), so a
+   * narrow screen keeps the columns that identify the row instead of squeezing every column.
+   */
+  hideBelow?: DataTableBreakpoint;
 }
+
+export type DataTableBreakpoint = "sm" | "md" | "lg";
+
+const DATA_TABLE_WIDTH = /^(?:\d+(?:\.\d+)?|\.\d+)(?:rem|em|px|ch|%)$/;
+
+/** A column's width when it is a plain CSS length, otherwise undefined. */
+function dataTableColumnWidth(width: unknown): string | undefined {
+  return typeof width === "string" && DATA_TABLE_WIDTH.test(width.trim()) ? width.trim() : undefined;
+}
+
+// Literal class names, so the stylesheet build keeps every breakpoint variant.
+const HIDE_BELOW_COL: Record<DataTableBreakpoint, string> = {
+  sm: "hidden sm:table-column",
+  md: "hidden md:table-column",
+  lg: "hidden lg:table-column",
+};
+const HIDE_BELOW_CELL: Record<DataTableBreakpoint, string> = {
+  sm: "hidden sm:table-cell",
+  md: "hidden md:table-cell",
+  lg: "hidden lg:table-cell",
+};
+
+const hideBelowOf = (column: DataTableColumn): DataTableBreakpoint | undefined =>
+  column.hideBelow && column.hideBelow in HIDE_BELOW_CELL ? column.hideBelow : undefined;
 
 export type { DataTableAction, DataTableActionPresentation } from "./DataTableRowActions";
 
@@ -848,7 +885,17 @@ export function DataTable({
         >
           <colgroup>
             {showIndex && <col style={{ width: indexColumnWidth }} />}
-            {columns.map((column) => <col key={column.key} />)}
+            {columns.map((column) => {
+              const width = dataTableColumnWidth(column.width);
+              const hideBelow = hideBelowOf(column);
+              return (
+                <col
+                  key={column.key}
+                  className={hideBelow ? HIDE_BELOW_COL[hideBelow] : undefined}
+                  style={width ? { width } : undefined}
+                />
+              );
+            })}
             {rowActions.length > 0 && <col />}
           </colgroup>
           <thead className="sticky top-0 z-10 bg-white text-gray-700 dark:bg-gray-890 dark:text-gray-400">
@@ -867,6 +914,7 @@ export function DataTable({
                     "h-row-mid min-w-0 border-b border-gray-200 text-start font-normal truncate dark:border-gray-800",
                     alignOf(column) === "right" && "text-end",
                     alignOf(column) === "center" && "text-center",
+                    hideBelowOf(column) && HIDE_BELOW_CELL[hideBelowOf(column) as DataTableBreakpoint],
                   )}
                   style={insetsForGridTrack(index)}
                 >
@@ -925,7 +973,10 @@ export function DataTable({
                     const text = formatCellValue(raw, column.format, cellOptions);
                     const content = column.format === "status" && text
                       ? <Badge label={text} color={statusColor(text, column.statusColors)} variant="pill" />
-                      : <span className="block truncate" title={text}>{text}</span>;
+                      : column.wrap
+                        ? <span className="block whitespace-normal break-words py-2">{text}</span>
+                        : <span className="block truncate" title={text}>{text}</span>;
+                    const hideBelow = hideBelowOf(column);
                     return (
                       <td
                         key={column.key}
@@ -934,6 +985,7 @@ export function DataTable({
                           rowSeparatorClass,
                           alignOf(column) === "right" && "text-end",
                           alignOf(column) === "center" && "text-center",
+                          hideBelow && HIDE_BELOW_CELL[hideBelow],
                         )}
                         style={insetsForGridTrack(cellIndex)}
                       >

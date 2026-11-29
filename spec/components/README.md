@@ -79,6 +79,25 @@ keys are display labels, so a document in another language colours its own words
 runtime change. This contract describes the current reference runtime; other renderers may
 implement it as their DataTable adapters are brought to parity.
 
+## Reference-runtime component contract: `DataTable` column layout
+
+A fixed-layout `DataTable` shares its width equally between columns, which truncates long
+text in a narrow column and wastes space in a short one. A column may shape its own layout:
+
+```json
+{ "key": "email", "label": "Email", "width": "16rem", "wrap": true, "hideBelow": "md" }
+```
+
+- `width` fixes the column to a CSS length: a number followed by `rem`, `em`, `px`, `ch` or
+  `%`. Columns without a width share the remaining space equally. Any other value is ignored.
+- `wrap: true` wraps long cell text onto more lines instead of truncating it with an ellipsis;
+  the row grows to fit.
+- `hideBelow` is `sm` (40rem), `md` (48rem) or `lg` (64rem). The column, its header and its
+  cells are hidden while the viewport is narrower than that breakpoint.
+
+This contract describes the current reference runtime; other renderers may implement it as
+their DataTable adapters are brought to parity.
+
 ## Reference-runtime contract: runtime messages
 
 Some text is rendered by the runtime itself rather than supplied by a document: the Drawer
