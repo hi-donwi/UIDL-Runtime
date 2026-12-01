@@ -6,6 +6,62 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.1.18] - 2026-11-29
+
+### Added
+- Add optional `DataTableColumn.width`, a CSS length that fixes a column's width while columns
+  without one share the rest. Values that are not a plain length are ignored.
+- Add optional `DataTableColumn.wrap`, which wraps long cell text instead of truncating it.
+- Add optional `DataTableColumn.hideBelow` (`sm`, `md`, `lg`), which hides a column on narrower
+  viewports so a phone keeps the columns that identify the row.
+- Export the `DataTableBreakpoint` type.
+
+## [0.1.17] - 2026-11-28
+
+### Added
+- Add runtime message catalogs for the text the runtime renders itself: Drawer and Dialog
+  close buttons, pagination, empty states, `check` cells, and table, chart, row-action and
+  code accessible names. English is the default and unchanged; Indonesian (`id`) is built in.
+- Add `RenderOptions.locale` and `RenderOptions.messages`, honoured by `UIDocumentRenderer`
+  and `renderUIDocument`. The locale is also the default DataTable number and date format.
+- Add `closeLabel` to Drawer and Dialog, declared in the component registry.
+- Export `RuntimeMessagesProvider`, `useRuntimeMessages`, `useRuntimeLocale`,
+  `resolveRuntimeMessages`, `formatMessage`, the catalogs, and the `RuntimeMessages` type; the
+  catalogs and helpers are also exported from `uidl-runtime/recipes`.
+- Add `CellFormatOptions.booleanLabels` for `check` cells.
+
+### Changed
+- The form recipe emits its lookup loading, error, empty and placeholder text in the compile
+  language instead of always in English. Documents compiled with the default `id` language now
+  read "Memuat…" and "Pilih …".
+
+### Fixed
+- Resolve the row-action menu's portal target when the menu opens instead of reading a ref
+  during render, which failed the `react-hooks/refs` lint rule on `main`.
+
+## [0.1.16] - 2026-11-25
+
+### Added
+- Add an optional `DataTableColumn.statusColors` map so a `status` column names the pill colour
+  of its own labels, in any language. Column entries win over the built-in status colours,
+  which stay the fallback.
+- Export the `BadgeColor` type.
+
+## [0.1.15] - 2026-11-24
+
+### Added
+- Add an optional, localized `DataTable.rowActionPresentation` contract for accessible row action menus.
+- Keep per-row visibility checks and action callbacks in the DataTable renderer, without DOM scraping.
+
+## [0.1.14] - 2026-11-02
+
+### Changed
+- Render `DataTable` with native table semantics, associated row and column headers, and
+  keyboard-operable row-opening controls.
+
+### Fixed
+- Make the vertically scrollable DataTable rows a named keyboard-focusable region.
+
 ## [0.1.13] - 2026-10-26
 
 ### Fixed
@@ -195,7 +251,9 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.13...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...v0.1.15
+[0.1.14]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.11...v0.1.12
 [0.1.11]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.9...v0.1.11

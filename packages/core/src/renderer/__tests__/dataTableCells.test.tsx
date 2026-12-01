@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { render, screen, fireEvent } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { UIDocumentRenderer } from "../UIDocumentRenderer";
 import { createDocumentState } from "../../state/createDocumentState";
 import type { UIDLDocument } from "../../types";
@@ -142,10 +143,53 @@ describe("DataTable cell rendering — ListCell parity", () => {
     expect(status.className).toMatch(/blue/);
   });
 
+  it("colours a status pill from the column's own colour map when the label is not built in", () => {
+    const doc = listDocument();
+    doc.dataSources = { rows: [{ id: "SO-002", name: "Sales Order 002", status: "Disetujui" }] };
+    const props = doc.root.props as { columns: Array<Record<string, unknown>> };
+    props.columns = props.columns.map((column) => column.key === "status"
+      ? { ...column, statusColors: { disetujui: "green" } }
+      : column);
+    render(<UIDocumentRenderer document={doc} dataSources={doc.dataSources} stateStore={createDocumentState({}).getState()} />);
+    const status = screen.getByText("Disetujui");
+    expect(status.className).toContain("pill");
+    expect(status.className).toMatch(/green/);
+  });
+
+  it("sizes, wraps and hides columns from the column's own layout fields", () => {
+    const doc = listDocument();
+    const props = doc.root.props as { columns: Array<Record<string, unknown>> };
+    props.columns = props.columns.map((column) => {
+      if (column.key === "name") return { ...column, width: "16rem", wrap: true };
+      if (column.key === "date") return { ...column, width: "12rem; color: red", hideBelow: "md" };
+      if (column.key === "status") return { ...column, hideBelow: "xl" };
+      return column;
+    });
+    const { container } = render(
+      <UIDocumentRenderer document={doc} dataSources={doc.dataSources} stateStore={createDocumentState({}).getState()} />,
+    );
+    const cols = Array.from(container.querySelectorAll("col"));
+    // The index column comes first, then the document's columns in order.
+    expect(cols[1].style.width).toBe("16rem");
+    expect(cols[2].style.width).toBe("");
+    expect(cols[2].className).toBe("hidden md:table-column");
+    expect(cols[4].className).toBe("");
+
+    const name = screen.getByText("Sales Order 001");
+    expect(name.className).toContain("whitespace-normal");
+    expect(name.className).not.toContain("truncate");
+
+    const dateHeader = screen.getByRole("columnheader", { name: "Date" });
+    expect(dateHeader.className).toContain("hidden md:table-cell");
+    expect(screen.getByText(/31 Agu|31 Agt|Agu 31|31\/08\/2026/).closest("td")?.className).toContain("hidden md:table-cell");
+    // An unknown breakpoint is ignored rather than hiding the column everywhere.
+    expect(screen.getByRole("columnheader", { name: "Status" }).className).not.toContain("hidden");
+  });
+
   it("right-aligns the numeric column without the document asking", () => {
     renderList();
-    const cell = screen.getByText(/Rp\s?1\.500\.000/).closest("div");
-    expect(cell?.className).toContain("justify-end");
+    const cell = screen.getByText(/Rp\s?1\.500\.000/).closest("td");
+    expect(cell?.className).toContain("text-end");
   });
 
   it("opens the document when the row itself is clicked (Meridian has no action column)", () => {
@@ -155,9 +199,11 @@ describe("DataTable cell rendering — ListCell parity", () => {
     expect(state.getValue("opened")).toBe("SO-001");
   });
 
-  it("opens the document from the keyboard, so the row is not mouse-only", () => {
+  it("opens the document with native keyboard activation, so the row is not mouse-only", async () => {
     const state = renderList();
-    fireEvent.keyDown(screen.getByText("Sales Order 001").closest("[data-row-id]")!, { key: "Enter" });
+    const user = userEvent.setup();
+    screen.getByRole("button", { name: "Open row 1" }).focus();
+    await user.keyboard("{Enter}");
     expect(state.getValue("opened")).toBe("SO-001");
   });
 

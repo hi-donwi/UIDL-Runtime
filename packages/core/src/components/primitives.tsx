@@ -1,5 +1,4 @@
 import { useEffect, useId, useMemo, useRef, useState, isValidElement } from "react";
-import type React from "react";
 import type {
   ReactNode,
   HTMLAttributes,
@@ -10,11 +9,14 @@ import type {
 } from "react";
 import { cn } from "../utils/cn";
 import { formatCellValue, isNumericFormat, statusColor, type CellFormat } from "../utils/listCell";
-import { evaluate, type Expr } from "../expr/evaluate";
+import { evaluate } from "../expr/evaluate";
 import { Icon } from "./icons";
+import { DataTableRowActions, type DataTableAction, type DataTableActionPresentation } from "./DataTableRowActions";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { MeridianBarChart, MeridianDonutChart, MeridianLineChart } from "./charts";
 import { MERIDIAN_DONUT_COLORS, MERIDIAN_SERIES_COLORS } from "../utils/chart";
+import { useRuntimeLocale, useRuntimeMessages } from "../i18n/runtimeMessagesContext";
+import { formatMessage } from "../i18n/runtimeMessages";
 
 /*
  * Widget styling follows one token vocabulary — the per-component
@@ -708,14 +710,52 @@ export interface DataTableColumn {
    * right-aligned unless `align` says otherwise, matching Meridian's `isNumeric` rule.
    */
   format?: CellFormat;
+  /**
+   * Colours of this column's own status labels, for a `status` column: label to Badge colour,
+   * compared trimmed and case-insensitively with the cell text. Entries win over the built-in
+   * status colours, which stay the fallback. An unknown colour renders gray.
+   */
+  statusColors?: Record<string, BadgeColor>;
+  /**
+   * Fixed width of this column as a CSS length (`8rem`, `120px`, `12ch`, `20%`). Columns
+   * without a width share what is left equally. Anything that is not a plain length is
+   * ignored, so a document cannot inject other CSS through this field.
+   */
+  width?: string;
+  /** Wrap long cell text onto more lines instead of truncating it with an ellipsis. */
+  wrap?: boolean;
+  /**
+   * Hide this column below a viewport breakpoint (`sm` 40rem, `md` 48rem, `lg` 64rem), so a
+   * narrow screen keeps the columns that identify the row instead of squeezing every column.
+   */
+  hideBelow?: DataTableBreakpoint;
 }
 
-export interface DataTableAction {
-  label: string;
-  event?: string;
-  /** UIDL expression evaluated for each row against the `data.row` scope. */
-  visibleWhen?: Expr;
+export type DataTableBreakpoint = "sm" | "md" | "lg";
+
+const DATA_TABLE_WIDTH = /^(?:\d+(?:\.\d+)?|\.\d+)(?:rem|em|px|ch|%)$/;
+
+/** A column's width when it is a plain CSS length, otherwise undefined. */
+function dataTableColumnWidth(width: unknown): string | undefined {
+  return typeof width === "string" && DATA_TABLE_WIDTH.test(width.trim()) ? width.trim() : undefined;
 }
+
+// Literal class names, so the stylesheet build keeps every breakpoint variant.
+const HIDE_BELOW_COL: Record<DataTableBreakpoint, string> = {
+  sm: "hidden sm:table-column",
+  md: "hidden md:table-column",
+  lg: "hidden lg:table-column",
+};
+const HIDE_BELOW_CELL: Record<DataTableBreakpoint, string> = {
+  sm: "hidden sm:table-cell",
+  md: "hidden md:table-cell",
+  lg: "hidden lg:table-cell",
+};
+
+const hideBelowOf = (column: DataTableColumn): DataTableBreakpoint | undefined =>
+  column.hideBelow && column.hideBelow in HIDE_BELOW_CELL ? column.hideBelow : undefined;
+
+export type { DataTableAction, DataTableActionPresentation } from "./DataTableRowActions";
 
 export interface DataTableProps extends HTMLAttributes<HTMLDivElement> {
   title?: string;
@@ -723,6 +763,7 @@ export interface DataTableProps extends HTMLAttributes<HTMLDivElement> {
   columns?: DataTableColumn[];
   rows?: Array<Record<string, unknown>>;
   rowActions?: DataTableAction[];
+  rowActionPresentation?: DataTableActionPresentation;
   emptyMessage?: string;
   /** Meridian numbers every list row in a narrow leading column. */
   showIndex?: boolean;
@@ -774,7 +815,8 @@ export function DataTable({
   columns = [],
   rows = [],
   rowActions = [],
-  emptyMessage = "No entries found",
+  rowActionPresentation,
+  emptyMessage,
   showIndex = true,
   paginate = true,
   pageSizes = [50, 100, 500, -1],
@@ -792,20 +834,31 @@ export function DataTable({
   const currentPage = Math.min(pageNo, maxPages);
   const pageStart = (currentPage - 1) * count;
   const visibleRows = paginate ? rows.slice(pageStart, pageStart + count) : rows;
+  const gridTrackCount = Math.max(columns.length + (rowActions.length > 0 ? 1 : 0), 1);
+  const indexColumnWidth = showIndex ? "2.5rem" : "0rem";
+  // Fixed-layout tables distribute the remaining width evenly. Logical padding restores the old grid tracks
+  // and gutters without depending on browser-specific handling of calc() widths on <col> elements.
+  const gridGapRem = 1;
+  const insetsForGridTrack = (index: number) => {
+    const isLastTrack = index === gridTrackCount - 1;
+    return {
+      paddingInlineStart: `${(index * gridGapRem) / gridTrackCount}rem`,
+      paddingInlineEnd: `${((gridTrackCount - index - 1) * gridGapRem) / gridTrackCount + (isLastTrack ? gridGapRem : 0)}rem`,
+    };
+  };
 
-  const columnCount = columns.length + (rowActions.length > 0 ? 1 : 0);
-  const gridStyle = {
-    display: "grid",
-    gridTemplateColumns: `repeat(${Math.max(columnCount, 1)}, minmax(0, 1fr))`,
-    gridGap: "1rem",
-  } as const;
-
-  const isLast = (index: number) => index === columnCount - 1;
   // Meridian right-aligns numeric fieldtypes without the column having to ask (ListCell's
   // `cellClass`), so an explicit `align` is an override rather than the only source.
   const alignOf = (column: DataTableColumn) =>
     column.align ?? (isNumericFormat(column.format) ? "right" : undefined);
-  const cellOptions = { ...(locale ? { locale } : {}), ...(currency ? { currency } : {}) };
+  const messages = useRuntimeMessages();
+  const runtimeLocale = useRuntimeLocale();
+  const formatLocale = locale ?? runtimeLocale;
+  const cellOptions = {
+    ...(formatLocale ? { locale: formatLocale } : {}),
+    ...(currency ? { currency } : {}),
+    booleanLabels: { true: messages.booleanTrue, false: messages.booleanFalse },
+  };
 
   return (
     <section {...props} className={cn("flex flex-col overflow-hidden text-base", props.className)}>
@@ -819,119 +872,154 @@ export function DataTable({
         </>
       )}
 
-      {/* Title Row */}
-      <div className="flex items-center">
-        {showIndex && <div className="me-2 w-8 text-end text-gray-700 dark:text-gray-400">#</div>}
-        <div className="h-row-mid flex-1 text-gray-700 dark:text-gray-400" style={gridStyle}>
-          {columns.map((column, index) => (
-            // List makes each header cell its own `overflow-x-auto` scroller. Reproduced
-            // literally that is a scrollable region no keyboard can reach (axe's
-            // `scrollable-region-focusable`, serious) — and making every header cell a tab stop
-            // to satisfy the rule would put one stop per column ahead of the actual content.
-            // A column label is static text, so it truncates like the body cells below it and
-            // keeps the full text in `title`: same appearance, nothing left unreachable.
-            <div
-              key={column.key}
-              title={column.label}
-              className={cn(
-                "flex h-full items-center truncate",
-                alignOf(column) === "right" && "justify-end",
-                alignOf(column) === "center" && "justify-center",
-                isLast(index) && "pe-4",
+      <div
+        className="min-w-0 flex-1 overflow-y-auto"
+        role="region"
+        aria-label={title ? formatMessage(messages.dataTableRegion, { title }) : messages.dataTableRegionUntitled}
+        tabIndex={0}
+      >
+        <table
+          aria-label={title || messages.dataTable}
+          className="w-full min-w-0 table-fixed text-base"
+          style={{ borderCollapse: "separate", borderSpacing: 0 }}
+        >
+          <colgroup>
+            {showIndex && <col style={{ width: indexColumnWidth }} />}
+            {columns.map((column) => {
+              const width = dataTableColumnWidth(column.width);
+              const hideBelow = hideBelowOf(column);
+              return (
+                <col
+                  key={column.key}
+                  className={hideBelow ? HIDE_BELOW_COL[hideBelow] : undefined}
+                  style={width ? { width } : undefined}
+                />
+              );
+            })}
+            {rowActions.length > 0 && <col />}
+          </colgroup>
+          <thead className="sticky top-0 z-10 bg-white text-gray-700 dark:bg-gray-890 dark:text-gray-400">
+            <tr style={{ height: "calc(var(--h-row-mid) + 1px)" }}>
+              {showIndex && (
+                <th scope="col" className="h-row-mid border-b border-gray-200 pe-2 text-end font-normal dark:border-gray-800">
+                  #
+                </th>
               )}
-            >
-              {column.label}
-            </div>
-          ))}
-          {rowActions.length > 0 && (
-            // Meridian has no per-row action column at all (rows navigate on click), so there is
-            // no upstream header label to copy — left empty rather than inventing one.
-            <div className="flex h-full items-center justify-end pe-4" aria-hidden="true" />
-          )}
-        </div>
-      </div>
-      <hr className="border-gray-200 dark:border-gray-800" />
-
-      {/* Data Rows */}
-      {visibleRows.length > 0 && (
-        <div className="overflow-y-auto">
-          {visibleRows.map((row, index) => (
-            <div key={String(row.id ?? row.name ?? pageStart + index)}>
-              {/* DataTable's own rows aren't separate UIDL nodes (RenderNode only stamps
-                  data-node-id on nodes it renders directly), so a data-row-id here is the only
-                  stable per-row hook a test or a future "row click navigates" affordance has. */}
-              <div
-                className={cn(
-                  "flex items-center hover:bg-gray-50 dark:hover:bg-gray-850",
-                  onRowOpen && "cursor-pointer",
-                )}
-                data-row-id={String(row.id ?? row.name ?? pageStart + index)}
-                {...(onRowOpen
-                  ? {
-                      role: "button",
-                      tabIndex: 0,
-                      onClick: () => onRowOpen(row, pageStart + index),
-                      // A div-as-button is only an affordance for a mouse until it answers the
-                      // keys a real button answers.
-                      onKeyDown: (event: React.KeyboardEvent) => {
-                        if (event.key !== "Enter" && event.key !== " ") return;
-                        event.preventDefault();
-                        onRowOpen(row, pageStart + index);
-                      },
-                    }
-                  : {})}
-              >
-                {showIndex && (
-                  <div className="me-2 w-8 text-end text-gray-700 dark:text-gray-400">{pageStart + index + 1}</div>
-                )}
-                <div className="h-row-mid flex-1 text-gray-900 dark:text-gray-300" style={gridStyle}>
+              {columns.map((column, index) => (
+                <th
+                  key={column.key}
+                  scope="col"
+                  title={column.label}
+                  className={cn(
+                    "h-row-mid min-w-0 border-b border-gray-200 text-start font-normal truncate dark:border-gray-800",
+                    alignOf(column) === "right" && "text-end",
+                    alignOf(column) === "center" && "text-center",
+                    hideBelowOf(column) && HIDE_BELOW_CELL[hideBelowOf(column) as DataTableBreakpoint],
+                  )}
+                  style={insetsForGridTrack(index)}
+                >
+                  {column.label}
+                </th>
+              ))}
+              {rowActions.length > 0 && (
+                <th
+                  scope="col"
+                  aria-label={rowActionPresentation?.columnAriaLabel ?? messages.rowActions}
+                  className="h-row-mid border-b border-gray-200 pe-4 text-end text-sm font-normal dark:border-gray-800"
+                  style={insetsForGridTrack(gridTrackCount - 1)}
+                />
+              )}
+            </tr>
+          </thead>
+          <tbody>
+            {visibleRows.map((row, index) => {
+              const rowNumber = pageStart + index + 1;
+              const isLastRow = index === visibleRows.length - 1;
+              const rowSeparatorClass = isLastRow ? undefined : "border-b border-gray-200 dark:border-gray-800";
+              const openRow = () => onRowOpen?.(row, pageStart + index);
+              return (
+                <tr
+                  key={String(row.id ?? row.name ?? pageStart + index)}
+                  style={{ height: isLastRow ? "var(--h-row-mid)" : "calc(var(--h-row-mid) + 1px)" }}
+                  className={cn(
+                    "hover:bg-gray-50 dark:hover:bg-gray-850",
+                    onRowOpen && "cursor-pointer",
+                  )}
+                  data-row-id={String(row.id ?? row.name ?? pageStart + index)}
+                  onClick={onRowOpen ? openRow : undefined}
+                >
+                  {showIndex && (
+                    <th
+                      scope="row"
+                      className={cn("h-row-mid pe-2 text-end font-normal text-gray-700 dark:text-gray-400", rowSeparatorClass)}
+                    >
+                      {onRowOpen ? (
+                        <button
+                          type="button"
+                          aria-label={formatMessage(messages.openRow, { row: rowNumber })}
+                          onClick={(event) => {
+                            event.stopPropagation();
+                            openRow();
+                          }}
+                          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {rowNumber}
+                        </button>
+                      ) : rowNumber}
+                    </th>
+                  )}
                   {columns.map((column, cellIndex) => {
                     const raw = row[column.key];
                     const text = formatCellValue(raw, column.format, cellOptions);
+                    const content = column.format === "status" && text
+                      ? <Badge label={text} color={statusColor(text, column.statusColors)} variant="pill" />
+                      : column.wrap
+                        ? <span className="block whitespace-normal break-words py-2">{text}</span>
+                        : <span className="block truncate" title={text}>{text}</span>;
+                    const hideBelow = hideBelowOf(column);
                     return (
-                      <div
+                      <td
                         key={column.key}
                         className={cn(
-                          "flex items-center truncate",
-                          alignOf(column) === "right" && "justify-end",
-                          alignOf(column) === "center" && "justify-center",
-                          isLast(cellIndex) && "pe-4",
+                          "h-row-mid min-w-0 text-gray-900 dark:text-gray-300",
+                          rowSeparatorClass,
+                          alignOf(column) === "right" && "text-end",
+                          alignOf(column) === "center" && "text-center",
+                          hideBelow && HIDE_BELOW_CELL[hideBelow],
                         )}
+                        style={insetsForGridTrack(cellIndex)}
                       >
-                        {column.format === "status" && text ? (
-                          <Badge label={text} color={statusColor(text)} variant="pill" />
-                        ) : (
-                          <span className="truncate">{text}</span>
-                        )}
-                      </div>
+                        {onRowOpen && !showIndex && cellIndex === 0 ? (
+                          <button
+                            type="button"
+                            aria-label={formatMessage(messages.openRow, { row: String(raw ?? rowNumber) })}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              openRow();
+                            }}
+                            className="w-full rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                          >
+                            {content}
+                          </button>
+                        ) : content}
+                      </td>
                     );
                   })}
                   {rowActions.length > 0 && (
-                    <div className="flex items-center justify-end gap-2 pe-4">
-                      {rowActions.filter((action) => isDataTableActionVisible(action, row)).map((action) => (
-                        <button
-                          key={action.label}
-                          type="button"
-                          onClick={(event) => {
-                            // The row itself may be an open-affordance; a verb inside it is a
-                            // different intent and must not also open the document.
-                            event.stopPropagation();
-                            onRowAction?.(row, action, pageStart + index);
-                          }}
-                          className="flex h-row-smallest items-center rounded-md bg-gray-100 px-3 text-sm text-gray-700 hover:bg-gray-200 dark:bg-gray-890 dark:text-gray-200 dark:hover:bg-gray-800"
-                        >
-                          {action.label}
-                        </button>
-                      ))}
-                    </div>
+                    <td className={cn("h-row-mid text-end", rowSeparatorClass)} style={insetsForGridTrack(gridTrackCount - 1)}>
+                      <DataTableRowActions
+                        actions={rowActions.filter((action) => isDataTableActionVisible(action, row))}
+                        presentation={rowActionPresentation}
+                        onAction={(action) => onRowAction?.(row, action, pageStart + index)}
+                      />
+                    </td>
                   )}
-                </div>
-              </div>
-              {index !== visibleRows.length - 1 && <hr className="border-gray-200 dark:border-gray-800" />}
-            </div>
-          ))}
-        </div>
-      )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
 
       {/* Pagination Footer */}
       {rows.length > 0 && paginate && (
@@ -956,7 +1044,7 @@ export function DataTable({
       {/* Empty State */}
       {rows.length === 0 && (
         <div className="my-auto flex flex-col items-center justify-center py-8">
-          <p className="my-3 text-gray-800 dark:text-gray-200">{emptyMessage}</p>
+          <p className="my-3 text-gray-800 dark:text-gray-200">{emptyMessage ?? messages.dataTableEmpty}</p>
         </div>
       )}
     </section>
@@ -990,12 +1078,13 @@ function Paginator({
   onPageNo,
   onPageSize,
 }: PaginatorProps) {
+  const messages = useRuntimeMessages();
   const visibleSizes = pageSizes.filter((size) =>
     size === -1 ? itemCount >= (pageSizes[0] ?? 50) : itemCount >= size,
   );
 
   return (
-    <nav aria-label="Pagination" className="uidl-pagination text-sm">
+    <nav aria-label={messages.pagination} className="uidl-pagination text-sm">
       <div className="uidl-pagination-range">
         {`${itemCount === 0 ? 0 : (pageNo - 1) * count + 1} - ${Math.min(pageNo * count, itemCount)}`}
       </div>
@@ -1003,7 +1092,7 @@ function Paginator({
       <div className="uidl-pagination-stepper">
         <button
           type="button"
-          aria-label="Previous page"
+          aria-label={messages.previousPage}
           onClick={() => onPageNo(pageNo - 1)}
           disabled={pageNo <= 1}
           className="uidl-pagination-button"
@@ -1011,14 +1100,14 @@ function Paginator({
         >
           <ChevronIcon direction="left" />
         </button>
-        <div className="uidl-pagination-status" role="status" aria-label={`Page ${pageNo} of ${maxPages}`}>
+        <div className="uidl-pagination-status" role="status" aria-label={formatMessage(messages.pageStatus, { page: pageNo, pages: maxPages })}>
           <span>{pageNo}</span>
           <span aria-hidden="true">/</span>
           <span>{maxPages}</span>
         </div>
         <button
           type="button"
-          aria-label="Next page"
+          aria-label={messages.nextPage}
           onClick={() => onPageNo(pageNo + 1)}
           disabled={pageNo >= maxPages}
           className="uidl-pagination-button"
@@ -1030,7 +1119,7 @@ function Paginator({
 
       <div className="uidl-pagination-sizes">
         {visibleSizes.length > 0 && (
-          <div role="group" aria-label="Items per page" className="uidl-pagination-size-options">
+          <div role="group" aria-label={messages.itemsPerPage} className="uidl-pagination-size-options">
             {visibleSizes.map((size) => (
               <button
                 key={size}
@@ -1039,7 +1128,7 @@ function Paginator({
                 aria-pressed={activePageSize === size || (activePageSize === itemCount && size === -1)}
                 className="uidl-pagination-size"
               >
-                {size === -1 ? "All" : size}
+                {size === -1 ? messages.pageSizeAll : size}
               </button>
             ))}
           </div>
@@ -1178,12 +1267,13 @@ export function Chart({
   xKey = "label",
   yKey = "value",
   series,
-  emptyMessage = "No transactions yet",
+  emptyMessage,
   action,
-  totalLabel = "Total",
+  totalLabel,
   height = 235,
   ...props
 }: ChartProps) {
+  const messages = useRuntimeMessages();
   const [containerRef, containerWidth] = useElementWidth<HTMLElement>();
   const activeSeries = useMemo<ChartSeries[]>(
     () => (series?.length ? series : [{ key: yKey, label: title ?? yKey }]),
@@ -1224,7 +1314,7 @@ export function Chart({
 
       {rows.length === 0 ? (
         <div className="flex-center my-20 h-full w-full flex-1">
-          <span className="text-base text-gray-600 dark:text-gray-500">{emptyMessage}</span>
+          <span className="text-base text-gray-600 dark:text-gray-500">{emptyMessage ?? messages.chartEmpty}</span>
         </div>
       ) : isDonut ? (
         <div className="relative flex">
@@ -1311,10 +1401,11 @@ export function KanbanBoard({
   dataSource: _dataSource,
   columns = [],
   rows = [],
-  emptyMessage = "No items in this board",
+  emptyMessage,
   onCardClick,
   ...props
 }: KanbanBoardProps) {
+  const messages = useRuntimeMessages();
   return (
     /*
      * Kanban is a Pipeline CRM surface rather than a Meridian one, so there is no upstream class
@@ -1346,7 +1437,7 @@ export function KanbanBoard({
               </div>
               <div className="flex flex-1 flex-col gap-2 overflow-y-auto">
                 {colCards.length === 0 ? (
-                  <div className="py-6 text-center text-sm text-gray-600 dark:text-gray-500">{emptyMessage}</div>
+                  <div className="py-6 text-center text-sm text-gray-600 dark:text-gray-500">{emptyMessage ?? messages.kanbanEmpty}</div>
                 ) : (
                   colCards.map((card) => (
                     <div
@@ -1467,10 +1558,11 @@ export function TreeView({
   dataSource: _dataSource,
   items,
   rows,
-  emptyMessage = "No tree data",
+  emptyMessage,
   onNodeClick,
   ...props
 }: TreeViewProps) {
+  const messages = useRuntimeMessages();
   const treeItems = items ?? rows ?? [];
 
   return (
@@ -1481,7 +1573,7 @@ export function TreeView({
         </h3>
       )}
       {treeItems.length === 0 ? (
-        <div className="py-8 text-center text-base text-gray-600 dark:text-gray-500">{emptyMessage}</div>
+        <div className="py-8 text-center text-base text-gray-600 dark:text-gray-500">{emptyMessage ?? messages.treeEmpty}</div>
       ) : (
         <div className="custom-scroll flex flex-col overflow-y-auto">
           {treeItems.map((item) => (
@@ -1664,6 +1756,8 @@ export interface DrawerProps extends HTMLAttributes<HTMLDivElement> {
   size?: DrawerSize;
   /** Show the dimming backdrop (click-to-close). Defaults to true. */
   backdrop?: boolean;
+  /** Accessible name of the header close button. Defaults to the runtime `closeDrawer` message. */
+  closeLabel?: string;
   /** Optional sticky footer content (e.g. Cancel and Submit buttons). */
   footer?: ReactNode;
   children?: ReactNode;
@@ -1806,8 +1900,9 @@ function useOverlayPresence(open: boolean | undefined): { mounted: boolean; clos
   return { mounted, closing, entered };
 }
 
-export function Drawer({ open, onClose, title, subtitle, side = "right", size, backdrop = true, closeButton = false, footer, children, ...props }: DrawerProps) {
+export function Drawer({ open, onClose, title, subtitle, side = "right", size, backdrop = true, closeButton = false, closeLabel, footer, children, ...props }: DrawerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
+  const messages = useRuntimeMessages();
   // Engage the overlay behavior only while the overlay is actually in the DOM: mounting is
   // deferred by one commit (useOverlayPresence flips `mounted` after the first render), so
   // gating on `open` alone would run the effect before the container ref is attached.
@@ -1866,7 +1961,7 @@ export function Drawer({ open, onClose, title, subtitle, side = "right", size, b
               <button
                 type="button"
                 onClick={onClose}
-                aria-label="Close drawer"
+                aria-label={closeLabel || messages.closeDrawer}
                 className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-200/60 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:hover:bg-gray-800 dark:hover:text-slate-200"
               >
                 <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
@@ -2040,9 +2135,12 @@ export interface DialogProps extends Omit<HTMLAttributes<HTMLDivElement>, "conte
   content?: ReactNode;
   open?: boolean;
   onClose?: () => void;
+  /** Text of the footer close button. Defaults to the runtime `close` message. */
+  closeLabel?: string;
 }
 
-export function Dialog({ title, content, open, onClose, ...props }: DialogProps) {
+export function Dialog({ title, content, open, onClose, closeLabel, ...props }: DialogProps) {
+  const messages = useRuntimeMessages();
   // Same presence/motion story as Drawer/Panel: fade in on show, fade out on close. Snackbar
   // stays instant on purpose — it's a transient, timer-managed notification where an exit
   // transition would fight the auto-dismiss timing.
@@ -2078,7 +2176,7 @@ export function Dialog({ title, content, open, onClose, ...props }: DialogProps)
         )}
         <div className="px-4 py-4 text-base text-gray-900 dark:text-gray-200">{content}</div>
         <div className="flex justify-end border-t border-gray-200 px-4 py-3 dark:border-gray-800">
-          <Button onClick={onClose}>Close</Button>
+          <Button onClick={onClose}>{closeLabel || messages.close}</Button>
         </div>
       </div>
     </div>

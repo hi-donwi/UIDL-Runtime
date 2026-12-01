@@ -1,6 +1,6 @@
 {
   "name": "uidl-runtime",
-  "version": "0.1.13",
+  "version": "0.1.18",
   "main": "./dist/uidl-runtime.js",
   "module": "./dist/uidl-runtime.mjs",
   "types": "./dist/index.d.ts",
@@ -150,6 +150,7 @@
       "brace-expansion@2.1.4": "2.1.7",
       "brace-expansion@5.0.9": "5.0.12",
       "fast-uri": "3.1.9",
+      "minimatch": "11.0.1",
       "source-map-js": "1.2.2",
       "undici": "8.12.3"
     }

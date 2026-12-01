@@ -46,8 +46,21 @@ const STATUS_COLORS: Record<string, string> = {
   archived: "gray",
 };
 
-export function statusColor(status: string): string {
-  return STATUS_COLORS[status.trim().toLowerCase()] ?? "gray";
+/**
+ * The pill colour for a status label. A column may name the colour of its own labels
+ * (`DataTableColumn.statusColors`): a document in another language, or with its own lifecycle,
+ * uses labels the built-in map cannot know. Column entries win, compared trimmed and
+ * case-insensitively like the built-in map, which stays the fallback; anything still unmapped
+ * is gray.
+ */
+export function statusColor(status: string, columnColors?: Readonly<Record<string, string>>): string {
+  const key = status.trim().toLowerCase();
+  if (columnColors) {
+    for (const [label, color] of Object.entries(columnColors)) {
+      if (typeof color === "string" && label.trim().toLowerCase() === key) return color;
+    }
+  }
+  return STATUS_COLORS[key] ?? "gray";
 }
 
 /**
@@ -68,6 +81,8 @@ export interface CellFormatOptions {
   currency?: string;
   /** Decimal places for `number` columns — SystemSettings.displayPrecision upstream. */
   precision?: number;
+  /** Text for `check` cells. Defaults to "True" / "False". */
+  booleanLabels?: { true: string; false: string };
 }
 
 /**
@@ -109,7 +124,7 @@ export function formatCellValue(
   if (value === undefined || value === null) return "";
 
   // fyo/utils/format.ts: `titleCase(Boolean(value).toString())`.
-  if (format === "check") return value ? "True" : "False";
+  if (format === "check") return value ? options.booleanLabels?.true ?? "True" : options.booleanLabels?.false ?? "False";
 
   if (format === "date") {
     // A value that is not a real date must survive as itself — a half-typed filter value or a

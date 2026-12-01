@@ -39,6 +39,9 @@ describe("formatCellValue — ListCell's `the column format rule` rules", () => 
     // left an Enabled column looking like it had no value at all.
     expect(formatCellValue(true, "check")).toBe("True");
     expect(formatCellValue(false, "check")).toBe("False");
+    const booleanLabels = { true: "Ya", false: "Tidak" };
+    expect(formatCellValue(true, "check", { booleanLabels })).toBe("Ya");
+    expect(formatCellValue(false, "check", { booleanLabels })).toBe("Tidak");
   });
 
   it("prints a Float as a fixed decimal, never as money", () => {
@@ -73,5 +76,23 @@ describe("statusColor — StatusPill's statusColorMap", () => {
 
   it("falls back to gray for anything unmapped", () => {
     expect(statusColor("Whatever")).toBe("gray");
+  });
+
+  it("colours a column's own labels from its colour map, case- and space-insensitively", () => {
+    const columnColors = { Disetujui: "green", " menunggu ": "yellow" };
+    expect(statusColor("disetujui", columnColors)).toBe("green");
+    expect(statusColor(" MENUNGGU", columnColors)).toBe("yellow");
+  });
+
+  it("lets the column map win over the built-in map, which stays the fallback", () => {
+    const columnColors = { paid: "orange" };
+    expect(statusColor("Paid", columnColors)).toBe("orange");
+    expect(statusColor("Cancelled", columnColors)).toBe("red");
+    expect(statusColor("Ditolak", columnColors)).toBe("gray");
+  });
+
+  it("ignores column map entries whose colour is not text", () => {
+    const columnColors = { Paid: 3 } as unknown as Record<string, string>;
+    expect(statusColor("Paid", columnColors)).toBe("green");
   });
 });

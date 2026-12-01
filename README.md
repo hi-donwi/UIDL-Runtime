@@ -1,4 +1,6 @@
-# uidl-runtime
+# UIDL Runtime
+
+*Part of the DONWI App Stack. The npm package is `uidl-runtime` and the Flutter package is `uidl_flutter`.*
 
 [![npm version](https://img.shields.io/npm/v/uidl-runtime.svg)](https://www.npmjs.com/package/uidl-runtime)
 [![pub package](https://img.shields.io/pub/v/uidl_flutter.svg)](https://pub.dev/packages/uidl_flutter)
@@ -270,7 +272,7 @@ String jsonOutput = doc.toJson();
 
 ### 5. Workspace Control Companion Desk
 
-The companion application pairs directly with the local Agent Workspace daemon (`ws_web.py`) for live Kanban boards, backlog grooming, and activity tracking:
+The companion application pairs directly with the local DONWI Workspace daemon (`ws_web.py`) for live Kanban boards, backlog grooming, and activity tracking:
 
 ```bash
 # Start local workspace backend with the UIDL runtime
@@ -310,7 +312,7 @@ pnpm run dev:reference:http
 
 ## Release Automation
 
-The public npm package is published from `.github/workflows/publish-npm.yml` using npm
+The public npm package is staged from `.github/workflows/publish-npm.yml` using npm
 Trusted Publishing with GitHub Actions OIDC. Configure the `uidl-runtime` package on
 npmjs.com with this trusted publisher before cutting the next release:
 
@@ -319,16 +321,26 @@ Publisher: GitHub Actions
 Organization or user: hi-donwi
 Repository: UIDL-Runtime
 Workflow filename: publish-npm.yml
-Allowed action: npm publish
+Allowed action: npm stage publish
 ```
 
-No `NPM_TOKEN` repository secret is required for the public npm publish path. The workflow
-uses Node.js 24, disables package-manager cache in the release job, requires manual publish
-dispatches to run from the default branch, validates the requested version against
-`package.json`, and refuses to publish a version that already exists on npm.
+No `NPM_TOKEN` repository secret is required for staging. The workflow uses Node.js 24 and
+npm 11.21.2, disables package-manager cache in the release job, requires manual dispatches
+to run from the default branch, validates the requested version against `package.json`, and
+refuses to stage a version that already exists on npm. Staged packages are not publicly
+available until a package maintainer reviews and approves the exact stage with npm 2FA:
 
-Distribution is npm-only. After a release, run the manual `Verify npm package` workflow with
-the released version.
+```bash
+npm stage list uidl-runtime
+npm stage view <stage-id>
+npm stage approve <stage-id>
+```
+
+After approval, verify the released version with `npm view uidl-runtime@<version> version`.
+
+The GitHub release tag records the source version; npm publication is completed only after
+the staged package receives maintainer approval. After approval, run the manual `Verify npm
+package` workflow with the released version.
 
 ## Commands
 
