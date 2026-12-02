@@ -1,5 +1,6 @@
 import type { DataAdapter, Query } from "../data/types";
 import { DataError } from "../data/errors";
+import { hasOwn } from "../utils/hasOwn";
 import { findPrototypeKey, getByPath } from "./createDocumentState";
 import type { DocumentStateStore } from "./createDocumentState";
 
@@ -44,7 +45,7 @@ export interface QueryDataSource {
 }
 
 export function isQueryDataSource(value: unknown): value is QueryDataSource {
-  return !!value && typeof value === "object" && "$query" in (value as Record<string, unknown>);
+  return !!value && typeof value === "object" && hasOwn(value, "$query");
 }
 
 /**

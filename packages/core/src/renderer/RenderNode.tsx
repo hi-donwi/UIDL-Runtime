@@ -5,6 +5,7 @@ import { createThemeEngine } from "../theme/engine";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import { resolveClassName, resolveVisibility as resolveBreakpointVisibility } from "../utils/tailwind";
 import { cn } from "../utils/cn";
+import { hasOwn } from "../utils/hasOwn";
 import { evaluate, type RenderScope as ExprRenderScope } from "../expr/evaluate";
 import { isBindPath, resolvePath } from "../state/bindings";
 import type { ActionInterpreter } from "../actions/interpreter";
@@ -246,10 +247,10 @@ function resolveProps(
   const resolved: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(props)) {
-    if (value && typeof value === "object" && "$bind" in value) {
+    if (value && typeof value === "object" && hasOwn(value, "$bind")) {
       const bindPath = (value as { $bind: string }).$bind;
       resolved[key] = resolveBinding(bindPath, scope);
-    } else if (value && typeof value === "object" && "$expr" in value) {
+    } else if (value && typeof value === "object" && hasOwn(value, "$expr")) {
       resolved[key] = evaluate((value as { $expr: unknown }).$expr, scope);
     } else {
       resolved[key] = value;

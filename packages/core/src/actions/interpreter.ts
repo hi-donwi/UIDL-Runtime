@@ -21,6 +21,7 @@ import { findPrototypeKey, getByPath } from "../state/createDocumentState";
 import { isAddressableDataSourceName, isQueryDataSource, runDataSources } from "../state/dataSources";
 import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
+import { hasOwn } from "../utils/hasOwn";
 import { createEventBus } from "./eventBus";
 
 /**
@@ -40,6 +41,21 @@ function resolveEventBind(bindPath: string, eventValue: unknown): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+/** The key that names an action's kind, e.g. `setState`. */
+type ActionKind = KeysOfUnion<Action>;
+
+/** True when `action` itself holds `kind`. An inherited key never selects a handler. */
+function isActionOfKind<Kind extends ActionKind>(action: Action, kind: Kind): action is Extract<Action, Record<Kind, unknown>> {
+  return hasOwn(action, kind);
+}
+
+/** True when `value` is an object that itself holds `marker` (`$bind` or `$expr`). */
+function hasMarker(value: unknown, marker: "$bind" | "$expr"): value is object {
+  return typeof value === "object" && value !== null && hasOwn(value, marker);
 }
 
 function describeAction(action: unknown): string {
@@ -124,11 +140,11 @@ function assertWritablePathFields<Config extends object>(
 }
 
 function isBoundActionValue(value: unknown): value is { $bind: string } {
-  return isRecord(value) && typeof value.$bind === "string";
+  return isRecord(value) && hasOwn(value, "$bind") && typeof value.$bind === "string";
 }
 
 function isExprActionValue(value: unknown): value is { $expr: unknown } {
-  return isRecord(value) && "$expr" in value;
+  return isRecord(value) && hasOwn(value, "$expr");
 }
 
 function resolveActionValue(value: unknown, eventValue: unknown, scope: RenderScope): unknown {
@@ -326,14 +342,14 @@ export class ActionInterpreter {
   }
 
   private executeAction(action: Action, eventValue?: unknown): void {
-    if ("sequence" in action) {
+    if (isActionOfKind(action, "sequence")) {
       for (const seqAction of action.sequence) {
         this.executeAction(seqAction, eventValue);
       }
       return;
     }
 
-    if ("if" in action) {
+    if (isActionOfKind(action, "if")) {
       const { condition, then: thenAction, else: elseAction } = action.if;
       const scope = this.buildScope();
       const result = Boolean(evaluate(condition, scope));
@@ -345,13 +361,13 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("setState" in action) {
+    if (isActionOfKind(action, "setState")) {
       const { path, value } = action.setState;
       assertDocumentWritablePath("setState.path", path);
       const scope = this.buildScope();
       let resolvedValue: unknown;
 
-      if (typeof value === "object" && value !== null && "$bind" in value) {
+      if (hasMarker(value, "$bind")) {
         resolvedValue = resolveEventBind((value as { $bind: string }).$bind, eventValue);
       } else if (value === null && eventValue !== undefined) {
         // The documented convention for form-widget onChange (README's "Two-way form binding"):
@@ -360,7 +376,7 @@ export class ActionInterpreter {
         // win over eventValue instead of being silently discarded — eventValue is only an
         // implicit fallback for the null-placeholder convention, not a blanket override.
         resolvedValue = eventValue;
-      } else if (typeof value === "object" && value !== null && "$expr" in value) {
+      } else if (hasMarker(value, "$expr")) {
         resolvedValue = evaluate((value as { $expr: unknown }).$expr, scope);
       } else {
         resolvedValue = value;
@@ -370,14 +386,14 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("navigate" in action) {
+    if (isActionOfKind(action, "navigate")) {
       const { route: routeValue } = action.navigate;
       let resolvedRoute: unknown;
-      if (typeof routeValue === "object" && routeValue !== null && "$bind" in routeValue) {
+      if (hasMarker(routeValue, "$bind")) {
         resolvedRoute = resolveEventBind((routeValue as { $bind: string }).$bind, eventValue);
       } else {
         const scope = this.buildScope();
-        resolvedRoute = typeof routeValue === "object" && routeValue !== null && "$expr" in routeValue
+        resolvedRoute = hasMarker(routeValue, "$expr")
           ? evaluate((routeValue as { $expr: unknown }).$expr, scope)
           : routeValue;
       }
@@ -389,43 +405,43 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("api" in action) {
+    if (isActionOfKind(action, "api")) {
       this.executeApi(action.api);
       return;
     }
 
-    if ("mutate" in action) {
+    if (isActionOfKind(action, "mutate")) {
       this.executeMutation(action.mutate, eventValue);
       return;
     }
 
-    if ("command" in action) {
+    if (isActionOfKind(action, "command")) {
       this.executeCommand(action.command, eventValue);
       return;
     }
 
-    if ("download" in action) {
+    if (isActionOfKind(action, "download")) {
       this.executeDownload(action.download, eventValue);
       return;
     }
 
-    if ("query" in action) {
+    if (isActionOfKind(action, "query")) {
       this.executeQuery(action.query, eventValue);
       return;
     }
 
-    if ("showSnackbar" in action) {
+    if (isActionOfKind(action, "showSnackbar")) {
       const { message, duration } = action.showSnackbar;
       this.eventBus.emit("snackbar", { message, duration: duration ?? 3000 });
       return;
     }
 
-    if ("showDialog" in action) {
+    if (isActionOfKind(action, "showDialog")) {
       this.eventBus.emit("dialog", action.showDialog);
       return;
     }
 
-    if ("validate" in action) {
+    if (isActionOfKind(action, "validate")) {
       this.eventBus.emit("validate", action.validate);
       return;
     }

@@ -1,4 +1,5 @@
 import { resolvePath } from "../state/bindings";
+import { hasOwn } from "../utils/hasOwn";
 
 export interface RenderScope {
   theme?: unknown;
@@ -159,64 +160,64 @@ function evaluateDepth(expr: unknown, scope: RenderScope, depth: number): unknow
 
   const node = expr as Record<string, unknown>;
 
-  if ("literal" in node) {
+  if (hasOwn(node, "literal")) {
     return (node as unknown as LiteralExpr).literal;
   }
 
   // Canonical-leaf `{"$bind": "state.x"}` inside an expression tree.
-  if (typeof node.$bind === "string" && Object.keys(node).length === 1) {
+  if (hasOwn(node, "$bind") && typeof node.$bind === "string" && Object.keys(node).length === 1) {
     return resolvePath(node.$bind, scope);
   }
 
   // Canonical-leaf `{"$expr": <expr>}` — evaluate the wrapped expression.
-  if ("$expr" in node && Object.keys(node).length === 1) {
+  if (hasOwn(node, "$expr") && Object.keys(node).length === 1) {
     return evaluateDepth(node.$expr, scope, depth + 1);
   }
 
-  if ("path" in node && typeof node.path === "string") {
+  if (hasOwn(node, "path") && typeof node.path === "string") {
     return resolvePath(node.path, scope);
   }
 
-  if ("agg" in node && "over" in node) {
+  if (hasOwn(node, "agg") && hasOwn(node, "over")) {
     return evaluateAgg(node as unknown as AggExpr, scope);
   }
 
-  if ("op" in node) {
+  if (hasOwn(node, "op")) {
     return evaluateOp(node as unknown as OpExpr, scope, depth);
   }
 
-  if ("==" in node) {
+  if (hasOwn(node, "==")) {
     const [left, right] = (node as unknown as EqExpr)["=="];
     return evaluateDepth(left, scope, depth + 1) === evaluateDepth(right, scope, depth + 1);
   }
 
-  if ("!=" in node) {
+  if (hasOwn(node, "!=")) {
     const [left, right] = (node as unknown as NeqExpr)["!="];
     return evaluateDepth(left, scope, depth + 1) !== evaluateDepth(right, scope, depth + 1);
   }
 
-  if ("and" in node) {
+  if (hasOwn(node, "and")) {
     const [left, right] = (node as unknown as AndExpr).and;
     return Boolean(evaluateDepth(left, scope, depth + 1)) && Boolean(evaluateDepth(right, scope, depth + 1));
   }
 
-  if ("or" in node) {
+  if (hasOwn(node, "or")) {
     const [left, right] = (node as unknown as OrExpr).or;
     return Boolean(evaluateDepth(left, scope, depth + 1)) || Boolean(evaluateDepth(right, scope, depth + 1));
   }
 
-  if ("not" in node) {
+  if (hasOwn(node, "not")) {
     return !evaluateDepth((node as unknown as NotExpr).not, scope, depth + 1);
   }
 
-  if ("if" in node) {
+  if (hasOwn(node, "if")) {
     const [cond, trueVal, falseVal] = (node as unknown as IfExpr).if;
     return evaluateDepth(cond, scope, depth + 1)
       ? evaluateDepth(trueVal, scope, depth + 1)
       : evaluateDepth(falseVal, scope, depth + 1);
   }
 
-  if ("??" in node) {
+  if (hasOwn(node, "??")) {
     const [left, right] = (node as unknown as CoalesceExpr)["??"];
     const leftVal = evaluateDepth(left, scope, depth + 1);
     if (leftVal !== undefined && leftVal !== null) {

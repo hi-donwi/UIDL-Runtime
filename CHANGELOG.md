@@ -28,6 +28,9 @@ All notable changes to this project are documented here. The format follows
   `api.dataSource`. These fields could overwrite the runtime-owned `state.$data` envelope. A
   path into `$data`, through a prototype key, or one that is empty or not a string is now
   reported as `INVALID_STATE` before the action writes anything or reaches the host handler.
+- Select action kinds, expression operators and the `$bind`, `$expr` and `$query` markers by
+  the keys a document itself holds. A key that other code on the page left on
+  `Object.prototype`, such as `sequence`, used to turn every action into that kind.
 
 ## [0.1.18] - 2026-11-29
 
