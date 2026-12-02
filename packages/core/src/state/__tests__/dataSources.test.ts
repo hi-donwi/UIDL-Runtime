@@ -108,6 +108,28 @@ describe("runDataSources", () => {
     expect(store.getValue("$data.invoices.error")).toBeUndefined();
   });
 
+  it("skips a source named after a prototype key instead of writing through it", async () => {
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    const query = vi.spyOn(adapter, "query");
+    const store = createDocumentState({}).getState();
+    // JSON.parse is how a document arrives, and it keeps "__proto__" as an ordinary own key.
+    const dataSources = JSON.parse(
+      '{"__proto__": {"$query": {"collection": "SalesInvoice"}}, "invoices": {"$query": {"collection": "SalesInvoice"}}}',
+    ) as Record<string, unknown>;
+    const objectPrototype = Object.prototype as Record<string, unknown>;
+
+    try {
+      await runDataSources(dataSources, { adapter, stateStore: store });
+
+      expect(({} as Record<string, unknown>).status).toBeUndefined();
+    } finally {
+      for (const key of ["status", "rows", "total", "error"]) delete objectPrototype[key];
+    }
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(store.getValue("$data.invoices.status")).toBe("success");
+  });
+
   it("does nothing when there are no $query entries", async () => {
     const adapter = createInMemoryAdapter({ seed: seedInvoices() });
     const store = createDocumentState({}).getState();

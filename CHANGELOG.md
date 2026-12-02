@@ -17,6 +17,13 @@ All notable changes to this project are documented here. The format follows
   properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
   their subpaths are now left to the consumer.
 
+### Security
+- Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
+  action such as `setState` with the path `__proto__.x` wrote to `Object.prototype` and changed
+  every object on the host page. A write to such a path now throws the exported
+  `InvalidStatePathError` (code `INVALID_STATE`) and changes nothing, a read resolves to
+  `undefined`, and a data source with such a name is not fetched, subscribed to or exposed.
+
 ## [0.1.18] - 2026-11-29
 
 ### Added

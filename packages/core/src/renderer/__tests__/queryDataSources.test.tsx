@@ -5,9 +5,10 @@ import { createDocumentState } from "../../state/createDocumentState";
 import { createInMemoryAdapter } from "../../data/adapters/inMemory";
 import { createHttpAdapter } from "../../data/adapters/http";
 import { startMockHttpServer } from "../../data/testing/mockHttpServer";
+import type { Query } from "../../data/types";
 import type { UIDLDocument } from "../../types";
 import { UIDocumentRenderer } from "../UIDocumentRenderer";
-import { renderUIDocument } from "../renderDocument";
+import { createRenderContext, renderUIDocument } from "../renderDocument";
 
 function seedInvoices() {
   return {
@@ -166,6 +167,32 @@ describe("UIDocumentRenderer · $query dataSources", () => {
     await waitFor(() => expect(store.getValue("$data.invoices.status")).toBe("error"));
     expect((store.getValue("$data.invoices.error") as { code: string }).code).toBe("server");
   });
+
+  it("neither fetches nor subscribes for a source named after a prototype key", async () => {
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    const query = vi.spyOn(adapter, "query");
+    const subscribe = vi.fn<(query: Query) => () => void>(() => () => {});
+    Object.assign(adapter, { subscribe });
+    const store = createDocumentState({ statusFilter: "Overdue" }).getState();
+    const doc = invoiceListDocument();
+    // JSON.parse is how a document arrives, and it keeps "__proto__" as an ordinary own key.
+    const dataSources = JSON.parse(
+      `{"__proto__": {"$query": {"collection": "Hostile"}}, "invoices": ${JSON.stringify(doc.dataSources?.invoices)}}`,
+    ) as Record<string, unknown>;
+    const objectPrototype = Object.prototype as Record<string, unknown>;
+
+    try {
+      render(<UIDocumentRenderer document={doc} stateStore={store} dataSources={dataSources} dataAdapter={adapter} />);
+      await waitFor(() => expect(screen.getByText("SINV-001")).toBeInTheDocument());
+
+      expect(({} as Record<string, unknown>).status).toBeUndefined();
+    } finally {
+      for (const key of ["status", "rows", "total", "error"]) delete objectPrototype[key];
+    }
+
+    expect(query.mock.calls.map(([sent]) => sent.collection)).toEqual(["SalesInvoice"]);
+    expect(subscribe.mock.calls.map(([sent]) => sent.collection)).toEqual(["SalesInvoice"]);
+  });
 });
 
 describe("renderUIDocument · $query without an adapter", () => {
@@ -181,5 +208,17 @@ describe("renderUIDocument · $query without an adapter", () => {
     expect(warnSpy.mock.calls[0][0]).toContain("$query");
     expect(first).toBeTruthy();
     warnSpy.mockRestore();
+  });
+});
+
+describe("createRenderContext · data scope", () => {
+  it("leaves out a source named after a prototype key", () => {
+    // JSON.parse is how a document arrives, and it keeps "__proto__" as an ordinary own key.
+    const dataSources = JSON.parse('{"__proto__": [{"id": "hostile"}], "rows": [{"id": "r1"}]}') as Record<string, unknown>;
+
+    const context = createRenderContext(invoiceListDocument(), { dataSources });
+
+    expect(Object.getPrototypeOf(context.data)).toBe(Object.prototype);
+    expect(context.data).toEqual({ rows: [{ id: "r1" }] });
   });
 });

@@ -4,7 +4,7 @@ import { renderNode } from "./RenderNode";
 import { getTheme } from "../theme/registry";
 import { themeToCssVariablesMap } from "../theme/tailwind";
 import type { DocumentStateStore } from "../state/createDocumentState";
-import { isQueryDataSource } from "../state/dataSources";
+import { isAddressableDataSourceName, isQueryDataSource } from "../state/dataSources";
 import { createEventBus, type EventBus } from "../actions/eventBus";
 import { ActionInterpreter, type ApiAllowlist } from "../actions/interpreter";
 import { assertSupportedDocumentVersion } from "../version";
@@ -99,6 +99,7 @@ export function createRenderContext(document: UIDLDocument, options: RenderOptio
 
   if (dataSources) {
     for (const [name, config] of Object.entries(dataSources)) {
+      if (!isAddressableDataSourceName(name)) continue;
       if (Array.isArray(config)) {
         data[name] = config;
       } else if (isQueryDataSource(config)) {

@@ -1,6 +1,6 @@
 import type { DataAdapter, Query } from "../data/types";
 import { DataError } from "../data/errors";
-import { getByPath } from "./createDocumentState";
+import { findPrototypeKey, getByPath } from "./createDocumentState";
 import type { DocumentStateStore } from "./createDocumentState";
 
 export interface DataSourceResolver {
@@ -45,6 +45,22 @@ export interface QueryDataSource {
 
 export function isQueryDataSource(value: unknown): value is QueryDataSource {
   return !!value && typeof value === "object" && "$query" in (value as Record<string, unknown>);
+}
+
+/**
+ * A source is read as `data.<name>` and its envelope is written to `state.$data.<name>`, so its
+ * name is part of a state path. A name the state store refuses is therefore not a source at all.
+ */
+export function isAddressableDataSourceName(name: string): boolean {
+  return findPrototypeKey(name) === undefined;
+}
+
+/** The `$query` entries of `dataSources` the runtime can address, as `[name, descriptor]` pairs. */
+export function queryDataSourceEntries(dataSources: Record<string, unknown> | undefined): Array<[string, QueryDataSource]> {
+  if (!dataSources) return [];
+  return Object.entries(dataSources).filter(
+    (entry): entry is [string, QueryDataSource] => isAddressableDataSourceName(entry[0]) && isQueryDataSource(entry[1]),
+  );
 }
 
 export interface BindScope {
@@ -106,9 +122,7 @@ export async function runDataSources(
   options: RunDataSourcesOptions,
   names?: Iterable<string>,
 ): Promise<void> {
-  if (!dataSources) return;
-
-  const entries = Object.entries(dataSources).filter((entry): entry is [string, QueryDataSource] => isQueryDataSource(entry[1]));
+  const entries = queryDataSourceEntries(dataSources);
   if (entries.length === 0) return;
 
   const wanted = names ? new Set(names) : null;
@@ -144,10 +158,9 @@ export async function runDataSources(
 /** Serializes the resolved (post-`$bind`) query per `$query` data source, for a caller to diff
  *  against the previous run and decide which entries actually need re-fetching. */
 export function serializeResolvedQueries(dataSources: Record<string, unknown> | undefined, scope: BindScope): Record<string, string> {
-  if (!dataSources) return {};
   const out: Record<string, string> = {};
-  for (const [name, config] of Object.entries(dataSources)) {
-    if (isQueryDataSource(config)) out[name] = JSON.stringify(resolveQueryDescriptor(config, scope));
+  for (const [name, descriptor] of queryDataSourceEntries(dataSources)) {
+    out[name] = JSON.stringify(resolveQueryDescriptor(descriptor, scope));
   }
   return out;
 }

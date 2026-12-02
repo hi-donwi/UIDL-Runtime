@@ -18,7 +18,7 @@ import type {
 } from "../types/actions";
 import type { DocumentStateStore } from "../state/createDocumentState";
 import { getByPath } from "../state/createDocumentState";
-import { isQueryDataSource, runDataSources } from "../state/dataSources";
+import { isAddressableDataSourceName, isQueryDataSource, runDataSources } from "../state/dataSources";
 import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
 import { createEventBus } from "./eventBus";
@@ -636,7 +636,7 @@ export class ActionInterpreter {
       if (!this.stateStore) {
         throw new Error('"query" action requires a state store to write results into');
       }
-      if (!this.dataSources || !isQueryDataSource(this.dataSources[target])) {
+      if (!this.dataSources || !isAddressableDataSourceName(target) || !isQueryDataSource(this.dataSources[target])) {
         throw new Error(`"query" action target "${target}" is not a declared $query data source`);
       }
       if (!this.dataAdapter) {
