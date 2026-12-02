@@ -23,6 +23,11 @@ All notable changes to this project are documented here. The format follows
   every object on the host page. A write to such a path now throws the exported
   `InvalidStatePathError` (code `INVALID_STATE`) and changes nothing, a read resolves to
   `undefined`, and a data source with such a name is not fetched, subscribed to or exposed.
+- Check every state path an action names, not only `setState.path`: `statusPath`, `errorPath`,
+  `fieldErrorsPath` and `resultPath` of `mutate`, `command` and `download`, and
+  `api.dataSource`. These fields could overwrite the runtime-owned `state.$data` envelope. A
+  path into `$data`, through a prototype key, or one that is empty or not a string is now
+  reported as `INVALID_STATE` before the action writes anything or reaches the host handler.
 
 ## [0.1.18] - 2026-11-29
 

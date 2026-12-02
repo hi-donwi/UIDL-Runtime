@@ -17,7 +17,7 @@ import type {
   QueryResponse,
 } from "../types/actions";
 import type { DocumentStateStore } from "../state/createDocumentState";
-import { getByPath } from "../state/createDocumentState";
+import { findPrototypeKey, getByPath } from "../state/createDocumentState";
 import { isAddressableDataSourceName, isQueryDataSource, runDataSources } from "../state/dataSources";
 import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
@@ -69,24 +69,58 @@ class UnknownActionError extends Error {
 }
 
 /**
- * Raised when a document `setState` targets the runtime-owned `$data` envelope.
+ * Raised when an action names a state path a document may not write: the runtime-owned `$data`
+ * envelope, a path through an object's prototype, or a value that is not a path at all.
  * The query runner still writes that envelope through `DocumentStateStore.setState`.
  */
 class InvalidStateError extends Error {
   readonly code = ERROR_CODES.INVALID_STATE;
 
-  constructor(path: string) {
-    super(
-      `Action execution failed: setState path "${path}" targets the reserved $data envelope. Documents may read state.$data.* but must not write it.`,
-    );
+  constructor(detail: string) {
+    super(`Action execution failed: ${detail}`);
     this.name = "InvalidStateError";
   }
 }
 
-/** True when a document `setState` path names the reserved query envelope. */
+/** True when a state path written by a document names the reserved query envelope. */
 export function isReservedDataEnvelopePath(path: string): boolean {
   const normalized = path.startsWith("state.") ? path.slice("state.".length) : path;
   return normalized === "$data" || normalized.startsWith("$data.");
+}
+
+/** Throws `INVALID_STATE` unless `path` is a state path a document may write. `field` names it in the report. */
+function assertDocumentWritablePath(field: string, path: unknown): asserts path is string {
+  if (typeof path !== "string" || path.length === 0) {
+    throw new InvalidStateError(`${field} must be a non-empty state path.`);
+  }
+  if (isReservedDataEnvelopePath(path)) {
+    throw new InvalidStateError(
+      `${field} "${path}" targets the reserved $data envelope. Documents may read state.$data.* but must not write it.`,
+    );
+  }
+  const prototypeKey = findPrototypeKey(path);
+  if (prototypeKey !== undefined) {
+    throw new InvalidStateError(
+      `${field} "${path}" names "${prototypeKey}", which addresses an object's prototype, not a value in the model.`,
+    );
+  }
+}
+
+/**
+ * Checks the optional path fields of an action. Called before the action writes anything or
+ * reaches the host, so a refused path is reported by `run` and leaves no business write behind
+ * it. An absent field is one the action does not write.
+ */
+function assertWritablePathFields<Config extends object>(
+  kind: string,
+  config: Config,
+  fields: ReadonlyArray<keyof Config & string>,
+): void {
+  for (const field of fields) {
+    const path: unknown = config[field];
+    if (path === undefined || path === null || path === "") continue;
+    assertDocumentWritablePath(`${kind}.${field}`, path);
+  }
 }
 
 function isBoundActionValue(value: unknown): value is { $bind: string } {
@@ -313,9 +347,7 @@ export class ActionInterpreter {
 
     if ("setState" in action) {
       const { path, value } = action.setState;
-      if (isReservedDataEnvelopePath(path)) {
-        throw new InvalidStateError(path);
-      }
+      assertDocumentWritablePath("setState.path", path);
       const scope = this.buildScope();
       let resolvedValue: unknown;
 
@@ -402,6 +434,7 @@ export class ActionInterpreter {
   }
 
   private executeMutation(config: MutationActionConfig, eventValue?: unknown): void {
+    assertWritablePathFields("mutate", config, ["statusPath", "errorPath", "fieldErrorsPath", "resultPath"]);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     if (config.fieldErrorsPath) this.stateStore?.setState(config.fieldErrorsPath, {});
@@ -489,6 +522,7 @@ export class ActionInterpreter {
   }
 
   private executeCommand(config: CommandActionConfig, eventValue?: unknown): void {
+    assertWritablePathFields("command", config, ["statusPath", "errorPath", "resultPath"]);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     void this.runCommand(config, eventValue);
@@ -548,6 +582,7 @@ export class ActionInterpreter {
   }
 
   private executeDownload(config: DownloadActionConfig, eventValue?: unknown): void {
+    assertWritablePathFields("download", config, ["statusPath", "errorPath", "resultPath"]);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     void this.runDownload(config, eventValue);
@@ -666,6 +701,7 @@ export class ActionInterpreter {
   }
 
   private executeApi(config: { url: string; method: string; body?: Record<string, unknown>; dataSource?: string }): void {
+    assertWritablePathFields("api", config, ["dataSource"]);
     void this.fetchApi(config);
   }
 
