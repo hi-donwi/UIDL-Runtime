@@ -37,7 +37,10 @@ export default defineConfig({
       fileName: (format, entryName) => `${entryName}.${format === "es" ? "mjs" : "js"}`,
     },
     rollupOptions: {
-      external: ["react", "react-dom"],
+      // React is the consumer's. The patterns cover subpaths too: the automatic JSX transform
+      // imports `react/jsx-runtime`, which the bare names do not match, so the bundle used to
+      // carry its own copy of that module and rendered only under the React major it was built on.
+      external: [/^react(\/.*)?$/, /^react-dom(\/.*)?$/],
       output: {
         globals: {
           react: "React",
