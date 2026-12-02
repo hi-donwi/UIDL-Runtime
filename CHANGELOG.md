@@ -31,6 +31,16 @@ All notable changes to this project are documented here. The format follows
 - Select action kinds, expression operators and the `$bind`, `$expr` and `$query` markers by
   the keys a document itself holds. A key that other code on the page left on
   `Object.prototype`, such as `sequence`, used to turn every action into that kind.
+- Hold back the props a document must not hand to a widget. The built-in widgets pass the
+  props they do not read on to an HTML element, so a document could inject HTML through
+  `dangerouslySetInnerHTML`, have a host function called by binding it to a name such as
+  `onClick`, write an inline event handler under React 18 with `is` and a lower-case `on…`
+  prop, and point a button at a form or dialog of the host page with `form`, `formAction`,
+  `popoverTarget` or `commandFor`. No widget receives `dangerouslySetInnerHTML`, `ref`, `key`
+  or a handler that a binding resolved to. The built-in widgets also receive no `on…` prop
+  other than a function written into the node, no `is`, no form or invoker attribute, and no
+  `action` on `Form`. Handlers come from `events`. In development the renderer warns with the
+  node and the prop it held back. A host's own widget receives its other props unchanged.
 
 ## [0.1.18] - 2026-11-29
 
