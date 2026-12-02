@@ -42,8 +42,11 @@ spec 1.x's data contract.
   `error`), `rows`, `total`, and `error` here, so bindings and conditions can react to
   the *lifecycle* of a query, not just its rows (`dataSources.ts`).
 - `$data` is a **reserved namespace under `state`**, owned by the runtime. A document
-  never writes it: `setState` targets ordinary `state` paths only (`mutations.md`); the
-  reserved namespace is off-contract for document writes in 1.x.
+  never writes it: every state path an action names must be an ordinary `state` path
+  (`mutations.md`); the reserved namespace is off-contract for document writes in 1.x.
+- A data source name is one path segment, so a reserved segment (`bindings.md`) is not
+  a name: the runtime does not fetch, subscribe to or expose a source declared under
+  one.
 - The two namespaces never shadow: `data.rows` and `state.$data.rows` are different
   variables (`$data.rows` is the envelope for target `rows`, `data.rows` its display
   rows).
@@ -64,7 +67,8 @@ spec 1.x's data contract.
 Precedence within a single dotted path resolution is by key, not by scope: scopes are
 distinct namespaces, so `state.name` and `local.name` are different variables and
 never shadow each other. Resolution of a full binding path is deterministic: unknown
-prefix, missing scope, or missing key all resolve to **`undefined`**, never a throw.
+prefix, missing scope, missing key, or a reserved segment (`bindings.md`) all resolve
+to **`undefined`**, never a throw.
 
 ## What a document may read
 
