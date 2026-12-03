@@ -800,6 +800,22 @@ function isDataTableActionVisible(action: DataTableAction, row: Record<string, u
 }
 
 /**
+ * A key of its own for each row: the row's `id`, else its `name`, else its position, and a
+ * suffix for each repeat of a key already taken. Two rows can share an `id`, and the position
+ * of a row without one can read like another row's `id`.
+ */
+function dataTableRowKeys(rows: Array<Record<string, unknown>>, firstIndex: number): string[] {
+  const taken = new Set<string>();
+  return rows.map((row, offset) => {
+    const base = String(row.id ?? row.name ?? firstIndex + offset);
+    let key = base;
+    for (let repeat = 1; taken.has(key); repeat += 1) key = `${base}~${repeat}`;
+    taken.add(key);
+    return key;
+  });
+}
+
+/**
  * {List,ListCell} + components/Row.
  *
  * Meridian's list is not a `<table>` and not a card: it is a stack of CSS-grid rows on the page
@@ -834,6 +850,7 @@ export function DataTable({
   const currentPage = Math.min(pageNo, maxPages);
   const pageStart = (currentPage - 1) * count;
   const visibleRows = paginate ? rows.slice(pageStart, pageStart + count) : rows;
+  const rowKeys = dataTableRowKeys(visibleRows, pageStart);
   const gridTrackCount = Math.max(columns.length + (rowActions.length > 0 ? 1 : 0), 1);
   const indexColumnWidth = showIndex ? "2.5rem" : "0rem";
   // Fixed-layout tables distribute the remaining width evenly. Logical padding restores the old grid tracks
@@ -939,7 +956,7 @@ export function DataTable({
               const openRow = () => onRowOpen?.(row, pageStart + index);
               return (
                 <tr
-                  key={String(row.id ?? row.name ?? pageStart + index)}
+                  key={rowKeys[index]}
                   style={{ height: isLastRow ? "var(--h-row-mid)" : "calc(var(--h-row-mid) + 1px)" }}
                   className={cn(
                     "hover:bg-gray-50 dark:hover:bg-gray-850",

@@ -241,6 +241,10 @@ All notable changes to this project are documented here. The format follows
   input of any other `expression` or `condition` case. `condition-operands-not-a-list` is
   marked. `condition-not` wrote its operand under `value`, which `not` does not read, so the
   case negated a missing operand; it now writes `v`, as the grammar does.
+- Give every row of a `DataTable` a key of its own. A row was keyed by its `id`, else its
+  `name`, else its position, so two rows with the same `id`, or a row with `id` `1` and a row
+  without an `id` in position 1, shared a key: React warned, and could keep the state of one
+  row for the other or show a row twice. A repeated key now takes a suffix.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
