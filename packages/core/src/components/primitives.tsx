@@ -12,6 +12,7 @@ import { formatCellValue, isNumericFormat, statusColor, type CellFormat, type Ce
 import { evaluate } from "../expr/evaluate";
 import { Icon } from "./icons";
 import { DataTableRowActions, type DataTableAction, type DataTableActionPresentation } from "./DataTableRowActions";
+import { ROW_WINDOW_ABOVE, useClientRender, usePrinting, useRowWindow } from "./rowWindow";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { MeridianBarChart, MeridianDonutChart, MeridianLineChart } from "./charts";
 import { MERIDIAN_DONUT_COLORS, MERIDIAN_SERIES_COLORS } from "../utils/chart";
@@ -857,6 +858,8 @@ interface DataTableRowProps {
   index: number;
   /** The last row of the table has no separator under it. */
   isLastRow: boolean;
+  /** The row's place among the rows of the table, header first, while the table is windowed. */
+  ariaRowIndex?: number;
   shared: DataTableRowShared;
 }
 
@@ -864,7 +867,7 @@ interface DataTableRowProps {
  * One row of a DataTable. It renders again only when its row, its position or what every row
  * reads is another object: a write that replaces one row (ADR-0016) renders that row alone.
  */
-const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, shared }: DataTableRowProps) {
+const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, ariaRowIndex, shared }: DataTableRowProps) {
   const { columns, showIndex, rowActions, rowActionPresentation, cellOptions, trackInsets, messages, onRowAction, onRowOpen } = shared;
   const rowNumber = index + 1;
   const rowSeparatorClass = isLastRow ? undefined : "border-b border-gray-200 dark:border-gray-800";
@@ -877,6 +880,7 @@ const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, shared 
         onRowOpen && "cursor-pointer",
       )}
       data-row-id={String(row.id ?? row.name ?? index)}
+      aria-rowindex={ariaRowIndex}
       onClick={onRowOpen ? openRow : undefined}
     >
       {showIndex && (
@@ -949,6 +953,31 @@ const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, shared 
   );
 });
 
+interface DataTableSpacerProps {
+  /** How many rows the spacer stands for. */
+  rows: number;
+  /** The distance from one row to the next in px, or 0 while not measured. */
+  pitch: number;
+  /** The last row of the table has no separator, so a spacer that holds it is 1px shorter. */
+  holdsLastRow: boolean;
+  columnCount: number;
+}
+
+/**
+ * A row that stands for rows a windowed table does not render, as tall as they are: the
+ * measured distance between rows, or the theme's row height until there is one (ADR-0020).
+ */
+function DataTableSpacer({ rows, pitch, holdsLastRow, columnCount }: DataTableSpacerProps) {
+  const height = pitch > 0
+    ? `${rows * pitch - (holdsLastRow ? 1 : 0)}px`
+    : `calc(${rows} * (var(--h-row-mid) + 1px)${holdsLastRow ? " - 1px" : ""})`;
+  return (
+    <tr aria-hidden="true" data-row-spacer="" style={{ height, overflowAnchor: "none" }}>
+      <td colSpan={columnCount} style={{ padding: 0, border: 0 }} />
+    </tr>
+  );
+}
+
 /**
  * {List,ListCell} + components/Row.
  *
@@ -984,8 +1013,23 @@ export function DataTable({
   const currentPage = Math.min(pageNo, maxPages);
   const pageStart = (currentPage - 1) * count;
   const visibleRows = paginate ? rows.slice(pageStart, pageStart + count) : rows;
-  const rowKeys = dataTableRowKeys(visibleRows, pageStart);
+
+  // A long table renders the rows near the screen (ADR-0020). Wrapping cells make rows of
+  // different heights, so a table with a wrapping column renders whole, and so does a table
+  // rendered to HTML on the server.
+  const regionRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const clientRender = useClientRender();
+  const windowWanted = clientRender && visibleRows.length > ROW_WINDOW_ABOVE && !columns.some((column) => column.wrap);
+  const printing = usePrinting(windowWanted, regionRef);
+  const windowed = windowWanted && !printing;
+  const rowWindow = useRowWindow(visibleRows.length, windowed, regionRef, bodyRef);
+  const windowRows = windowed ? visibleRows.slice(rowWindow.start, rowWindow.end) : visibleRows;
+  const firstRendered = windowed ? rowWindow.start : 0;
+  const rowKeys = dataTableRowKeys(windowRows, pageStart + firstRendered);
+
   const gridTrackCount = Math.max(columns.length + (rowActions.length > 0 ? 1 : 0), 1);
+  const columnCount = Math.max((showIndex ? 1 : 0) + columns.length + (rowActions.length > 0 ? 1 : 0), 1);
   const indexColumnWidth = showIndex ? "2.5rem" : "0rem";
   const trackInsets = useMemo(
     () => Array.from({ length: gridTrackCount }, (_, index) => dataTableTrackInsets(index, gridTrackCount)),
@@ -1021,6 +1065,7 @@ export function DataTable({
       )}
 
       <div
+        ref={regionRef}
         className="min-w-0 flex-1 overflow-y-auto"
         role="region"
         aria-label={title ? formatMessage(messages.dataTableRegion, { title }) : messages.dataTableRegionUntitled}
@@ -1028,6 +1073,7 @@ export function DataTable({
       >
         <table
           aria-label={title || messages.dataTable}
+          aria-rowcount={windowed ? visibleRows.length + 1 : undefined}
           className="w-full min-w-0 table-fixed text-base"
           style={{ borderCollapse: "separate", borderSpacing: 0 }}
         >
@@ -1047,7 +1093,7 @@ export function DataTable({
             {rowActions.length > 0 && <col />}
           </colgroup>
           <thead className="sticky top-0 z-10 bg-white text-gray-700 dark:bg-gray-890 dark:text-gray-400">
-            <tr style={{ height: "calc(var(--h-row-mid) + 1px)" }}>
+            <tr style={{ height: "calc(var(--h-row-mid) + 1px)" }} aria-rowindex={windowed ? 1 : undefined}>
               {showIndex && (
                 <th scope="col" className="h-row-mid border-b border-gray-200 pe-2 text-end font-normal dark:border-gray-800">
                   #
@@ -1079,16 +1125,31 @@ export function DataTable({
               )}
             </tr>
           </thead>
-          <tbody>
-            {visibleRows.map((row, position) => (
-              <DataTableRow
-                key={rowKeys[position]}
-                row={row}
-                index={pageStart + position}
-                isLastRow={position === visibleRows.length - 1}
-                shared={shared}
+          <tbody ref={bodyRef}>
+            {windowed && rowWindow.start > 0 && (
+              <DataTableSpacer rows={rowWindow.start} pitch={rowWindow.pitch} holdsLastRow={false} columnCount={columnCount} />
+            )}
+            {windowRows.map((row, offset) => {
+              const position = firstRendered + offset;
+              return (
+                <DataTableRow
+                  key={rowKeys[offset]}
+                  row={row}
+                  index={pageStart + position}
+                  isLastRow={position === visibleRows.length - 1}
+                  ariaRowIndex={windowed ? position + 2 : undefined}
+                  shared={shared}
+                />
+              );
+            })}
+            {windowed && rowWindow.end < visibleRows.length && (
+              <DataTableSpacer
+                rows={visibleRows.length - rowWindow.end}
+                pitch={rowWindow.pitch}
+                holdsLastRow
+                columnCount={columnCount}
               />
-            ))}
+            )}
           </tbody>
         </table>
       </div>
