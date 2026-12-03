@@ -32,7 +32,13 @@ export interface SemanticIssue {
 export interface SemanticValidationOptions {
   maxDepth?: number;
   maxNodeCount?: number;
+  /**
+   * The catalog a strict check reads in place of the types of the default registry. A type is
+   * known when the set holds it as it is written, or holds its name in lower case without
+   * punctuation (`DataTable` as `datatable`).
+   */
   knownComponents?: ReadonlySet<string>;
+  /** Reports a node whose type the catalog does not hold. Off unless it is set. */
   strictComponents?: boolean;
   /**
    * Types of the runtime's own widgets for which the host has registered a widget of its own.
@@ -51,25 +57,14 @@ export interface SemanticValidationResult {
 const DEFAULT_MAX_DEPTH = 32;
 const DEFAULT_MAX_NODE_COUNT = 500;
 
-const DEFAULT_KNOWN_COMPONENTS = new Set([
-  // Layout
-  "column", "row", "container", "stack", "spacer", "divider", "card",
-  // Form / Inputs
-  "text", "heading", "paragraph", "button", "input", "textfield", "textarea",
-  "select", "checkbox", "switch", "slider", "radiogroup", "datepicker",
-  // Data / Visuals
-  "datatable", "table", "badge", "icon", "avatar", "image",
-  "qrcodesvg", "barcodesvg", "datamatrixsvg",
-  "meridianbarchart", "meridianlinechart", "meridiandonutchart",
-  // Modals / Overlays
-  "dialog", "drawer", "snackbar",
-]);
-
 /** A node of these types is rendered by a component of the host, whatever the registry holds for the type. */
 const HOST_RENDERED_TYPES = new Set(["custom", "slot"]);
 
 /** The types that the default registry renders with a widget of the runtime. */
 const BUILT_IN_WIDGET_TYPES = new Set(DEFAULT_WIDGET_TYPES.filter((type) => !HOST_RENDERED_TYPES.has(type)));
+
+/** The types the renderer finds a component for when the host has added none to the registry. */
+const DEFAULT_KNOWN_TYPES = new Set([...DEFAULT_WIDGET_TYPES, ...HOST_RENDERED_TYPES]);
 
 const ACTION_SCOPE_PREFIXES = [...RENDER_SCOPE_PREFIXES, "event"];
 
@@ -103,13 +98,13 @@ function propOriginOf(value: unknown): PropOrigin {
   return isResolved ? "resolved" : "literal";
 }
 
-/**
- * Normalizes a component name to lowercase alphanumeric for robust matching across
- * PascalCase, kebab-case, and lowercase variants (e.g. "DataTable" -> "datatable").
- */
+/** A component name in lower case without punctuation: `DataTable` and `data-table` become `datatable`. */
 function normalizeComponentName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
+
+/** The default types by their normalized name, to tell an author which spelling the registry holds. */
+const DEFAULT_TYPE_BY_NORMALIZED_NAME = new Map([...DEFAULT_KNOWN_TYPES].map((type) => [normalizeComponentName(type), type]));
 
 /**
  * Validates a UIDLDocument for semantic integrity, structural safety, and bounds limits.
@@ -440,17 +435,19 @@ export function validateUidlSemantic(
       seenNodeIds.add(node.id);
     }
 
-    // 2. Component type validation (if strict)
+    // 2. Component type validation (if strict). The registry finds a type as it is written.
     if (strictComponents && node.type) {
       const normalized = normalizeComponentName(node.type);
       const isKnown = knownComponents
-        ? knownComponents.has(normalized)
-        : DEFAULT_KNOWN_COMPONENTS.has(normalized);
+        ? knownComponents.has(node.type) || knownComponents.has(normalized)
+        : DEFAULT_KNOWN_TYPES.has(node.type);
 
       if (!isKnown) {
+        const registered = knownComponents ? undefined : DEFAULT_TYPE_BY_NORMALIZED_NAME.get(normalized);
+        const hint = registered ? `. A type is matched as it is written, and the catalog holds "${registered}".` : "";
         issues.push({
           code: "UNKNOWN_COMPONENT_TYPE",
-          message: `Component type "${node.type}" is not recognized in component catalog`,
+          message: `Component type "${node.type}" is not recognized in component catalog${hint}`,
           path: `${nodePath}.type`,
           nodeId: node.id,
         });

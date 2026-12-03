@@ -101,6 +101,15 @@ All notable changes to this project are documented here. The format follows
   wizard of more than one step could not be finished. Next and Back now use the canonical
   `lt`, `add` and `subtract`. Back is disabled on the first step and stays there, and the
   stepper marks the step that is shown instead of always the first.
+- Check component types against the default registry when `validateUidlSemantic` runs with
+  `strictComponents`. The validator kept a list of its own, which had drifted from the
+  registry: it reported sixteen registered types as unknown (`Form`, `Chart`, `ListView`,
+  `GridView`, `PageBar`, `KanbanBoard`, `TreeView`, `Sidebar`, `Navbar`, `Toolbar`, `Panel`,
+  `Popover`, `QRCode`, `Barcode`, `DataMatrix` and `custom`) and accepted thirteen names the
+  registry has no widget for, such as `Card`, `Table` and `Avatar`, which render nothing. A
+  type is now matched as it is written, as the registry finds it: `datatable` is reported, and
+  the message names `DataTable`. A set passed as `knownComponents` may hold the types as they
+  are written; names in lower case without punctuation are still accepted there.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
