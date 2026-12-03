@@ -194,6 +194,23 @@ All notable changes to this project are documented here. The format follows
   document adds widgets to its root (its map started empty, so nothing could be added),
   `addChild` puts the child at the index it is given, and deleting a node forgets what was
   under it and moves a selection from there to the parent.
+- Make `expression.schema.json` accept the expressions of `spec/semantics/expressions.md`,
+  and only those. It rejected every expression: its root allowed no plain value and no key
+  at all (`additionalProperties: false` with no `properties` beside it), and the legacy
+  shapes `==`, `!=`, `and` and `or` had the same flaw, so a consumer that validated with it
+  could not accept one condition of a shipped document. It let through what the grammar does
+  not define: a canonical `op` without its operands or with a key it does not read, such as
+  `{"op": "not", "value": ...}`, a `path` that names no render scope, and a `sum` or `avg`
+  without a `field`. Each node of the grammar is now one shape with the keys it needs and no
+  other. `validate:spec` checks every visibility condition and `$expr` of the shipped
+  documents, and the input of every `expression` and `condition` conformance case, against
+  it.
+- Mark a conformance case whose input is deliberately outside the grammar with
+  `"malformed": true`, a new optional field of `conformance-case.schema.json`.
+  `validate:spec` fails when `expression.schema.json` accepts such an input, or rejects the
+  input of any other `expression` or `condition` case. `condition-operands-not-a-list` is
+  marked. `condition-not` wrote its operand under `value`, which `not` does not read, so the
+  case negated a missing operand; it now writes `v`, as the grammar does.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

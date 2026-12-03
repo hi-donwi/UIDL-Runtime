@@ -62,6 +62,10 @@
         "string",
         "null"
       ]
+    },
+    "malformed": {
+      "description": "For expression and condition cases: the input is deliberately outside the grammar of expressions.md. A strict consumer rejects it, and validate:spec asserts that expression.schema.json does; the runtime still evaluates it as `expected` says (expressions.md, Unrecognised input). Every other expression and condition input must validate against expression.schema.json.",
+      "type": "boolean"
     }
   }
 }
