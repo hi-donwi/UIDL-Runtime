@@ -118,6 +118,12 @@ All notable changes to this project are documented here. The format follows
   rendered until they render again for another reason, such as another `registry` object: a
   host registers its widgets before it mounts a document. A custom component still renders on
   every write. `renderUIDocument` is unchanged.
+- A row of `DataTable` renders again only when its row object, its position, or what every row
+  reads (the columns, the actions, the locale, the currency, the messages, the handlers)
+  changes. A write that changes one row rendered every row of the table, formatting every cell
+  again; it now renders that row. Such a write in a table of 500 rows is about 11 times as
+  fast in jsdom and about 4.6 times in headless Chrome, where layout takes part of the time
+  (medians of five alternating pairs), and a mount takes as long as before.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
