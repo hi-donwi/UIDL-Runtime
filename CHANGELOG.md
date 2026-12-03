@@ -138,6 +138,20 @@ All notable changes to this project are documented here. The format follows
   a row scrolled far away is lost. In jsdom, which lays nothing out, a long table holds its
   first 40 rows, so a host test that looks for a row further down pages the table or gives it
   a layout.
+- The ES build is one file per module, and `package.json` declares that no module does
+  anything on import (`"sideEffects": ["**/*.css"]`, ADR-0021). An app's bundler now keeps
+  only the modules the app uses. In one file, every module's top-level code ran on import and
+  kept the whole runtime. An app that used only `createDocumentState` bundled 277 kB with Vite
+  (290 kB with esbuild) and now bundles 2.2 kB. Other cases shrank as well:
+  - theme tokens, from 276 kB to 7 kB
+  - a recipe from the root entry, from 288 kB to 13 kB, now without React
+  - the document schema, from 275 kB to 95 kB
+  - the renderer, from 305 kB to 192 kB, now without zod
+
+  `scripts/check-bundle-budget.mjs` holds each case to a budget, and the package smoke runs it
+  against the packed package. Node, when it loads the ES entry without a bundler, reads 117
+  files instead of one: about 15 ms more, once per process, on a laptop. The CommonJS build is
+  unchanged.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's

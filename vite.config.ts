@@ -1,8 +1,22 @@
-import { defineConfig } from "vite";
+import { defineConfig, type Rollup } from "vite";
 import react from "@vitejs/plugin-react";
 import dts from "vite-plugin-dts";
 import tailwindcss from "@tailwindcss/vite";
 import path from "node:path";
+
+const sourceRoot = path.resolve(__dirname, "packages/core/src");
+
+/**
+ * Where a module lands in the ES build: at its path under the source root, or, for a bundled
+ * dependency, under `vendor/` at its path in that package. A folder named `node_modules` would
+ * not be packed.
+ */
+function esModuleFileName(chunk: Rollup.PreRenderedChunk): string {
+  const id = (chunk.facadeModuleId ?? "").replaceAll("\\", "/");
+  const inDependency = id.lastIndexOf("/node_modules/");
+  if (inDependency === -1) return `${chunk.name}.mjs`;
+  return `vendor/${id.slice(inDependency + "/node_modules/".length).replace(/\.[cm]?[jt]sx?$/, "")}.mjs`;
+}
 
 export default defineConfig({
   plugins: [
@@ -33,7 +47,6 @@ export default defineConfig({
         recipes: path.resolve(__dirname, "packages/core/src/compiler/index.ts"),
       },
       name: "VisualBuild",
-      formats: ["es", "cjs"],
       fileName: (format, entryName) => `${entryName}.${format === "es" ? "mjs" : "js"}`,
     },
     rollupOptions: {
@@ -41,12 +54,18 @@ export default defineConfig({
       // imports `react/jsx-runtime`, which the bare names do not match, so the bundle used to
       // carry its own copy of that module and rendered only under the React major it was built on.
       external: [/^react(\/.*)?$/, /^react-dom(\/.*)?$/],
-      output: {
-        globals: {
-          react: "React",
-          "react-dom": "ReactDOM",
+      output: [
+        // One file per module, so that an app's bundler keeps only the modules the app uses
+        // (package.json declares that none of them has side effects). In one file, every
+        // module's top-level code ran on import and kept the whole runtime (ADR-0021).
+        {
+          format: "es",
+          preserveModules: true,
+          preserveModulesRoot: sourceRoot,
+          entryFileNames: esModuleFileName,
         },
-      },
+        { format: "cjs" },
+      ],
     },
     sourcemap: true,
   },

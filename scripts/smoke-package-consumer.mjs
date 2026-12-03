@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -157,16 +157,22 @@ try {
 
   // React has to come from the consumer. A copy of `react/jsx-runtime` inside the bundle reads
   // internals that only its own major has, so the package then renders under that major alone.
-  for (const file of [packageJson.module, packageJson.main]) {
-    const bundle = readFileSync(path.join(unpackedPackage, file), "utf8");
+  // The ES build is one file per module, so every script file is read.
+  const scripts = readdirSync(path.join(unpackedPackage, "dist"), { recursive: true }).filter((file) => /\.[cm]?js$/.test(file));
+  for (const file of scripts) {
+    const bundle = readFileSync(path.join(unpackedPackage, "dist", file), "utf8");
     if (/__(CLIENT|SERVER|SECRET)_INTERNALS_DO_NOT_USE/.test(bundle)) {
-      throw new Error(`${file} bundles React internals; keep react, react-dom and their subpaths external`);
+      throw new Error(`dist/${file} bundles React internals; keep react, react-dom and their subpaths external`);
     }
   }
 
   for (const name of new Set([...Object.keys(packageJson.dependencies ?? {}), ...Object.keys(packageJson.peerDependencies ?? {})])) {
     linkDependency(name);
   }
+
+  // An app pays only for what it imports: bundled against the packed package, each case in the
+  // budget script stays within its bytes and carries none of the modules it rules out.
+  run(process.execPath, [path.join(projectRoot, "scripts", "check-bundle-budget.mjs"), unpackedPackage]);
 
   writeFileSync(
     path.join(tempRoot, "package.json"),
