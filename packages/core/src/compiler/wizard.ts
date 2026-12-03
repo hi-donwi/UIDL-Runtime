@@ -19,6 +19,24 @@ export interface CompileWizardOptions {
 
 const BORDER_COLOR = "{primitives.color.border}";
 
+/** Where the wizard keeps the index of the step it shows, counted from 0. */
+const CURRENT_STEP = "state.currentStep";
+
+type Expression = Record<string, unknown>;
+
+/**
+ * The current step compared with `step`. The grammar has `lt` and `gt` in the canonical form
+ * only: there is no `{"<": [...]}`, and a condition the evaluator does not know is never met.
+ */
+function currentStepIs(op: "eq" | "lt" | "gt", step: number): Expression {
+  return { op, left: { path: CURRENT_STEP }, right: { literal: step } };
+}
+
+/** The step after the current one, or the one before it. A path cannot hold the arithmetic. */
+function currentStepMoved(op: "add" | "subtract"): Expression {
+  return { op, left: { path: CURRENT_STEP }, right: { literal: 1 } };
+}
+
 function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "wizard-header",
@@ -53,6 +71,7 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
   const lang: Language = options.uiPolicy?.lang ?? "id";
   const docId = options.docId ?? `wizard-${meta.name.toLowerCase()}`;
   const title = meta.label[lang] ?? meta.name;
+  const lastStep = meta.steps.length - 1;
 
   const state: Record<string, unknown> = { currentStep: 0, formErrors: {}, formError: "" };
   for (const step of meta.steps) for (const field of step.fields) state[field.key] = field.default ?? "";
@@ -64,7 +83,11 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
     children: meta.steps.map((step, idx) => ({
       id: `wizard-step-${step.id}`,
       type: "Badge",
-      props: { label: step.label[lang] ?? step.id, color: idx === 0 ? "blue" : "gray", variant: "pill" },
+      props: {
+        label: step.label[lang] ?? step.id,
+        color: { $expr: { op: "if", test: currentStepIs("eq", idx), then: { literal: "blue" }, else: { literal: "gray" } } },
+        variant: "pill",
+      },
     })),
   };
 
@@ -87,7 +110,7 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
         };
       }),
     ],
-    visibility: { condition: { "==": [{ path: "state.currentStep" }, { literal: idx }] } },
+    visibility: { condition: { "==": [{ path: CURRENT_STEP }, { literal: idx }] } },
   }));
 
   const navNode: UIDLNode = {
@@ -98,15 +121,25 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
       {
         id: "wizard-prev-btn",
         type: "Button",
-        props: { label: lang === "id" ? "Kembali" : "Back", variant: "secondary" },
-        events: { onClick: [{ setState: { path: "currentStep", value: { $expr: { path: "state.currentStep - 1" } } } }] },
+        props: { label: lang === "id" ? "Kembali" : "Back", variant: "secondary", disabled: { $expr: currentStepIs("eq", 0) } },
+        // A runtime that does not disable the button still stays on the first step.
+        events: {
+          onClick: [
+            {
+              setState: {
+                path: "currentStep",
+                value: { $expr: { op: "if", test: currentStepIs("gt", 0), then: currentStepMoved("subtract"), else: { literal: 0 } } },
+              },
+            },
+          ],
+        },
       },
       {
         id: "wizard-next-btn",
         type: "Button",
         props: { label: lang === "id" ? "Lanjut" : "Next", variant: "secondary" },
-        events: { onClick: [{ setState: { path: "currentStep", value: { $expr: { path: "state.currentStep + 1" } } } }] },
-        visibility: { condition: { "<": [{ path: "state.currentStep" }, { literal: meta.steps.length - 1 }] } },
+        events: { onClick: [{ setState: { path: "currentStep", value: { $expr: currentStepMoved("add") } } }] },
+        visibility: { condition: currentStepIs("lt", lastStep) },
       },
       {
         id: "wizard-submit-btn",
@@ -128,7 +161,7 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
             },
           ],
         },
-        visibility: { condition: { "==": [{ path: "state.currentStep" }, { literal: meta.steps.length - 1 }] } },
+        visibility: { condition: { "==": [{ path: CURRENT_STEP }, { literal: lastStep }] } },
       },
     ],
   };

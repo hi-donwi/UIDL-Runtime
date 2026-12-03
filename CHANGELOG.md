@@ -73,6 +73,13 @@ All notable changes to this project are documented here. The format follows
   `or` over all of them. `or` takes two operands and every runtime reads only those two, so the
   button was missing in the third and every later state: a deal could not be marked lost from
   the proposal or the negotiation stage. The condition now nests, `(a or b) or c`.
+- Make the wizard recipe walk through its steps. `compileWizardPage` and the Java
+  `WizardCompiler` wrote the condition of the Next button with a `<` the grammar does not
+  have, so the button was never shown, and wrote the step to go to as the path
+  `state.currentStep + 1` or `- 1`, which resolves to `undefined`: Back emptied the page. A
+  wizard of more than one step could not be finished. Next and Back now use the canonical
+  `lt`, `add` and `subtract`. Back is disabled on the first step and stays there, and the
+  stepper marks the step that is shown instead of always the first.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
