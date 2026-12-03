@@ -36,6 +36,13 @@ All notable changes to this project are documented here. The format follows
   click that came before that effect ran.
 - Stop calling `onRouteChange` for an action that settles after the document was unmounted.
   Its state writes still land in the store.
+- Give a document its own state when the host passes no `stateStore`. Without one, `setState`
+  did nothing, a `$query` data source was never fetched and a field bound to `state` could not
+  be typed into, although the README mounts a document exactly that way. `UIDocumentRenderer`
+  now works on a store of its own that starts from `document.state`. It keeps that store while
+  the host passes the same document, as the same object or as an equal copy, and starts a new
+  one for another `id` or other initial `state`. A host that passes a `stateStore` still owns
+  the state.
 - Stop the document state store from changing nested objects in place. A write to
   `form.customer` changed the `form` object of the state the store was created with, so
   `resetState()` did not restore nested values, two stores made from one document's `state`

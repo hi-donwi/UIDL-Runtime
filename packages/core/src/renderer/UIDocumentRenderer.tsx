@@ -9,7 +9,13 @@ import {
   withRuntimeMessages,
 } from "./renderDocument";
 import { renderNode } from "./RenderNode";
-import { useDocumentRuntime, useStoreState, type DialogRequest, type SnackbarRequest } from "./useDocumentRuntime";
+import {
+  useDocumentRuntime,
+  useDocumentStateStore,
+  useStoreState,
+  type DialogRequest,
+  type SnackbarRequest,
+} from "./useDocumentRuntime";
 import { Dialog, Snackbar } from "../components/primitives";
 import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
@@ -27,6 +33,9 @@ export interface UIDocumentRendererProps extends RenderOptions {
  *
  * The event bus and the action interpreter are kept for as long as the component is mounted
  * (see `useDocumentRuntime`). To start a document over, mount it again with another `key`.
+ *
+ * Without a `stateStore` from the host the document keeps its own state, which starts from
+ * `document.state` (see `useDocumentStateStore`).
  */
 export function UIDocumentRenderer({
   document,
@@ -48,9 +57,11 @@ export function UIDocumentRenderer({
   locale,
   messages,
 }: UIDocumentRendererProps) {
+  const store = useDocumentStateStore(document, stateStore);
+
   // Re-render when the document state store changes, so `state.*` bindings (e.g. an overlay's
   // `open: { "$bind": "state.overlays.x" }` closed by an onClose setState action) stay live.
-  const storeState = useStoreState(stateStore);
+  const storeState = useStoreState(store);
 
   // Drives "$query" dataSources (see state/dataSources.ts): re-resolves each entry's $bind
   // params on every state change and only actually refetches the ones whose *resolved* query
@@ -64,7 +75,7 @@ export function UIDocumentRenderer({
   const effectiveDataSources = dataSources ?? document.dataSources;
 
   useEffect(() => {
-    if (!dataAdapter || !stateStore || !effectiveDataSources) return;
+    if (!dataAdapter || !effectiveDataSources) return;
 
     // A host may receive a backend change notification without any query parameter changing.
     // Reset the fingerprints for this effect run so the notification causes one real fetch while
@@ -72,7 +83,7 @@ export function UIDocumentRenderer({
     lastResolvedQueriesRef.current = {};
 
     const maybeRefetch = () => {
-      const scope = { state: stateStore.getValue() as Record<string, unknown>, session };
+      const scope = { state: store.getValue() as Record<string, unknown>, session };
       const resolved = serializeResolvedQueries(effectiveDataSources, scope);
       const changed = Object.keys(resolved).some((name) => lastResolvedQueriesRef.current[name] !== resolved[name]);
       if (!changed) return;
@@ -81,11 +92,11 @@ export function UIDocumentRenderer({
       dataFetchAbortRef.current?.abort();
       const controller = new AbortController();
       dataFetchAbortRef.current = controller;
-      void runDataSources(effectiveDataSources, { adapter: dataAdapter, stateStore, session, signal: controller.signal });
+      void runDataSources(effectiveDataSources, { adapter: dataAdapter, stateStore: store, session, signal: controller.signal });
     };
 
     maybeRefetch();
-    const unsubscribe = stateStore.subscribe(maybeRefetch);
+    const unsubscribe = store.subscribe(maybeRefetch);
 
     return () => {
       unsubscribe();
@@ -99,11 +110,11 @@ export function UIDocumentRenderer({
       // before cleanup can even run.
       lastResolvedQueriesRef.current = {};
     };
-  }, [dataAdapter, stateStore, effectiveDataSources, session, dataRefreshToken]);
+  }, [dataAdapter, store, effectiveDataSources, session, dataRefreshToken]);
 
   // Realtime / streaming subscription support (DataAdapter.subscribe)
   useEffect(() => {
-    if (!dataAdapter?.subscribe || !stateStore || !effectiveDataSources) return;
+    if (!dataAdapter?.subscribe || !effectiveDataSources) return;
 
     const unsubs: (() => void)[] = [];
 
@@ -115,21 +126,21 @@ export function UIDocumentRenderer({
           (incoming) => {
             if (incoming && typeof incoming === "object" && "rows" in incoming) {
               const res = incoming as QueryResult;
-              stateStore.setState(`$data.${name}.rows`, res.rows);
-              stateStore.setState(`$data.${name}.total`, res.total);
-              stateStore.setState(`$data.${name}.status`, "success");
+              store.setState(`$data.${name}.rows`, res.rows);
+              store.setState(`$data.${name}.total`, res.total);
+              store.setState(`$data.${name}.status`, "success");
             } else if (Array.isArray(incoming)) {
-              stateStore.setState(`$data.${name}.rows`, incoming);
-              stateStore.setState(`$data.${name}.total`, incoming.length);
-              stateStore.setState(`$data.${name}.status`, "success");
+              store.setState(`$data.${name}.rows`, incoming);
+              store.setState(`$data.${name}.total`, incoming.length);
+              store.setState(`$data.${name}.status`, "success");
             } else {
-              stateStore.setState(`$data.${name}.data`, incoming);
-              stateStore.setState(`$data.${name}.status`, "success");
+              store.setState(`$data.${name}.data`, incoming);
+              store.setState(`$data.${name}.status`, "success");
             }
           },
           (err: Error) => {
-            stateStore.setState(`$data.${name}.status`, "error");
-            stateStore.setState(`$data.${name}.error`, err.message);
+            store.setState(`$data.${name}.status`, "error");
+            store.setState(`$data.${name}.error`, err.message);
           },
         );
         if (typeof unsub === "function") unsubs.push(unsub);
@@ -141,7 +152,7 @@ export function UIDocumentRenderer({
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [dataAdapter, stateStore, effectiveDataSources, session]);
+  }, [dataAdapter, store, effectiveDataSources, session]);
 
   const view = useMemo(
     () => resolveDocumentView(document, { theme, dataSources: effectiveDataSources }, storeState),
@@ -155,7 +166,7 @@ export function UIDocumentRenderer({
   const [snackbar, setSnackbar] = useState<SnackbarRequest | null>(null);
 
   const interpreter = useDocumentRuntime(
-    stateStore,
+    store,
     hostActionContext(
       { session, dataAdapter, mutationHandler, commandHandler, downloadHandler, apiAllowlist, apiMaxResponseBytes, apiMaxConcurrentCalls },
       view,
