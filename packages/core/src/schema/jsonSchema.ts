@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import { DocumentSchema, DesignTokensSchema, ThemePresetsSchema } from "../schemas/document";
 import { ActionSchema } from "../schemas/actions";
 

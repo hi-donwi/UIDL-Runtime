@@ -53,7 +53,9 @@ export default defineConfig({
       // React is the consumer's. The patterns cover subpaths too: the automatic JSX transform
       // imports `react/jsx-runtime`, which the bare names do not match, so the bundle used to
       // carry its own copy of that module and rendered only under the React major it was built on.
-      external: [/^react(\/.*)?$/, /^react-dom(\/.*)?$/],
+      // zod is a dependency: the app's bundler resolves it, so that an app that uses zod itself
+      // keeps one copy (ADR-0021).
+      external: [/^react(\/.*)?$/, /^react-dom(\/.*)?$/, /^zod(\/.*)?$/],
       output: [
         // One file per module, so that an app's bundler keeps only the modules the app uses
         // (package.json declares that none of them has side effects). In one file, every

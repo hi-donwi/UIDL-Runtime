@@ -149,9 +149,18 @@ All notable changes to this project are documented here. The format follows
   - the renderer, from 305 kB to 192 kB, now without zod
 
   `scripts/check-bundle-budget.mjs` holds each case to a budget, and the package smoke runs it
-  against the packed package. Node, when it loads the ES entry without a bundler, reads 117
-  files instead of one: about 15 ms more, once per process, on a laptop. The CommonJS build is
-  unchanged.
+  against the packed package. Node, when it loads the ES entry without a bundler, reads 99
+  files of the package instead of one: about 14 ms more, once per process, on a laptop. The
+  CommonJS build stays one file per entry.
+- zod comes from the app: the build leaves it to the app's bundler, as it leaves React
+  (ADR-0021). npm already installed zod for every app, but the package carried a copy of its
+  own, so an app that uses zod itself bundled two. The runtime imports zod as a namespace,
+  because esbuild keeps all of zod for `import { z } from "zod"`. With the named import, an app
+  that used `DocumentSchema` bundled 448 kB instead of 97 kB. A lint rule refuses the named
+  import in the runtime's source. Without a bundler, Node loads all of zod from the app's
+  `node_modules` with the root entry, unless the app has loaded it already. On a laptop that
+  adds about 13 ms for the ES entry and 18 ms for the CommonJS one, once per process.
+  `uidl-runtime/recipes` does not load zod.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's

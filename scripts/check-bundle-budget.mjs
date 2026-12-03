@@ -24,8 +24,13 @@ const esbuild = createRequire(path.join(viteDir, "package.json"))("esbuild");
 
 const KB = 1024;
 const isReact = (id) => /^react(-dom)?(\/|$)/.test(id);
-const ZOD = { name: "zod", test: (id) => /[\\/]zod[\\/]/.test(id) || id === "zod" || id.startsWith("zod/") };
+const isZod = (id) => /[\\/]zod[\\/]/.test(id) || id === "zod" || id.startsWith("zod/");
+const ZOD = { name: "zod", test: isZod };
 const REACT = { name: "React", test: isReact };
+// zod is a dependency of the package: an app's bundler resolves it, so that an app that uses
+// zod itself keeps one copy. A copy built into the package's own files cannot be shared.
+const packageFiles = realpathSync(path.join(packageDir, "dist")) + path.sep;
+const ZOD_COPY = { name: "a copy of zod built into the package", test: (id) => isZod(id) && id.startsWith(packageFiles) };
 
 // Budgets are minified bytes, a little above what each case bundles today, so that a change that
 // makes an app pay for code it does not use fails here and becomes a decision, not a drift. A
@@ -36,10 +41,10 @@ const CASES = [
   { name: "theme tokens", imports: ["themeToCssVariables", "defaultLightTheme"], budget: 10 * KB, without: [ZOD, REACT] },
   { name: "a recipe, from the root entry", imports: ["compileFormPage"], budget: 18 * KB, without: [ZOD, REACT] },
   { name: "a recipe, from uidl-runtime/recipes", from: "uidl-runtime/recipes", imports: ["compileFormPage"], budget: 18 * KB, without: [ZOD, REACT] },
-  { name: "the document schema", imports: ["DocumentSchema"], budget: 104 * KB, without: [REACT] },
-  { name: "the semantic validator", imports: ["validateUidlSemantic"], budget: 114 * KB, without: [REACT] },
+  { name: "the document schema", imports: ["DocumentSchema"], budget: 104 * KB, without: [REACT, ZOD_COPY] },
+  { name: "the semantic validator", imports: ["validateUidlSemantic"], budget: 114 * KB, without: [REACT, ZOD_COPY] },
   { name: "the renderer", imports: ["UIDocumentRenderer"], budget: 212 * KB, without: [ZOD] },
-  { name: "the editor", imports: ["Editor"], budget: 396 * KB },
+  { name: "the editor", imports: ["Editor"], budget: 396 * KB, without: [ZOD_COPY] },
 ];
 
 function consumerDir() {
