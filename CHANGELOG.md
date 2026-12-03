@@ -185,6 +185,15 @@ All notable changes to this project are documented here. The format follows
   `limits.maxPageSize` comes down to it, and the `sortableFields` of the list's collection in
   `queries` are the only fields that sort it. The parser of the demo console reads URLs the
   same way.
+- Keep every change made in `Editor`. Its store kept a map of the nodes beside the tree of the
+  document, and the map fell out of step with the tree: adding a sibling after an edit,
+  deleting one, or editing the parent took the edit back. Dragging a node in the layer tree
+  onto a node under it took the node and all it held out of the document. The map is now
+  built from the document after every change, a move into the node's own subtree changes
+  nothing, and a change copies only the nodes on its path. An editor opened without a
+  document adds widgets to its root (its map started empty, so nothing could be added),
+  `addChild` puts the child at the index it is given, and deleting a node forgets what was
+  under it and moves a selection from there to the parent.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
