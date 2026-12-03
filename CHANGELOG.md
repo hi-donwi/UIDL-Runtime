@@ -56,6 +56,11 @@ All notable changes to this project are documented here. The format follows
   met. An aggregate that names a reducer other than `sum`, `count` and `avg` resolves to
   `undefined` as well; it used to be computed as an average. The conformance suite gains the
   case `condition-operands-not-a-list`.
+- Show a workflow transition in every state it can start from. `compileFormPage` and the Java
+  `FormCompiler` wrote the condition of a transition with more than two `from` states as one
+  `or` over all of them. `or` takes two operands and every runtime reads only those two, so the
+  button was missing in the third and every later state: a deal could not be marked lost from
+  the proposal or the negotiation stage. The condition now nests, `(a or b) or c`.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

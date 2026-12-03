@@ -16,6 +16,7 @@
 
 import type { UIDLDocument, UIDLNode } from "~/types";
 import type { Language } from "~/utils/i18n";
+import { isOneOf } from "~/compiler/conditions";
 import type { DoctypeMeta, FieldMeta } from "../doctypes/types";
 import { parseDoctypeMeta } from "../doctypes/types";
 import {
@@ -131,16 +132,7 @@ function buildTransitionButton(
         },
       ],
     },
-    visibility: {
-      condition:
-        transition.from.length === 1
-          ? { "==": [{ path: `state.${states.field}` }, { literal: transition.from[0] }] }
-          : {
-              or: transition.from.map((fromState) => ({
-                "==": [{ path: `state.${states.field}` }, { literal: fromState }],
-              })) as [unknown, unknown],
-            },
-    },
+    visibility: { condition: isOneOf(`state.${states.field}`, transition.from) },
   };
 }
 

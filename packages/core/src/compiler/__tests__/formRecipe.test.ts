@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { compileFormPage } from "../form.js";
+import { evaluate } from "../../expr/evaluate.js";
 import { DocumentSchema } from "../../schemas/document.js";
 import type { FormPageMeta, HostCapabilities } from "../types.js";
 
@@ -76,7 +77,8 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     const fromSpecifiers = Array.from(importsText.matchAll(/from\s+["']([^"']+)["']/g)).map((m) => m[1]);
     for (const spec of fromSpecifiers) {
       // `../i18n/runtimeMessages` is the React-free runtime message catalog (it imports nothing).
-      expect(spec).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\.\/i18n\/runtimeMessages|\.\/types(\.js)?)$/);
+      // `./conditions` is the recipes' own helper for conditions; it imports nothing either.
+      expect(spec).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\.\/i18n\/runtimeMessages|\.\/types(\.js)?|\.\/conditions(\.js)?)$/);
     }
   });
 
@@ -171,6 +173,46 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     expect(submitEvents[0].mutate.collection).toBe("invoices");
     expect(submitEvents[0].mutate.transition).toBe("submit");
     expect(submitEvents[0].mutate.version).toEqual({ $expr: { path: "state._meta.version" } });
+  });
+
+  it("shows a transition in every state it can start from, however many there are", () => {
+    const stages = ["new", "qualified", "proposal", "negotiation", "won", "lost"];
+    const meta = sampleMeta();
+    meta.states = {
+      field: "status",
+      values: stages,
+      initial: "new",
+      transitions: [
+        { name: "lose", label: { id: "Tandai Kalah", en: "Mark Lost" }, from: ["new", "qualified", "proposal", "negotiation"], to: "lost" },
+        { name: "win", label: { id: "Tandai Menang", en: "Mark Won" }, from: ["proposal", "negotiation"], to: "won" },
+        { name: "archive", label: { id: "Arsipkan", en: "Archive" }, from: [], to: "lost" },
+      ],
+    };
+
+    const doc = compileFormPage(meta, "LEAD-001", { hostCapabilities: caps() });
+    const shownIn = (transition: string) => {
+      const button = collectNodes(doc.root, (n) => n.id === `transition-${transition}`)[0] as { visibility: { condition: unknown } };
+      return stages.filter((status) => Boolean(evaluate(button.visibility.condition, { state: { status } })));
+    };
+
+    expect(shownIn("lose")).toEqual(["new", "qualified", "proposal", "negotiation"]);
+    expect(shownIn("win")).toEqual(["proposal", "negotiation"]);
+    expect(shownIn("archive")).toEqual([]);
+  });
+
+  it("writes a transition's condition with two operands per operator", () => {
+    const meta = sampleMeta();
+    meta.states!.transitions = [
+      { name: "cancel", label: { id: "Batalkan", en: "Cancel" }, from: ["draft", "submitted", "cancelled"], to: "cancelled" },
+    ];
+
+    const doc = compileFormPage(meta, "INV-001", { hostCapabilities: caps() });
+    const cancel = collectNodes(doc.root, (n) => n.id === "transition-cancel")[0] as { visibility: { condition: unknown } };
+
+    const isStatus = (value: string) => ({ "==": [{ path: "state.status" }, { literal: value }] });
+    expect(cancel.visibility.condition).toEqual({
+      or: [{ or: [isStatus("draft"), isStatus("submitted")] }, isStatus("cancelled")],
+    });
   });
 
   it("Save button mutates create vs update with appropriate payload and version", () => {
