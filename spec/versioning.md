@@ -30,11 +30,14 @@ lifecycles: a document and a runtime can each be old or new independently, and t
    `UNSUPPORTED_VERSION` and never attempts a best-effort render of an unknown
    major.
 
-The reference runtime enforces these at the render boundary: `createRenderContext`
-(covering `renderUIDocument` and `UIDocumentRenderer`) calls
+The reference runtime enforces these at the render boundary: `resolveDocumentView`
+(behind `renderUIDocument` and `UIDocumentRenderer`) calls
 `assertSupportedDocumentVersion`, which throws `DocumentVersionError` carrying the
 stable code (`UNSUPPORTED_VERSION` / `MALFORMED_VERSION`) — see
 `packages/core/src/version.ts` and the active `error`-class conformance cases.
+`renderUIDocument` throws it to its caller. `UIDocumentRenderer` shows its error
+fallback in place of the document and reports the code to the host's `onError`
+(ADR-0017).
 4. A document may also carry `spec` metadata in the `metadata` block (free-form);
    it is informational and does not override `version`.
 

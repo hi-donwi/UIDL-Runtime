@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UIDLDocument } from "../types";
 import type { RenderOptions } from "./renderDocument";
 import {
@@ -16,12 +16,30 @@ import {
   type DialogRequest,
   type SnackbarRequest,
 } from "./useDocumentRuntime";
+import { DocumentErrorBoundary, DocumentErrorFallback } from "./DocumentErrorBoundary";
+import type { DocumentErrorHandler, DocumentErrorReport } from "./documentErrors";
 import { Dialog, Snackbar } from "../components/primitives";
 import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
 
 export interface UIDocumentRendererProps extends RenderOptions {
   document: UIDLDocument;
+  /**
+   * Told when the document fails while it renders: a widget that throws, or a document whose
+   * version this runtime cannot render. The fallback is on screen by then. Told once per
+   * failure for as long as the host passes a document with the same `id`, and again after a
+   * retry. What this function throws is not passed on.
+   */
+  onError?: DocumentErrorHandler;
+  /**
+   * What is shown in place of a document that failed while it rendered: a node, or a function
+   * of the report and of `retry`, which renders the document again. `null` shows nothing.
+   * Unset shows the runtime's own message (`documentError` in the runtime messages).
+   *
+   * A host with an error boundary of its own hands the failure on by throwing `report.cause`
+   * from this function.
+   */
+  errorFallback?: ReactNode | ((report: DocumentErrorReport, retry: () => void) => ReactNode);
 }
 
 /**
@@ -36,8 +54,31 @@ export interface UIDocumentRendererProps extends RenderOptions {
  *
  * Without a `stateStore` from the host the document keeps its own state, which starts from
  * `document.state` (see `useDocumentStateStore`).
+ *
+ * A document that throws while it renders does not take the page around it down: `errorFallback`
+ * takes its place and `onError` is told (see `DocumentErrorBoundary`). The document starts
+ * over when it is tried again, and so does the state it kept for itself. Another document
+ * the host passes is tried on its own.
  */
-export function UIDocumentRenderer({
+export function UIDocumentRenderer(props: UIDocumentRendererProps) {
+  const { document, onError, errorFallback, locale, messages } = props;
+
+  const fallback = (report: DocumentErrorReport, retry: () => void): ReactNode => {
+    let shown: ReactNode = <DocumentErrorFallback />;
+    if (typeof errorFallback === "function") shown = errorFallback(report, retry);
+    else if (errorFallback !== undefined) shown = errorFallback;
+    return withRuntimeMessages(shown, { locale, messages });
+  };
+
+  return (
+    <DocumentErrorBoundary document={document} onError={onError} fallback={fallback}>
+      <MountedDocument {...props} />
+    </DocumentErrorBoundary>
+  );
+}
+
+/** The document itself: everything that can throw while it renders is in here or below. */
+function MountedDocument({
   document,
   theme,
   stateStore,

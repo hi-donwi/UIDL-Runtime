@@ -44,8 +44,22 @@ All notable changes to this project are documented here. The format follows
   node: a host that has registered its own widget for a built-in type names that type in the
   new option `hostWidgetTypes`, and the widget's props are then held to the rule for a host's
   widget.
+- `UIDocumentRenderer` keeps a document that fails while it renders from the page around it
+  (ADR-0017). An error boundary around the document stops what a widget, a custom component
+  or the version guard throws. A fallback with `role="alert"` takes the place of the document,
+  and the new `onError` prop is told with a `DocumentErrorReport`: a `code` of the error
+  taxonomy (`RUNTIME` unless the error carries one), a `message`, the `source` and the thrown
+  value as `cause`. The new `errorFallback` prop replaces the fallback with a node, or with a
+  function of the report and of `retry`. The text of the fallback is the new runtime message
+  `documentError`, in `en` and `id`. Until now such an error went up through the tree of the
+  host, and React unmounted the page: a `Button` whose label is bound to an object was
+  enough.
 
 ### Changed
+- A host with an error boundary of its own around `UIDocumentRenderer` no longer receives
+  what the document throws while it renders. It sees the fallback of the runtime instead, and
+  hands the error on to its boundary by throwing `report.cause` from `errorFallback`.
+  `renderUIDocument` still throws to its caller.
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
   (`nodeId`), as the other semantic issues do.
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
