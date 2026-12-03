@@ -16,7 +16,7 @@ import { refusedPropReason, type PropOrigin } from "./documentProps";
 import type { DocumentErrorReport } from "./documentErrors";
 import { propReceiverOf } from "./propReceiver";
 
-interface RenderScope extends ExprRenderScope {
+export interface RenderScope extends ExprRenderScope {
   theme?: Theme;
   local?: Record<string, unknown>;
   index?: number;
@@ -37,7 +37,7 @@ interface RenderScope extends ExprRenderScope {
 type NodeComponent = React.ComponentType<Record<string, unknown>>;
 
 /** Names a node this pass leaves out in the console of a development build, and notes it for the host. */
-function leaveOut(node: UIDLNode, scope: Pick<RenderScope, "noteFailure">, code: string, message: string): null {
+export function leaveOut(node: UIDLNode, scope: Pick<RenderScope, "noteFailure">, code: string, message: string): null {
   if (process.env.NODE_ENV !== "production") {
     console.warn(`[uidl-runtime] ${message}`);
   }
@@ -55,8 +55,9 @@ const FORM_WIDGETS = new Set(["TextField", "Checkbox", "Switch", "Slider", "Sele
 const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange"]);
 
 /**
- * Renders a node and everything below it once, for the scope given: what the node is
- * (`planNode`), what it shows for the scope (`viewOf`) and its element (`renderView`).
+ * Renders a node and everything below it once, for the scope given. `renderUIDocument` renders
+ * a document with it. `UIDocumentRenderer` renders each node as a component of its own instead
+ * (`DocumentNode.tsx`); both go through `planNode`, `viewOf` and `renderView`.
  */
 export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.ReactNode {
   if (node.componentId) {
@@ -90,7 +91,7 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
  * The definition a node that names `componentId` expands to, or why it cannot be expanded where
  * it is: the definition takes part in a circle of definitions, or the document has none.
  */
-function componentDefinition(
+export function componentDefinition(
   componentId: string,
   definitions: Record<string, UIDLNode> | undefined,
   componentStack: string[] | undefined,
@@ -110,7 +111,7 @@ function componentDefinition(
  * What a node is, whatever the state of its document: decided by the node, the theme, the
  * registry and the host's components alone.
  */
-interface NodePlan {
+export interface NodePlan {
   /** A widget of the registry, or a `custom` or `slot` node that asks the host for a component. */
   kind: "widget" | "custom";
   /** The component that receives the props. A custom node without one shows a placeholder. */
@@ -124,7 +125,7 @@ interface NodePlan {
 }
 
 /** The plan of a node that does not name a component, or `undefined` for a type the registry does not hold. */
-function planNode(node: UIDLNode, scope: RenderScope): NodePlan | undefined {
+export function planNode(node: UIDLNode, scope: RenderScope): NodePlan | undefined {
   // First-class custom component slot / extension escape-hatch
   if (node.type === "custom" || node.type === "slot") {
     const customName =
@@ -154,21 +155,21 @@ function planNode(node: UIDLNode, scope: RenderScope): NodePlan | undefined {
 
 /**
  * What a node shows for one state of its document: every part of it that a binding or an
- * expression decides.
+ * expression decides. `UIDocumentRenderer` renders a node again only when this changes.
  */
-type NodeView = HiddenView | RepeatView | ShownView;
+export type NodeView = HiddenView | RepeatView | ShownView;
 
-interface HiddenView {
+export interface HiddenView {
   kind: "hidden";
 }
 
-interface RepeatView {
+export interface RepeatView {
   kind: "repeat";
   items: unknown[];
   itemName: string;
 }
 
-interface ShownView {
+export interface ShownView {
   kind: "shown";
   /** The props after bindings and expressions, without the props the widget must not receive. */
   props: Record<string, unknown>;
@@ -181,7 +182,7 @@ interface ShownView {
 const HIDDEN: HiddenView = { kind: "hidden" };
 
 /** What `node`, planned as `plan`, shows for `scope`. It calls nothing and changes nothing. */
-function viewOf(node: UIDLNode, plan: NodePlan, scope: RenderScope): NodeView {
+export function viewOf(node: UIDLNode, plan: NodePlan, scope: RenderScope): NodeView {
   if (!resolveVisibility(node, scope)) return HIDDEN;
 
   if (plan.kind === "widget" && node.repeat) {
@@ -208,7 +209,7 @@ function repeatItemsOf(repeat: Record<string, unknown>, scope: RenderScope): unk
 }
 
 /** The node an item of a `repeat` renders: the repeating node, without its repeat, given the item. */
-function repeatItemNode(template: UIDLNode, itemName: string, item: unknown, index: number): UIDLNode {
+export function repeatItemNode(template: UIDLNode, itemName: string, item: unknown, index: number): UIDLNode {
   return {
     ...template,
     id: `${template.id}-repeat-${index}`,
@@ -221,7 +222,7 @@ function repeatItemNode(template: UIDLNode, itemName: string, item: unknown, ind
 }
 
 /** The `local` scope of an item of a `repeat`: the item under its name, and its index. */
-function repeatItemLocal(
+export function repeatItemLocal(
   local: Record<string, unknown> | undefined,
   itemName: string,
   item: unknown,
@@ -231,13 +232,13 @@ function repeatItemLocal(
 }
 
 /** How `renderView` renders what is below a node: a child, and an item of its repeat. */
-interface ViewRenderers {
+export interface ViewRenderers {
   child: (child: UIDLNode) => React.ReactNode;
   item: (item: unknown, index: number, itemName: string) => React.ReactNode;
 }
 
 /** The element of a node that shows `view`. A custom node the host has no component for is noted here. */
-function renderView(
+export function renderView(
   node: UIDLNode,
   plan: NodePlan,
   view: NodeView,
@@ -468,7 +469,7 @@ function resolveVisibility(node: UIDLNode, scope: RenderScope): boolean {
   return Boolean(evaluate(condition, scope));
 }
 
-function resolveEvents(
+export function resolveEvents(
   events: Record<string, unknown>,
   interpreter?: ActionInterpreter,
   nodeType?: string,
