@@ -133,54 +133,59 @@ function MountedDocument({
   // `open: { "$bind": "state.overlays.x" }` closed by an onClose setState action) stay live.
   const storeState = useStoreState(store);
 
-  // Drives "$query" dataSources (see state/dataSources.ts): re-resolves each entry's $bind
-  // params on every state change and only actually refetches the ones whose *resolved* query
-  // changed — an unrelated state mutation (opening a Dialog, say) must not abort an in-flight
-  // fetch or refire a query whose filters/sort/page didn't move. The subscription is set up once
-  // per (adapter, store, dataSources, session) identity, not per stateVersion tick, precisely so
-  // an in-flight request only gets aborted when *this* effect decides to supersede it.
-  const lastResolvedQueriesRef = useRef<Record<string, string>>({});
-  const dataFetchAbortRef = useRef<AbortController | null>(null);
-
+  // Drives "$query" dataSources (see state/dataSources.ts). A source is fetched again when its
+  // *resolved* query changes, and only that source: an unrelated state write (opening a Dialog,
+  // say), another source's filter, or a new `session` or `dataSources` object that holds the
+  // same must not abort a request or fire it again. A new run of a source replaces the run of
+  // that source that is still waiting (ADR-0018). A new adapter, a new store and a new
+  // `dataRefreshToken` fetch every source again.
   const effectiveDataSources = dataSources ?? document.dataSources;
+  const sourcesRef = useRef({ dataSources: effectiveDataSources, session });
+  const fetchChangedRef = useRef<(() => void) | undefined>(undefined);
+
+  // Declared before the effect below, so that one reads the sources of this render on mount.
+  useEffect(() => {
+    sourcesRef.current = { dataSources: effectiveDataSources, session };
+    fetchChangedRef.current?.();
+  }, [effectiveDataSources, session]);
 
   useEffect(() => {
-    if (!dataAdapter || !effectiveDataSources) return;
+    if (!dataAdapter) return;
 
-    // A host may receive a backend change notification without any query parameter changing.
-    // Reset the fingerprints for this effect run so the notification causes one real fetch while
-    // ordinary unrelated state mutations retain the existing deduplication behavior.
-    lastResolvedQueriesRef.current = {};
+    // Cancels the runs of this effect when it is torn down: on unmount, and for another adapter,
+    // store or refresh token, whose new runs then fetch every source again.
+    const controller = new AbortController();
+    // The resolved query of every source this effect has fetched. Kept by the effect, not across
+    // effects: React StrictMode's mount, cleanup and mount again cancels the first fetch, and
+    // the second mount must not take that query as fetched.
+    let fetched: Record<string, string> = {};
 
-    const maybeRefetch = () => {
-      const scope = { state: store.getValue() as Record<string, unknown>, session };
-      const resolved = serializeResolvedQueries(effectiveDataSources, scope);
-      const changed = Object.keys(resolved).some((name) => lastResolvedQueriesRef.current[name] !== resolved[name]);
-      if (!changed) return;
-      lastResolvedQueriesRef.current = resolved;
-
-      dataFetchAbortRef.current?.abort();
-      const controller = new AbortController();
-      dataFetchAbortRef.current = controller;
-      void runDataSources(effectiveDataSources, { adapter: dataAdapter, stateStore: store, session, signal: controller.signal });
+    const fetchChanged = () => {
+      const current = sourcesRef.current;
+      const resolved = serializeResolvedQueries(current.dataSources, {
+        state: store.getValue() as Record<string, unknown>,
+        session: current.session,
+      });
+      const changed = Object.keys(resolved).filter((name) => fetched[name] !== resolved[name]);
+      fetched = resolved;
+      if (changed.length === 0) return;
+      void runDataSources(
+        current.dataSources,
+        { adapter: dataAdapter, stateStore: store, session: current.session, signal: controller.signal },
+        changed,
+      );
     };
 
-    maybeRefetch();
-    const unsubscribe = store.subscribe(maybeRefetch);
+    fetchChangedRef.current = fetchChanged;
+    fetchChanged();
+    const unsubscribe = store.subscribe(fetchChanged);
 
     return () => {
       unsubscribe();
-      dataFetchAbortRef.current?.abort();
-      // The abort above cancels whatever fetch is in flight, so the fingerprint recorded for
-      // it no longer describes fetched data — forget it. Otherwise React StrictMode's dev-mode
-      // mount/cleanup/remount (or any real effect teardown mid-fetch) leaves the remount
-      // comparing against a fingerprint for a request that was killed, sees "unchanged", and
-      // skips refetching — the query is then stuck forever on a fetch that never landed. Only
-      // an adapter with non-zero latency exposes this: InMemoryAdapter's default 0ms resolves
-      // before cleanup can even run.
-      lastResolvedQueriesRef.current = {};
+      controller.abort();
+      if (fetchChangedRef.current === fetchChanged) fetchChangedRef.current = undefined;
     };
-  }, [dataAdapter, store, effectiveDataSources, session, dataRefreshToken]);
+  }, [dataAdapter, store, dataRefreshToken]);
 
   // Realtime / streaming subscription support (DataAdapter.subscribe)
   useEffect(() => {

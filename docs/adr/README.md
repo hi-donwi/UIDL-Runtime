@@ -35,4 +35,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0015](0015-one-runtime-per-mounted-document.md) | A mounted document keeps one event bus, one interpreter and its own state | Proposed | 2026-12-03 |
 | [0016](0016-state-writes-copy-along-the-path.md) | A state write copies along its path and changes nothing in place | Proposed | 2026-12-03 |
 | [0017](0017-a-failing-document-shows-a-fallback.md) | A document that fails shows a fallback and tells its host | Proposed | 2026-12-03 |
-| [0018](0018-only-the-latest-run-of-a-data-source-writes.md) | Only the latest run of a data source writes | Proposed | 2026-12-03 |
+| [0018](0018-only-the-latest-run-of-a-data-source-writes.md) | A data source runs again when its query changes, and only its latest run writes | Proposed | 2026-12-03 |

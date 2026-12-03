@@ -77,6 +77,10 @@ All notable changes to this project are documented here. The format follows
   `renderUIDocument` still throws to its caller.
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
   (`nodeId`), as the other semantic issues do.
+- A change of `session` fetches again only the `$query` data sources whose query reads it
+  (ADR-0018). Every source used to be fetched again for every new `session` object. A host
+  whose data depends on the session in a way no query shows, such as the headers of its
+  adapter, passes another adapter or a new `dataRefreshToken` when the session changes.
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
   development and production builds. It used to bundle a consumer without rendering it.
@@ -159,6 +163,14 @@ All notable changes to this project are documented here. The format follows
   nobody asked for is written as a failure instead of leaving the source `loading`. A run no
   longer leaves a listener on the signal its caller passed: `InMemoryAdapter` added one for
   every query that has a latency and never removed it.
+- Fetch a `$query` data source again only when its own resolved query changes, as
+  `queries.md` says (ADR-0018). When the query of one source changed, `UIDocumentRenderer`
+  aborted the requests of every source and fetched them all again. A new `session` or
+  `dataSources` object fetched every source again even when it held the same, so a host that
+  renders again on every write of the store and passes `session={{ ... }}` fetched without
+  end: every fetch wrote `loading`, the host rendered, and the new object started the next
+  fetch. A test counts 93 requests where 3 are needed. A new adapter, a new store and a new
+  `dataRefreshToken` still fetch every source again.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

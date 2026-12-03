@@ -65,7 +65,10 @@ partial or `undefined` list.
 2. **Running is the runtime's job; triggering is declarative.** The reference renderer
    re-runs a `$query` when its **resolved** query changes (it diffs
    `serializeResolvedQueries` per name), and a document can request a run explicitly
-   with the `query` action on a named source (`actions.md`).
+   with the `query` action on a named source (`actions.md`). Only the source whose
+   resolved query changed runs again: a host object that holds the same `session` or
+   data sources is no change. A new adapter, a new state store or a new
+   `dataRefreshToken` runs every source again.
 3. **A missing/loading dataset displays as empty, errors are data.** Bindings see the
    display rows (`[]` until resolved) and the envelope (`status`, `error.code`), so a
    template branches with `visibility.condition` on `state.$data.<name>.status` rather
