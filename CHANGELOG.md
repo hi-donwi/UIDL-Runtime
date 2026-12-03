@@ -93,6 +93,12 @@ All notable changes to this project are documented here. The format follows
   them, so a consumer that checked a binding or an expression with the schemas alone accepted
   `state.__proto__.x`. Only the whole segment is reserved: `state.constructorName` stays
   valid.
+- `formatCellValue`, and with it every money and date cell of `DataTable` and a `Text` with a
+  `format`, keeps the `Intl` formatter it builds, one per locale and currency (per locale for
+  dates), at most 32 of each kind. It built a new one for every cell: a page of 500 rows with
+  a money and a date column built 1,000 formatters on every render. Formatting the cells of
+  such a table is about 48 times as fast, and rendering it to a string about 3 times. A kept
+  formatter stays in the time zone it was built in.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
