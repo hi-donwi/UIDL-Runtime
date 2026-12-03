@@ -32,3 +32,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0012](0012-host-integration-for-generated-modules-and-exported-apps.md) | Host integration for generated business modules and exported standalone apps (UX-01 to UX-08) | Proposed | 2026-10-16 |
 | [0013](0013-reserved-path-segments-and-guarded-action-paths.md) | Reserve prototype keys in paths and guard every state path an action writes | Proposed | 2026-12-03 |
 | [0014](0014-props-are-data.md) | Props are data, and the renderer holds back what is not | Proposed | 2026-12-03 |
+| [0015](0015-one-runtime-per-mounted-document.md) | A mounted document keeps one event bus, one interpreter and its own state | Proposed | 2026-12-03 |
