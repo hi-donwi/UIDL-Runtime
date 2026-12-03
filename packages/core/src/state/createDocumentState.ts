@@ -4,6 +4,11 @@ import { ERROR_CODES } from "../errors/errors";
 export interface DocumentStateStore {
   state: Record<string, unknown>;
   setState: (path: string, value: unknown) => void;
+  /**
+   * The value at `path`, or the whole state without one. The whole state is the same object
+   * until the next write and another object after it: `UIDocumentRenderer` compares it to
+   * know whether to render again.
+   */
   getValue: (path?: string) => unknown;
   resetState: () => void;
   /**

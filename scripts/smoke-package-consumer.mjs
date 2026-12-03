@@ -123,9 +123,7 @@ async function settle(ready, failure) {
   root.render(React.createElement(UIDocumentRenderer, { document: uidl, stateStore }));
   const text = () => window.document.body.textContent ?? "";
   await settle(() => text().includes("Idle"), "the document did not mount");
-  // React runs mount effects a tick after it commits, and the renderer subscribes to its state
-  // store in one of them, so a click that lands before that tick is lost. Wait the tick out.
-  await new Promise((resolve) => setTimeout(resolve, 50));
+  // Clicked at once, before React has run the mount effects: the write must still be rendered.
   window.document.querySelector('[data-testid="save"]').click();
   await settle(() => text().includes("Saved"), "the click did not run its action and re-render");
   root.unmount();

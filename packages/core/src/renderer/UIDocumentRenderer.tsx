@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { UIDLDocument } from "../types";
 import type { RenderOptions } from "./renderDocument";
-import { createRenderContext, withThemeCssVariables, withDocumentLayout, withRuntimeMessages } from "./renderDocument";
+import {
+  hostActionContext,
+  resolveDocumentView,
+  withThemeCssVariables,
+  withDocumentLayout,
+  withRuntimeMessages,
+} from "./renderDocument";
 import { renderNode } from "./RenderNode";
+import { useDocumentRuntime, useStoreState, type DialogRequest, type SnackbarRequest } from "./useDocumentRuntime";
 import { Dialog, Snackbar } from "../components/primitives";
 import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
@@ -11,22 +18,15 @@ export interface UIDocumentRendererProps extends RenderOptions {
   document: UIDLDocument;
 }
 
-interface DialogState {
-  title: string;
-  content: string;
-}
-
-interface SnackbarState {
-  message: string;
-  duration?: number;
-}
-
 /**
- * The stateful counterpart to `renderUIDocument`: a real component that stays subscribed to the
+ * The stateful counterpart to `renderUIDocument`: a real component that listens to the
  * document's event bus for its whole lifetime, so `showDialog`/`showSnackbar` actions actually
  * render something instead of firing an event nobody listens to. Use this (not the plain
  * `renderUIDocument` function) whenever a document's actions may include `showDialog` or
  * `showSnackbar`.
+ *
+ * The event bus and the action interpreter are kept for as long as the component is mounted
+ * (see `useDocumentRuntime`). To start a document over, mount it again with another `key`.
  */
 export function UIDocumentRenderer({
   document,
@@ -50,14 +50,7 @@ export function UIDocumentRenderer({
 }: UIDocumentRendererProps) {
   // Re-render when the document state store changes, so `state.*` bindings (e.g. an overlay's
   // `open: { "$bind": "state.overlays.x" }` closed by an onClose setState action) stay live.
-  // Without this, state-bound props would resolve once against the initial snapshot and never
-  // update — a broken path exactly like the Dialog/Snackbar one round 8 fixed.
-  const [stateVersion, setStateVersion] = useState(0);
-
-  useEffect(() => {
-    if (!stateStore) return;
-    return stateStore.subscribe(() => setStateVersion((v) => v + 1));
-  }, [stateStore]);
+  const storeState = useStoreState(stateStore);
 
   // Drives "$query" dataSources (see state/dataSources.ts): re-resolves each entry's $bind
   // params on every state change and only actually refetches the ones whose *resolved* query
@@ -150,81 +143,38 @@ export function UIDocumentRenderer({
     };
   }, [dataAdapter, stateStore, effectiveDataSources, session]);
 
-  const context = useMemo(
-    () => {
-      // stateVersion is deliberately referenced only as a cache-busting dep: the store's
-      // subscribe() bumps it after every setState, forcing this memo to re-read the fresh
-      // snapshot inside createRenderContext even though every other dep is unchanged.
-      void stateVersion;
-      return createRenderContext(document, {
-        theme,
-        stateStore,
-        session,
-        dataSources: effectiveDataSources,
-        dataAdapter,
-        mutationHandler,
-        commandHandler,
-        downloadHandler,
-        onRouteChange,
-        registry,
-        customComponents,
-        apiAllowlist,
-        apiMaxResponseBytes,
-        apiMaxConcurrentCalls,
-      });
-    },
-    [
-      document,
-      theme,
-      stateStore,
-      session,
-      effectiveDataSources,
-      dataAdapter,
-      mutationHandler,
-      commandHandler,
-      downloadHandler,
-      onRouteChange,
-      registry,
-      customComponents,
-      apiAllowlist,
-      apiMaxResponseBytes,
-      apiMaxConcurrentCalls,
-      stateVersion,
-    ],
+  const view = useMemo(
+    () => resolveDocumentView(document, { theme, dataSources: effectiveDataSources }, storeState),
+    [document, theme, effectiveDataSources, storeState],
   );
 
-  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
   // A new showSnackbar replaces the current one rather than stacking — Snackbar itself is
   // pinned to a single fixed position (bottom-4 left-1/2), so rendering more than one at once
   // would just overlap. Stacking would need Snackbar to support a vertical offset per instance.
-  const [snackbar, setSnackbar] = useState<SnackbarState | null>(null);
+  const [snackbar, setSnackbar] = useState<SnackbarRequest | null>(null);
 
-  useEffect(() => {
-    const offDialog = context.eventBus.on("dialog", (payload) => {
-      setDialog(payload as DialogState);
-    });
-    const offSnackbar = context.eventBus.on("snackbar", (payload) => {
-      setSnackbar(payload as SnackbarState);
-    });
-
-    return () => {
-      offDialog();
-      offSnackbar();
-    };
-  }, [context.eventBus]);
+  const interpreter = useDocumentRuntime(
+    stateStore,
+    hostActionContext(
+      { session, dataAdapter, mutationHandler, commandHandler, downloadHandler, apiAllowlist, apiMaxResponseBytes, apiMaxConcurrentCalls },
+      view,
+    ),
+    { showDialog: setDialog, showSnackbar: setSnackbar, onRouteChange },
+  );
 
   const rendered = renderNode(document.root, {
-    theme: context.theme,
-    state: context.stateSnapshot,
-    session: context.session,
-    data: context.data,
-    actionInterpreter: context.interpreter,
+    theme: view.theme,
+    state: view.stateSnapshot,
+    session,
+    data: view.data,
+    actionInterpreter: interpreter,
     registry,
     definitions: document.definitions,
     customComponents,
   });
 
-  const themed = withThemeCssVariables(rendered, context.theme);
+  const themed = withThemeCssVariables(rendered, view.theme);
   const layoutWrapped = withDocumentLayout(themed, document.layout);
 
   return withRuntimeMessages(

@@ -102,6 +102,7 @@ export type {
   HttpAdapterOptions,
 } from "./data";
 export { createEventBus, ActionInterpreter } from "./actions";
+export type { ActionContext, ActionHostContext } from "./actions";
 export { ERROR_CODES, ERROR_CODE_VALUES } from "./errors/errors";
 export type { ErrorCode } from "./errors/errors";
 export { Editor } from "./editor";

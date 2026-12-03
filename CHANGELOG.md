@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Add `ActionInterpreter.updateContext`, which replaces the host's side of an interpreter's
+  context (session, route, data, handlers, data sources and `api` limits) and keeps its event
+  bus, its state store and its count of `api` calls in flight. Export the `ActionContext` and
+  `ActionHostContext` types.
+
 ### Changed
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
@@ -16,6 +22,18 @@ All notable changes to this project are documented here. The format follows
   `react/jsx-runtime`, so 0.1.18 threw on the first render under React 18 (`Cannot read
   properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
   their subpaths are now left to the consumer.
+- Keep one event bus and one action interpreter for as long as `UIDocumentRenderer` is
+  mounted. Both were made again on every state change, so an action that was still waiting for
+  the host reported to listeners that had already been removed. The `onSuccess` snackbar or
+  dialog of a `mutate`, `command`, `download` or `query` did not appear when the action wrote a
+  `statusPath` or any other state changed in the meantime, and neither did the message of a
+  failure. `apiMaxConcurrentCalls` counted from zero again after every state change.
+- Render a state write that lands while the document is mounting. The renderer subscribed to
+  its state store in a mount effect, which runs after the mount effects of the widgets inside
+  it, so a write or a snackbar from a host component's mount effect was lost, and so was a
+  click that came before that effect ran.
+- Stop calling `onRouteChange` for an action that settles after the document was unmounted.
+  Its state writes still land in the store.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
