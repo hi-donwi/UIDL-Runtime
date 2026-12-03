@@ -69,9 +69,11 @@ another expression node, including nested canonical ops and `$bind` leaves.
 ## Unrecognised input
 
 An object node that is none of the above shapes — an unknown `op`, an `agg` missing
-`over`, a node with no recognized key — evaluates to `undefined`. This keeps
-evaluation **total**: a partially-migrated document degrades to missing values rather
-than crashing the frame.
+`over` or naming a reducer other than `sum`, `count` and `avg`, a legacy keyed shape
+whose operands are not a list, a node with no recognized key — evaluates to
+`undefined`. This keeps evaluation **total**: a partially-migrated document degrades
+to missing values rather than crashing the frame. A condition that evaluates to
+`undefined` is not met.
 
 ## Depth bound
 

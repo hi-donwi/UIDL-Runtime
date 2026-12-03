@@ -48,6 +48,14 @@ All notable changes to this project are documented here. The format follows
   `resetState()` did not restore nested values, two stores made from one document's `state`
   shared them, and a state that had been read earlier changed under its reader. A write now
   replaces the objects and lists along its path and keeps every other value the object it was.
+- Resolve an expression the evaluator cannot read to `undefined` instead of throwing. A
+  condition such as `{ "==": 5 }`, whose operands are not a list, threw `number 5 is not
+  iterable`. In a `visibility` condition or an `$expr` prop that took the whole screen down,
+  and in an `if` action it stopped the action. Such a node now counts as a missing value, as
+  `expressions.md` says for unrecognised input, and a condition that cannot be read is not
+  met. An aggregate that names a reducer other than `sum`, `count` and `avg` resolves to
+  `undefined` as well; it used to be computed as an average. The conformance suite gains the
+  case `condition-operands-not-a-list`.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

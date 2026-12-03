@@ -131,9 +131,10 @@ class ExpressionDepthError extends Error {}
  * Evaluates a declarative expression tree to a plain value. Never executes host code.
  * Deterministic across runtimes for the same input; anything that cannot be computed
  * (unknown prefix, missing key, non-numeric operand to a numeric op, divide-by-zero,
- * wrong operand types) resolves to `undefined` or `null`, never a throw. If the tree is
- * deeper than `MAX_EXPR_DEPTH` the whole expression resolves to `undefined` rather than
- * recursing unboundedly.
+ * wrong operand types) resolves to `undefined` or `null`, never a throw. So does a node the
+ * grammar does not know, such as an operator whose operands are not a list or an aggregate
+ * with an unknown reducer. If the tree is deeper than `MAX_EXPR_DEPTH` the whole expression
+ * resolves to `undefined` rather than recursing unboundedly.
  */
 export function evaluate(expr: unknown, scope: RenderScope): unknown {
   try {
@@ -147,6 +148,14 @@ export function evaluate(expr: unknown, scope: RenderScope): unknown {
     }
     throw error;
   }
+}
+
+/**
+ * The operands of a legacy keyed shape such as `{"==": [left, right]}`, or `undefined` when the
+ * document holds anything but a list there. The node is then input the grammar does not know.
+ */
+function operandList(operands: unknown): unknown[] | undefined {
+  return Array.isArray(operands) ? operands : undefined;
 }
 
 function evaluateDepth(expr: unknown, scope: RenderScope, depth: number): unknown {
@@ -187,43 +196,49 @@ function evaluateDepth(expr: unknown, scope: RenderScope, depth: number): unknow
   }
 
   if (hasOwn(node, "==")) {
-    const [left, right] = (node as unknown as EqExpr)["=="];
-    return evaluateDepth(left, scope, depth + 1) === evaluateDepth(right, scope, depth + 1);
+    const operands = operandList(node["=="]);
+    if (!operands) return undefined;
+    return evaluateDepth(operands[0], scope, depth + 1) === evaluateDepth(operands[1], scope, depth + 1);
   }
 
   if (hasOwn(node, "!=")) {
-    const [left, right] = (node as unknown as NeqExpr)["!="];
-    return evaluateDepth(left, scope, depth + 1) !== evaluateDepth(right, scope, depth + 1);
+    const operands = operandList(node["!="]);
+    if (!operands) return undefined;
+    return evaluateDepth(operands[0], scope, depth + 1) !== evaluateDepth(operands[1], scope, depth + 1);
   }
 
   if (hasOwn(node, "and")) {
-    const [left, right] = (node as unknown as AndExpr).and;
-    return Boolean(evaluateDepth(left, scope, depth + 1)) && Boolean(evaluateDepth(right, scope, depth + 1));
+    const operands = operandList(node.and);
+    if (!operands) return undefined;
+    return Boolean(evaluateDepth(operands[0], scope, depth + 1)) && Boolean(evaluateDepth(operands[1], scope, depth + 1));
   }
 
   if (hasOwn(node, "or")) {
-    const [left, right] = (node as unknown as OrExpr).or;
-    return Boolean(evaluateDepth(left, scope, depth + 1)) || Boolean(evaluateDepth(right, scope, depth + 1));
+    const operands = operandList(node.or);
+    if (!operands) return undefined;
+    return Boolean(evaluateDepth(operands[0], scope, depth + 1)) || Boolean(evaluateDepth(operands[1], scope, depth + 1));
   }
 
   if (hasOwn(node, "not")) {
-    return !evaluateDepth((node as unknown as NotExpr).not, scope, depth + 1);
+    return !evaluateDepth(node.not, scope, depth + 1);
   }
 
   if (hasOwn(node, "if")) {
-    const [cond, trueVal, falseVal] = (node as unknown as IfExpr).if;
-    return evaluateDepth(cond, scope, depth + 1)
-      ? evaluateDepth(trueVal, scope, depth + 1)
-      : evaluateDepth(falseVal, scope, depth + 1);
+    const operands = operandList(node.if);
+    if (!operands) return undefined;
+    return evaluateDepth(operands[0], scope, depth + 1)
+      ? evaluateDepth(operands[1], scope, depth + 1)
+      : evaluateDepth(operands[2], scope, depth + 1);
   }
 
   if (hasOwn(node, "??")) {
-    const [left, right] = (node as unknown as CoalesceExpr)["??"];
-    const leftVal = evaluateDepth(left, scope, depth + 1);
+    const operands = operandList(node["??"]);
+    if (!operands) return undefined;
+    const leftVal = evaluateDepth(operands[0], scope, depth + 1);
     if (leftVal !== undefined && leftVal !== null) {
       return leftVal;
     }
-    return evaluateDepth(right, scope, depth + 1);
+    return evaluateDepth(operands[1], scope, depth + 1);
   }
 
   return undefined;
@@ -323,7 +338,11 @@ function startsWith(string: unknown, prefix: unknown): boolean | null {
   return string.startsWith(prefix);
 }
 
-function evaluateAgg(expr: AggExpr, scope: RenderScope): number {
+function evaluateAgg(expr: AggExpr, scope: RenderScope): number | undefined {
+  // Checked as a value: a document can name a reducer that the type does not allow.
+  const reducer: unknown = expr.agg;
+  if (reducer !== "sum" && reducer !== "count" && reducer !== "avg") return undefined;
+
   const source = resolvePath(expr.over, scope);
   const rows = Array.isArray(source) ? source : [];
   if (expr.agg === "count") return rows.length;
