@@ -47,6 +47,8 @@ const WELL_FORMED: unknown[] = [
   { literal: { x: 1 } },
   { $bind: "state.status" },
   { path: "session.permissions.admin" },
+  { path: "state.constructorName" },
+  { $bind: "data.prototypes" },
   { $expr: { literal: 1 } },
   { agg: "sum", over: "data.rows", field: "amount" },
   { agg: "avg", over: "state.lines", field: "qty" },
@@ -85,6 +87,10 @@ const MALFORMED: unknown[] = [
   { agg: "sum", over: "data.rows" },
   { agg: "count", over: "rows" },
   { path: "rows.total" },
+  { path: "state.__proto__.polluted" },
+  { path: "session.prototype" },
+  { agg: "count", over: "data.orders.constructor" },
+  { agg: "sum", over: "state.__proto__", field: "amount" },
   { $bind: "state.a", extra: 1 },
   { $expr: { op: "nope" } },
   { "==": [{ path: "state.a" }, { op: "bad" }] },
@@ -95,6 +101,16 @@ const UNUSED_KEYS: unknown[] = [
   { literal: 1, note: "x" },
   { path: "state.a", note: "x" },
   { op: "eq", left: 1, right: 2, v: 3 },
+];
+
+/**
+ * A `$bind` through a segment that ADR-0013 reserves. `checkExpression` leaves a `$bind` to the
+ * validator of the document, which reports it as `RESERVED_PATH_SEGMENT` wherever it occurs.
+ */
+const RESERVED_BINDS: unknown[] = [
+  { $bind: "state.__proto__" },
+  { $bind: "local.row.constructor.name" },
+  { $bind: "data.prototype" },
 ];
 
 const named = (expressions: unknown[]) => expressions.map((expression) => [JSON.stringify(expression), expression] as const);
@@ -113,6 +129,10 @@ describe("expression.schema.json · the grammar of expressions.md", () => {
   });
 
   it.each(named(UNUSED_KEYS))("rejects %s, a node with a key it does not use", (_name, expression) => {
+    expect(validate(expression)).toBe(false);
+  });
+
+  it.each(named(RESERVED_BINDS))("rejects %s, a binding through a reserved segment", (_name, expression) => {
     expect(validate(expression)).toBe(false);
   });
 });

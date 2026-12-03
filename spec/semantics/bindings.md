@@ -22,7 +22,7 @@ runtime; a document resolves it for reading but never writes it (`mutations.md`)
 `__proto__`, `constructor` and `prototype` are **reserved segments** (ADR-0013). They
 name members of a host language's object model, not keys of the document's model. A
 path that contains one resolves to `undefined`, and a write through one reports
-`INVALID_STATE` (`mutations.md`).
+`INVALID_STATE` (`mutations.md`). `schema/binding.schema.json` rejects such a path.
 
 Examples: `state.user.name`, `local.index`, `data.rows`, `route.orderId`,
 `session.activeUser`, `state.$data.invoices.status`.

@@ -88,6 +88,11 @@ All notable changes to this project are documented here. The format follows
   columns or by its default sort field. A link that sorts by another field opens the list in
   its default order; a host that allows more names them in the `sortableFields` of the
   collection and passes `{ hostCapabilities }`.
+- `binding.schema.json` rejects `__proto__`, `constructor` and `prototype` as a segment of a
+  path (ADR-0013), as `validateUidlSemantic` does with `RESERVED_PATH_SEGMENT`. It admitted
+  them, so a consumer that checked a binding or an expression with the schemas alone accepted
+  `state.__proto__.x`. Only the whole segment is reserved: `state.constructorName` stays
+  valid.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
