@@ -13,8 +13,20 @@ All notable changes to this project are documented here. The format follows
   `ActionHostContext` types.
 - Add `withValueAt(state, path, value)`, which returns the state with the value written and
   leaves the given state as it was. The document state store writes with it.
+- `validateUidlSemantic`, and with it `validateAndSanitizeUidl`, reports an expression the
+  grammar does not define, under the new issue code `MALFORMED_EXPRESSION`: an operator the
+  grammar does not have, operands that are not a list of the right length, a canonical `op`
+  without one of its operands, an aggregate without a known reducer, a collection or a field,
+  and nesting deeper than 64 levels. It reads the visibility condition of a node, every
+  `$expr`, the condition of an `if` action wherever the action is nested, and the
+  `visibleWhen` of a `DataTable` row action. A `path`, or the `over` of an aggregate, that
+  names no render scope is reported as `INVALID_BINDING_SCOPE`. The evaluator resolves such
+  an expression to `undefined`, so its condition was never met and nothing said why. A
+  document that holds one no longer passes validation.
 
 ### Changed
+- An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
+  (`nodeId`), as the other semantic issues do.
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
   development and production builds. It used to bundle a consumer without rendering it.

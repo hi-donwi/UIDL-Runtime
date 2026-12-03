@@ -1,3 +1,4 @@
+import { checkExpression } from "../expr/checkExpression";
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
 import { ActionSchema } from "../schemas/actions";
 import { hasOwn } from "../utils/hasOwn";
@@ -12,6 +13,7 @@ export interface SemanticIssue {
     | "UNDECLARED_DATASOURCE"
     | "INVALID_BINDING_SCOPE"
     | "MALFORMED_BINDING"
+    | "MALFORMED_EXPRESSION"
     | "UNKNOWN_ACTION_TYPE"
     | "INVALID_ACTION"
     | "UNKNOWN_COMPONENT_TYPE";
@@ -51,6 +53,29 @@ const DEFAULT_KNOWN_COMPONENTS = new Set([
   "dialog", "drawer", "snackbar",
 ]);
 
+const ACTION_SCOPE_PREFIXES = [...RENDER_SCOPE_PREFIXES, "event"];
+
+/** The keys under which an action holds the actions that follow it, by the kind of the action. */
+const FOLLOW_UP_ACTIONS = new Map<string, readonly string[]>([
+  ["if", ["then", "else"]],
+  ["mutate", ["onSuccess", "onError"]],
+  ["command", ["onSuccess", "onError"]],
+  ["download", ["onSuccess", "onError"]],
+  ["query", ["onSuccess", "onError"]],
+]);
+
+/** Where a value stands in a document. */
+interface Place {
+  /** The node that holds the value. */
+  nodeId: string;
+  /** An action reads the value, so a `$bind` in it may name the event that started the action. */
+  inAction: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 /**
  * Normalizes a component name to lowercase alphanumeric for robust matching across
  * PascalCase, kebab-case, and lowercase variants (e.g. "DataTable" -> "datatable").
@@ -81,49 +106,145 @@ export function validateUidlSemantic(
   let totalNodeCount = 0;
   let observedMaxDepth = 0;
 
-  function checkBindings(value: unknown, currentPath: string, inActionContext = false) {
+  function reportScope(bindingPath: string, issuePath: string, place: Place, scopes: readonly string[]) {
+    issues.push({
+      code: "INVALID_BINDING_SCOPE",
+      message: `Binding path "${bindingPath}" must start with a valid scope (${scopes.join(", ")})`,
+      path: issuePath,
+      nodeId: place.nodeId,
+    });
+  }
+
+  function checkBindTarget(bindTarget: unknown, bindPath: string, place: Place) {
+    if (typeof bindTarget !== "string" || bindTarget.trim() === "") {
+      issues.push({
+        code: "MALFORMED_BINDING",
+        message: `$bind value must be a non-empty string, received: ${JSON.stringify(bindTarget)}`,
+        path: bindPath,
+        nodeId: place.nodeId,
+      });
+      return;
+    }
+
+    const trimmed = bindTarget.trim();
+    const hasValidActionPrefix = place.inAction && /^(event)(\..+)?$/.test(trimmed);
+    if (!isBindPath(trimmed) && !hasValidActionPrefix) {
+      reportScope(trimmed, bindPath, place, place.inAction ? ACTION_SCOPE_PREFIXES : RENDER_SCOPE_PREFIXES);
+    }
+  }
+
+  /** Checks the `$bind` that `record` itself holds, then hands each of its other entries to `visit`. */
+  function walkEntries(
+    record: Record<string, unknown>,
+    recordPath: string,
+    place: Place,
+    visit: (key: string, entry: unknown, entryPath: string) => void,
+  ) {
+    if (hasOwn(record, "$bind")) checkBindTarget(record.$bind, recordPath, place);
+
+    for (const [key, entry] of Object.entries(record)) {
+      if (key !== "$bind") visit(key, entry, `${recordPath}.${key}`);
+    }
+  }
+
+  /**
+   * Checks every `$bind` and every `$expr` in `value`, however deep they are.
+   *
+   * `insideExpression` is set below an expression that `checkExpressionAt` has read. There a
+   * `$expr` is one more operand of that expression, and the value of a `literal` is data.
+   */
+  function checkBindings(value: unknown, currentPath: string, place: Place, insideExpression = false) {
     if (!value || typeof value !== "object") return;
 
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i++) {
-        checkBindings(value[i], `${currentPath}[${i}]`, inActionContext);
+        checkBindings(value[i], `${currentPath}[${i}]`, place, insideExpression);
       }
       return;
     }
 
-    const obj = value as Record<string, unknown>;
-    if (hasOwn(obj, "$bind")) {
-      const bindTarget = obj.$bind;
-      if (typeof bindTarget !== "string" || bindTarget.trim() === "") {
-        issues.push({
-          code: "MALFORMED_BINDING",
-          message: `$bind value must be a non-empty string, received: ${JSON.stringify(bindTarget)}`,
-          path: currentPath,
+    const record = value as Record<string, unknown>;
+    if (insideExpression && hasOwn(record, "literal")) return;
+
+    walkEntries(record, currentPath, place, (key, entry, entryPath) => {
+      if (key === "$expr" && !insideExpression) checkExpressionAt(entry, entryPath, place);
+      else checkBindings(entry, entryPath, place, insideExpression);
+    });
+  }
+
+  /**
+   * Checks an expression: that the grammar defines it, and the bindings in it.
+   *
+   * The evaluator resolves what it does not know to `undefined`, so without this report a
+   * condition that is written the wrong way is never met and nobody is told.
+   */
+  function checkExpressionAt(expr: unknown, exprPath: string, place: Place) {
+    for (const problem of checkExpression(expr)) {
+      const issuePath = `${exprPath}${problem.at}`;
+      if (problem.kind === "scope") {
+        // A `path` is resolved against the render scope, in an action too.
+        reportScope(problem.bindingPath, issuePath, place, RENDER_SCOPE_PREFIXES);
+      } else {
+        issues.push({ code: "MALFORMED_EXPRESSION", message: problem.message, path: issuePath, nodeId: place.nodeId });
+      }
+    }
+
+    checkBindings(expr, exprPath, place, true);
+  }
+
+  /**
+   * Checks an action and the actions it leads to: the steps of a `sequence`, the branches of an
+   * `if`, and what follows a `mutate`, `command`, `download` or `query`.
+   */
+  function checkAction(action: unknown, actionPath: string, place: Place) {
+    if (!isRecord(action)) {
+      checkBindings(action, actionPath, place);
+      return;
+    }
+
+    walkEntries(action, actionPath, place, (kind, config, configPath) => {
+      const followUps = FOLLOW_UP_ACTIONS.get(kind);
+
+      if (kind === "sequence" && Array.isArray(config)) {
+        config.forEach((step, index) => checkAction(step, `${configPath}[${index}]`, place));
+      } else if (followUps && isRecord(config)) {
+        walkEntries(config, configPath, place, (key, entry, entryPath) => {
+          if (followUps.includes(key)) checkAction(entry, entryPath, place);
+          else if (kind === "if" && key === "condition") checkExpressionAt(entry, entryPath, place);
+          else checkBindings(entry, entryPath, place);
         });
       } else {
-        const trimmed = bindTarget.trim();
-        const hasValidRenderPrefix = isBindPath(trimmed);
-        const hasValidActionPrefix = inActionContext && /^(event)(\..+)?$/.test(trimmed);
-
-        if (!hasValidRenderPrefix && !hasValidActionPrefix) {
-          issues.push({
-            code: "INVALID_BINDING_SCOPE",
-            message: `Binding path "${trimmed}" must start with a valid scope (${
-              inActionContext
-                ? [...RENDER_SCOPE_PREFIXES, "event"].join(", ")
-                : RENDER_SCOPE_PREFIXES.join(", ")
-            })`,
-            path: currentPath,
-          });
-        }
+        checkBindings(config, configPath, place);
       }
+    });
+  }
+
+  /** Checks the props of a node. The row actions of a table hold a condition without a `$expr` around it. */
+  function checkProps(node: UIDLNode, propsPath: string, place: Place) {
+    if (!isRecord(node.props)) {
+      checkBindings(node.props, propsPath, place);
+      return;
     }
 
-    for (const [k, v] of Object.entries(obj)) {
-      if (k !== "$bind") {
-        checkBindings(v, `${currentPath}.${k}`, inActionContext);
+    walkEntries(node.props, propsPath, place, (name, value, valuePath) => {
+      if (node.type === "DataTable" && name === "rowActions" && Array.isArray(value)) {
+        value.forEach((rowAction, index) => checkRowAction(rowAction, `${valuePath}[${index}]`, place));
+      } else {
+        checkBindings(value, valuePath, place);
       }
+    });
+  }
+
+  function checkRowAction(rowAction: unknown, rowActionPath: string, place: Place) {
+    if (!isRecord(rowAction)) {
+      checkBindings(rowAction, rowActionPath, place);
+      return;
     }
+
+    walkEntries(rowAction, rowActionPath, place, (key, entry, entryPath) => {
+      if (key === "visibleWhen") checkExpressionAt(entry, entryPath, place);
+      else checkBindings(entry, entryPath, place);
+    });
   }
 
   function validateAction(action: unknown, actionPath: string, nodeId: string) {
@@ -147,8 +268,7 @@ export function validateUidlSemantic(
       });
     }
 
-    // Check $bind inside action payloads with inActionContext=true (allows "event.*")
-    checkBindings(action, actionPath, true);
+    checkAction(action, actionPath, { nodeId, inAction: true });
   }
 
   function checkEvents(events: Record<string, unknown>, basePath: string, nodeId: string) {
@@ -254,15 +374,19 @@ export function validateUidlSemantic(
       }
     }
 
-    // 4. Bindings check in props, style, bindings
+    // 4. Bindings and expressions in props, style, bindings and the visibility condition
+    const place: Place = { nodeId: node.id, inAction: false };
     if (node.props) {
-      checkBindings(node.props, `${nodePath}.props`);
+      checkProps(node, `${nodePath}.props`, place);
     }
     if (node.style) {
-      checkBindings(node.style, `${nodePath}.style`);
+      checkBindings(node.style, `${nodePath}.style`, place);
     }
     if (node.bindings) {
-      checkBindings(node.bindings, `${nodePath}.bindings`);
+      checkBindings(node.bindings, `${nodePath}.bindings`, place);
+    }
+    if (isRecord(node.visibility) && hasOwn(node.visibility, "condition")) {
+      checkExpressionAt(node.visibility.condition, `${nodePath}.visibility.condition`, place);
     }
 
     // 5. Events / actions check

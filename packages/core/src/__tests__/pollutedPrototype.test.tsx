@@ -98,4 +98,17 @@ describe("a key inherited from Object.prototype", () => {
 
     expect(result.issues).toEqual([]);
   });
+
+  it("does not make the validator read every object as an expression", () => {
+    const unreadable = { "==": 5 };
+    const document = tableDocument();
+    document.root.visibility = {};
+    document.root.props = { ...document.root.props, rowActions: [{ label: "Open" }] };
+
+    const result = withInheritedKeys({ $expr: unreadable, condition: unreadable, visibleWhen: unreadable }, () =>
+      validateUidlSemantic(document),
+    );
+
+    expect(result.issues).toEqual([]);
+  });
 });
