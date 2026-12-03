@@ -84,6 +84,10 @@ All notable changes to this project are documented here. The format follows
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
   development and production builds. It used to bundle a consumer without rendering it.
+- Without the capabilities of the host, `parseListQueryParams` sorts a list only by one of its
+  columns or by its default sort field. A link that sorts by another field opens the list in
+  its default order; a host that allows more names them in the `sortableFields` of the
+  collection and passes `{ hostCapabilities }`.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -171,6 +175,16 @@ All notable changes to this project are documented here. The format follows
   end: every fetch wrote `loading`, the host rendered, and the new object started the next
   fetch. A test counts 93 requests where 3 are needed. A new adapter, a new store and a new
   `dataRefreshToken` still fetch every source again.
+- Read from the URL of a list only what the list offers (`parseListQueryParams`). A page or
+  page size written as `0`, `-5`, `2.5`, `1e3` or `Infinity`, and any field as the sort, were
+  taken as written: `page=0&pageSize=0` opened a list of four records with no rows, and
+  `sort=-passwordHash` reached the query of the host. Such a parameter is now left out, and
+  the list's own default stands. A page is a whole number from 1 up, and a page size one from
+  1 up, or -1 for every row, as the page bar offers. The function takes the capabilities of
+  the host as a third argument, `{ hostCapabilities }`: a page size above
+  `limits.maxPageSize` comes down to it, and the `sortableFields` of the list's collection in
+  `queries` are the only fields that sort it. The parser of the demo console reads URLs the
+  same way.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
