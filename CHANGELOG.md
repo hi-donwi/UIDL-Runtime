@@ -11,6 +11,8 @@ All notable changes to this project are documented here. The format follows
   context (session, route, data, handlers, data sources and `api` limits) and keeps its event
   bus, its state store and its count of `api` calls in flight. Export the `ActionContext` and
   `ActionHostContext` types.
+- Add `withValueAt(state, path, value)`, which returns the state with the value written and
+  leaves the given state as it was. The document state store writes with it.
 
 ### Changed
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
@@ -34,6 +36,11 @@ All notable changes to this project are documented here. The format follows
   click that came before that effect ran.
 - Stop calling `onRouteChange` for an action that settles after the document was unmounted.
   Its state writes still land in the store.
+- Stop the document state store from changing nested objects in place. A write to
+  `form.customer` changed the `form` object of the state the store was created with, so
+  `resetState()` did not restore nested values, two stores made from one document's `state`
+  shared them, and a state that had been read earlier changed under its reader. A write now
+  replaces the objects and lists along its path and keeps every other value the object it was.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
