@@ -1,4 +1,5 @@
 import { isBindPath } from "../state/bindings";
+import { findPrototypeKey } from "../state/createDocumentState";
 import { hasOwn } from "../utils/hasOwn";
 import { MAX_EXPR_DEPTH, type AggExpr, type BinaryOp } from "./evaluate";
 
@@ -10,7 +11,12 @@ export type ExpressionProblem =
   /** A node that is none of the shapes of `spec/semantics/expressions.md`. */
   | { kind: "shape"; at: string; message: string }
   /** A `path`, or the `over` of an aggregate, that names no render scope. It resolves to `undefined`. */
-  | { kind: "scope"; at: string; bindingPath: string };
+  | { kind: "scope"; at: string; bindingPath: string }
+  /**
+   * A `path`, or the `over` of an aggregate, through `__proto__`, `constructor` or `prototype`.
+   * No path resolves such a segment (ADR-0013), so it reads `undefined` whatever the model holds.
+   */
+  | { kind: "reserved"; at: string; bindingPath: string; segment: string };
 
 // Records, so that the compiler reports an operator or a reducer that the evaluator gains and
 // this check does not.
@@ -83,7 +89,7 @@ function visit(expr: unknown, at: string, depth: number, problems: ExpressionPro
     return;
   }
   if (hasOwn(node, "path") && typeof node.path === "string") {
-    checkScope(node.path, `${at}.path`, problems);
+    checkBindingPath(node.path, `${at}.path`, problems);
     return;
   }
   if (hasOwn(node, "agg") && hasOwn(node, "over")) {
@@ -108,8 +114,13 @@ function shape(at: string, message: string): ExpressionProblem {
   return { kind: "shape", at, message };
 }
 
-function checkScope(bindingPath: string, at: string, problems: ExpressionProblem[]): void {
-  if (!isBindPath(bindingPath)) problems.push({ kind: "scope", at, bindingPath });
+function checkBindingPath(bindingPath: string, at: string, problems: ExpressionProblem[]): void {
+  if (!isBindPath(bindingPath)) {
+    problems.push({ kind: "scope", at, bindingPath });
+    return;
+  }
+  const segment = findPrototypeKey(bindingPath);
+  if (segment !== undefined) problems.push({ kind: "reserved", at, bindingPath, segment });
 }
 
 function checkAggregate(node: Record<string, unknown>, at: string, problems: ExpressionProblem[]): void {
@@ -122,7 +133,7 @@ function checkAggregate(node: Record<string, unknown>, at: string, problems: Exp
     problems.push(shape(at, 'An aggregate\'s "over" must hold the binding path of a collection.'));
     return;
   }
-  checkScope(node.over, `${at}.over`, problems);
+  checkBindingPath(node.over, `${at}.over`, problems);
   if (reducer !== "count" && (typeof node.field !== "string" || node.field === "")) {
     problems.push(shape(at, `The aggregate "${reducer}" needs a "field" to read from each row. Without one it is always 0.`));
   }

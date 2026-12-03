@@ -1,6 +1,7 @@
 import { findRefusedStatePaths, isStateWritingActionKind } from "../actions/statePaths";
 import { checkExpression } from "../expr/checkExpression";
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
+import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
 import { hasOwn } from "../utils/hasOwn";
 import type { UIDLDocument, UIDLNode } from "../types";
@@ -16,6 +17,7 @@ export interface SemanticIssue {
     | "MALFORMED_BINDING"
     | "MALFORMED_EXPRESSION"
     | "INVALID_STATE_PATH"
+    | "RESERVED_PATH_SEGMENT"
     | "UNKNOWN_ACTION_TYPE"
     | "INVALID_ACTION"
     | "UNKNOWN_COMPONENT_TYPE";
@@ -56,6 +58,9 @@ const DEFAULT_KNOWN_COMPONENTS = new Set([
 ]);
 
 const ACTION_SCOPE_PREFIXES = [...RENDER_SCOPE_PREFIXES, "event"];
+
+/** What is wrong with `__proto__`, `constructor` and `prototype` as a segment of a path. */
+const ADDRESSES_A_PROTOTYPE = "which addresses an object's prototype, not a value in the model";
 
 /** The keys under which an action holds the actions that follow it, by the kind of the action. */
 const FOLLOW_UP_ACTIONS = new Map<string, readonly string[]>([
@@ -104,6 +109,18 @@ export function validateUidlSemantic(
     doc.dataSources ? Object.keys(doc.dataSources) : []
   );
 
+  // The name of a data source is a segment of `data.<name>` and of `state.$data.<name>`.
+  for (const name of declaredDataSources) {
+    const segment = findPrototypeKey(name);
+    if (segment !== undefined) {
+      issues.push({
+        code: "RESERVED_PATH_SEGMENT",
+        message: `Data source "${name}" names "${segment}", ${ADDRESSES_A_PROTOTYPE}. It is not fetched, not subscribed to and not exposed.`,
+        path: `dataSources.${name}`,
+      });
+    }
+  }
+
   const seenNodeIds = new Set<string>();
   let totalNodeCount = 0;
   let observedMaxDepth = 0;
@@ -112,6 +129,16 @@ export function validateUidlSemantic(
     issues.push({
       code: "INVALID_BINDING_SCOPE",
       message: `Binding path "${bindingPath}" must start with a valid scope (${scopes.join(", ")})`,
+      path: issuePath,
+      nodeId: place.nodeId,
+    });
+  }
+
+  /** No path resolves `__proto__`, `constructor` or `prototype` (ADR-0013): the binding reads `undefined`. */
+  function reportReservedSegment(bindingPath: string, segment: string, issuePath: string, place: Place) {
+    issues.push({
+      code: "RESERVED_PATH_SEGMENT",
+      message: `Binding path "${bindingPath}" names "${segment}", ${ADDRESSES_A_PROTOTYPE}. It resolves to undefined.`,
       path: issuePath,
       nodeId: place.nodeId,
     });
@@ -132,7 +159,11 @@ export function validateUidlSemantic(
     const hasValidActionPrefix = place.inAction && /^(event)(\..+)?$/.test(trimmed);
     if (!isBindPath(trimmed) && !hasValidActionPrefix) {
       reportScope(trimmed, bindPath, place, place.inAction ? ACTION_SCOPE_PREFIXES : RENDER_SCOPE_PREFIXES);
+      return;
     }
+
+    const segment = findPrototypeKey(trimmed);
+    if (segment !== undefined) reportReservedSegment(trimmed, segment, bindPath, place);
   }
 
   /** Checks the `$bind` that `record` itself holds, then hands each of its other entries to `visit`. */
@@ -186,6 +217,8 @@ export function validateUidlSemantic(
       if (problem.kind === "scope") {
         // A `path` is resolved against the render scope, in an action too.
         reportScope(problem.bindingPath, issuePath, place, RENDER_SCOPE_PREFIXES);
+      } else if (problem.kind === "reserved") {
+        reportReservedSegment(problem.bindingPath, problem.segment, issuePath, place);
       } else {
         issues.push({ code: "MALFORMED_EXPRESSION", message: problem.message, path: issuePath, nodeId: place.nodeId });
       }

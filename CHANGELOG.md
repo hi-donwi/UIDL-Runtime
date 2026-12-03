@@ -30,6 +30,11 @@ All notable changes to this project are documented here. The format follows
   refuses with `INVALID_STATE` when the action runs, in the same words: a path into `$data`,
   a path through `__proto__`, `constructor` or `prototype`, and a `setState.path` that is
   empty or not a string. A document that names one no longer passes validation.
+- `validateUidlSemantic` reports `__proto__`, `constructor` and `prototype` as a segment of a
+  binding path (a `$bind`, the `path` of an expression, the `over` of an aggregate) and in
+  the name of a data source, under the new issue code `RESERVED_PATH_SEGMENT`. No path
+  resolves such a segment: the binding reads `undefined` whatever the model holds, and the
+  data source is not fetched. Until now nothing said so.
 
 ### Changed
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
