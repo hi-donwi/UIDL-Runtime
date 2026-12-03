@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { UIDocumentRenderer } from "../UIDocumentRenderer";
 import { createDocumentState } from "../../state/createDocumentState";
 import type { Action } from "../../types/actions";
@@ -150,6 +150,72 @@ describe("an action that fails when it runs", () => {
     expect(onError).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Orders")).toBeInTheDocument();
     expect(error).toHaveBeenCalledWith(expect.stringContaining("[uidl-runtime] onError threw"), expect.any(Error));
+  });
+
+  describe("after the action before it has settled", () => {
+    const status: UIDLNode = { id: "status", type: "Text", testId: "status", props: { value: { $bind: "state.write.status" } } };
+
+    function saveOrder(followUps: { onSuccess?: Action; onError?: Action }): UIDLNode {
+      return saveButton([{ mutate: { operation: "create", collection: "Order", statusPath: "write.status", ...followUps } }]);
+    }
+
+    it("is told for an onSuccess that fails, and the write stays a success", async () => {
+      const onError = vi.fn();
+      const mutationHandler = vi.fn().mockResolvedValue({ id: "ORD-1" });
+
+      render(
+        <UIDocumentRenderer
+          document={documentWith([saveOrder({ onSuccess: unknownAction }), status])}
+          mutationHandler={mutationHandler}
+          onError={onError}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      expect(onError.mock.calls[0][0]).toMatchObject({ code: "UNKNOWN_ACTION", source: "action", fatal: false, action: unknownAction });
+      expect(screen.getByTestId("status")).toHaveTextContent("success");
+    });
+
+    it("is told for an onError that fails", async () => {
+      const onError = vi.fn();
+      const mutationHandler = vi.fn().mockRejectedValue(new Error("The server said no"));
+
+      render(
+        <UIDocumentRenderer
+          document={documentWith([saveOrder({ onError: unknownAction }), status])}
+          mutationHandler={mutationHandler}
+          onError={onError}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      expect(onError.mock.calls[0][0]).toMatchObject({ code: "UNKNOWN_ACTION", source: "action", fatal: false, action: unknownAction });
+      expect(screen.getByTestId("status")).toHaveTextContent("error");
+    });
+
+    it("is not told once the document is unmounted", async () => {
+      const onError = vi.fn();
+      let accept: (value: unknown) => void = () => undefined;
+      const mutationHandler = vi.fn(() => new Promise<unknown>((resolve) => (accept = resolve)));
+
+      const { unmount } = render(
+        <UIDocumentRenderer
+          document={documentWith([saveOrder({ onSuccess: unknownAction }), status])}
+          mutationHandler={mutationHandler}
+          onError={onError}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(mutationHandler).toHaveBeenCalledTimes(1));
+      unmount();
+      accept({ id: "ORD-1" });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+
+      expect(warn).toHaveBeenCalledWith("[uidl-runtime] Action execution failed:", expect.objectContaining({ code: "UNKNOWN_ACTION" }), unknownAction);
+      expect(onError).not.toHaveBeenCalled();
+    });
   });
 
   it("tells nothing for an action that runs", () => {

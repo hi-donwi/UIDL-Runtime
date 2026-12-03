@@ -43,4 +43,4 @@
 - `onRouteChange` is no longer called for an action that settles after unmount. A host that relied on it has to keep the document mounted until the action is done.
 - A store whose `getValue()` returns a new object on every call makes React report a snapshot that is not cached. The contract is stated on `DocumentStateStore`.
 - Inside an action, `data.<source>` is the value of the latest commit, while `state.$data.<source>` is read from the store at that moment. An `onSuccess` of a `query` that needs the new rows reads `state.$data.<source>.rows` or the event value.
-- Not covered: reporting an error that an `onSuccess` or `onError` action throws, and a host hook for the responses on the bus. Both belong to the error-reporting work.
+- Not covered: a host hook for the responses on the bus. An `onSuccess` or `onError` action that fails is reported since ADR-0017.

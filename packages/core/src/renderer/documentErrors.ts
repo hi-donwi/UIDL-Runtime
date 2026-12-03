@@ -21,7 +21,10 @@ export interface DocumentErrorReport {
   fatal: boolean;
   /** The node that could not be rendered, when the failure is that of one node. */
   nodeId?: string;
-  /** The action that failed: the whole action the event ran, which may be a sequence. */
+  /**
+   * The action that failed: the whole action an event ran, which may be a sequence, or the
+   * `onSuccess` or `onError` of an action that has settled.
+   */
   action?: Action;
   /** What was thrown, for a failure the runtime caught while the document rendered. */
   cause?: unknown;

@@ -139,6 +139,14 @@ All notable changes to this project are documented here. The format follows
   type is now matched as it is written, as the registry finds it: `datatable` is reported, and
   the message names `DataTable`. A set passed as `knownComponents` may hold the types as they
   are written; names in lower case without punctuation are still accepted there.
+- Keep the outcome of a `mutate`, `command`, `download` or `query` when the action that
+  follows it fails. A failing `onSuccess` was caught as if the handler had rejected: a write
+  the host had accepted got the status `error`, a second response with `success: false`, an
+  error snackbar and a run of `onError`. A failing `onError` left a rejected promise that
+  nothing handled, and for a `query` its response and its snackbar came twice. A follow-up
+  is now an action of its own: one that fails is reported on the event bus as `action-error`
+  and to the `onError` of `UIDocumentRenderer` (ADR-0017), and the action before it stays
+  what it was.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

@@ -33,7 +33,8 @@ code to an `ErrorCode` value and must not invent codes.
    observable as a dev-time `console.warn` and as an `action-error` event on the event
    bus (`ActionInterpreter.execute`), which `UIDocumentRenderer` passes on to the host's
    `onError` (ADR-0017), and — deterministically — as an `ActionReport` from
-   `ActionInterpreter.run` (actions.md).
+   `ActionInterpreter.run` (actions.md). An `onSuccess` or `onError` that fails is
+   reported the same way, and the outcome of the action it follows stays what it was.
    An action matching no known kind raises `UNKNOWN_ACTION`, never a silent no-op.
    A node that names a component the reference runtime does not hold is left out of the
    render, and `UIDocumentRenderer` reports it to the host's `onError` as

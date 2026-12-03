@@ -44,10 +44,11 @@ export interface UIDocumentRendererProps extends RenderOptions {
    * `id`, and again after a retry.
    *
    * Told as well, with `fatal: false` and `source: "action"`, every time an action fails when
-   * an event runs it: an action of no known kind, a state path a document may not write. What
-   * the host's handler rejects in a `mutate`, `command`, `download`, `query` or `api` is not
-   * told here. It is answered on the event bus, in the state paths the action names and by
-   * the `onError` action of the document.
+   * it runs: an action of no known kind, a state path a document may not write, in an action
+   * an event runs or in the `onSuccess` or `onError` of one that has settled. What the host's
+   * handler rejects in a `mutate`, `command`, `download`, `query` or `api` is not told here.
+   * It is answered on the event bus, in the state paths the action names and by the `onError`
+   * action of the document.
    *
    * What this function throws is not passed on.
    */
