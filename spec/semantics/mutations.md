@@ -1,7 +1,7 @@
 # Mutations — changing `state`
 
 *Status: **Approved** for spec 1.x. ADR: `docs/adr/0001-mutations-semantics-approved.md`.
-Implemented by `packages/core/src/state/createDocumentState.ts` (`setByPath`,
+Implemented by `packages/core/src/state/createDocumentState.ts` (`withValueAt`,
 `DocumentStateStore.setState`) and exercised by the action interpreter
 (`setState`/`mutate`/`command`).*
 
@@ -34,8 +34,10 @@ approved contract for the document-visible mutation surface.
 3. **Writes are shallow-path but dot-aware.** Setting `state.form.status` overwrites
    that leaf, leaving siblings intact. Missing intermediate objects are created as
    plain `{}` mappings. Setting a path that resolves through a non-mapping value (or
-   `null`) replaces that value with `{}` before descending — see `setByPath` in the
-   reference runtime.
+   `null`) replaces that value with `{}` before descending — see `withValueAt` in the
+   reference runtime. It writes into copies of the mappings and lists along the path,
+   so the `state` a document was instantiated from is not changed by its own actions
+   (ADR-0016).
 4. **After a mutation, the referencing subtree re-renders.** Which subtrees re-render
    and how the schedule is batched is an implementation decision, but a mutation is
    the only document-driven reason a node's bindings re-evaluate.

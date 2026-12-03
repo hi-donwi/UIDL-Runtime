@@ -33,3 +33,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0013](0013-reserved-path-segments-and-guarded-action-paths.md) | Reserve prototype keys in paths and guard every state path an action writes | Proposed | 2026-12-03 |
 | [0014](0014-props-are-data.md) | Props are data, and the renderer holds back what is not | Proposed | 2026-12-03 |
 | [0015](0015-one-runtime-per-mounted-document.md) | A mounted document keeps one event bus, one interpreter and its own state | Proposed | 2026-12-03 |
+| [0016](0016-state-writes-copy-along-the-path.md) | A state write copies along its path and changes nothing in place | Proposed | 2026-12-03 |
