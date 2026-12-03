@@ -58,7 +58,10 @@ declared `$query` entry, it reports (`query-response` with `success: false` + a
 snackbar) instead of silently doing nothing. Results and status land in the same place
 the mount/refresh loop writes: `state.$data.<target>.{status,rows,total,error}`, and
 `onSuccess` runs once the target resolves. This is the "run a query on mount" / refresh
-mechanism — no separate lifecycle hook exists (lifecycle.md).
+mechanism — no separate lifecycle hook exists (lifecycle.md). Its run is a run of the source
+like any other (queries.md): when a newer run of the source replaces it, the action answers
+as that run ends, and a run that is cancelled with no newer run after it, as when the
+document goes away, answers nothing.
 
 ## Out of scope for spec 1.x
 

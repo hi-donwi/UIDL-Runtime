@@ -18,7 +18,7 @@ import type {
 } from "../types/actions";
 import type { DocumentStateStore } from "../state/createDocumentState";
 import { getByPath } from "../state/createDocumentState";
-import { isAddressableDataSourceName, isQueryDataSource, runDataSources } from "../state/dataSources";
+import { isAddressableDataSourceName, isQueryDataSource, settleDataSources } from "../state/dataSources";
 import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
 import { hasOwn } from "../utils/hasOwn";
@@ -662,7 +662,8 @@ export class ActionInterpreter {
    * `runDataSources` runner — the same shape as the renderer's mount/refresh loop, so a widget
    * bound to `$data.<target>.rows` sees no difference between a mount fetch, a params-change
    * refetch, and an explicit `query` action. Fail-closed: no adapter, no store, or a target that
-   * is not a declared `$query` source is a reported failure, never a silent no-op.
+   * is not a declared `$query` source is a reported failure, never a silent no-op. When a newer
+   * run of the source replaces the run of the action, the action answers as that run ends.
    */
   private async runQuery(config: QueryActionConfig, eventValue?: unknown): Promise<void> {
     const respond = (response: QueryResponse) => {
@@ -689,10 +690,16 @@ export class ActionInterpreter {
         throw new Error('"query" actions are disabled by default - pass dataAdapter to ActionInterpreter/renderUIDocument/UIDocumentRenderer to re-run $query sources');
       }
 
-      await runDataSources(this.dataSources, { adapter: this.dataAdapter, stateStore: this.stateStore, session: this.session }, [target]);
+      const outcomes = await settleDataSources(
+        this.dataSources,
+        { adapter: this.dataAdapter, stateStore: this.stateStore, session: this.session },
+        [target],
+      );
+      // Cancelled, and no newer run of the source replaced it, as when the document goes away.
+      // A cancelled run is not a failure, so the action answers nothing.
+      if (outcomes[target] === "aborted") return;
 
-      const status = this.stateStore.getValue(`$data.${target}.status`);
-      if (status === "success") {
+      if (outcomes[target] === "success") {
         const rows = this.stateStore.getValue(`$data.${target}.rows`);
         respond({ success: true, target });
         this.followUp(config.onSuccess, rows);

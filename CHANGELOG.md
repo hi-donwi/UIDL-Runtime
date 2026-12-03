@@ -147,6 +147,18 @@ All notable changes to this project are documented here. The format follows
   is now an action of its own: one that fails is reported on the event bus as `action-error`
   and to the `onError` of `UIDocumentRenderer` (ADR-0017), and the action before it stays
   what it was.
+- Let only the latest run of a `$query` data source write (ADR-0018). An answer that arrived
+  after a newer run of the same source was written over it, so an older request that answered
+  last put back the older rows; a `query` action and the renderer's own fetch of the source
+  both wrote. A run the renderer aborted was written as a failure unless the adapter rejected
+  it with an `AbortError`: with `HttpAdapter` the source showed the error `HTTP request was
+  aborted` (`network`) after every abort, also when the document was unmounted during a
+  request. A new run of a source now aborts the request of the older run in the same store,
+  whoever started either, and a run that is replaced or cancelled writes nothing more. A
+  `query` action whose run is replaced answers as the newer run ends. An `AbortError` that
+  nobody asked for is written as a failure instead of leaving the source `loading`. A run no
+  longer leaves a listener on the signal its caller passed: `InMemoryAdapter` added one for
+  every query that has a latency and never removed it.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

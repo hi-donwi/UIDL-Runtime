@@ -79,8 +79,14 @@ partial or `undefined` list.
 A failed fetch writes `status: "error"` and `error: {code, message}` (normalized
 `DataError` shape, so in-memory and HTTP adapters behave identically) and publishes
 **no partial rows** — the display surface keeps its previous rows, and a frame never
-shows a wrong total. A superseded run (an `AbortError` from a newer trigger) is not a
-failure: it settles silently and the newer run's result stands.
+shows a wrong total.
+
+Only the latest run of a source writes (ADR-0018). A new run of a source replaces the run of
+that source still waiting in the same state store, whoever started it: the older request is
+aborted, and an answer it gets anyway is dropped. A run that is replaced, or cancelled by its
+caller, is not a failure, whatever the adapter rejects it with: it writes nothing more, and
+the newer run's result stands. A rejection the runtime did not cause, an `AbortError`
+included, is a failure.
 
 ## Conformance boundary
 
