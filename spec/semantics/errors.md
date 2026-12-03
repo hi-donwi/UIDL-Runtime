@@ -33,6 +33,9 @@ code to an `ErrorCode` value and must not invent codes.
    observable both as a dev-time `console.warn` (`ActionInterpreter.execute`) and —
    deterministically — as an `ActionReport` from `ActionInterpreter.run` (actions.md).
    An action matching no known kind raises `UNKNOWN_ACTION`, never a silent no-op.
+   A node that names a component the reference runtime does not hold is left out of the
+   render, and `UIDocumentRenderer` reports it to the host's `onError` as
+   `UNSUPPORTED_COMPONENT` (ADR-0017).
 3. **Codes are data.** An implementation may expose them through any transport
    (HTTP status mapping, headers, log lines); the **code string** is the stable
    identifier, the transport mapping is not.

@@ -3,15 +3,22 @@ import { ERROR_CODES, ERROR_CODE_VALUES } from "../errors/errors";
 /** A failure of a mounted document, as its host is told about it through `onError`. */
 export interface DocumentErrorReport {
   /**
-   * A code of the error taxonomy (`spec/semantics/errors.md`): the one the error carries when
-   * it carries one, and `RUNTIME` for any other error.
+   * A code of the error taxonomy (`spec/semantics/errors.md`). For what was thrown it is the
+   * code the error carries when it carries one, and `RUNTIME` for any other error.
    */
   code: string;
   /** What went wrong, for a log or a developer. It is not text for the person at the screen. */
   message: string;
   /** Where the document failed. */
   source: "render";
-  /** What was thrown. */
+  /**
+   * Whether the document is off the screen. `true`: the error fallback has taken its place.
+   * `false`: the document is shown without the part that failed.
+   */
+  fatal: boolean;
+  /** The node that could not be rendered, when the failure is that of one node. */
+  nodeId?: string;
+  /** What was thrown, for a failure the runtime caught. */
   cause?: unknown;
 }
 
@@ -36,6 +43,7 @@ export function renderFailureReport(error: unknown): DocumentErrorReport {
     code: taxonomyCodeOf(error) ?? ERROR_CODES.RUNTIME,
     message: messageOf(error),
     source: "render",
+    fatal: true,
     cause: error,
   };
 }
@@ -52,5 +60,53 @@ export function tellHost(onError: DocumentErrorHandler | undefined, report: Docu
     if (process.env.NODE_ENV !== "production") {
       console.error("[uidl-runtime] onError threw while it was told about a failure of the document:", error);
     }
+  }
+}
+
+/**
+ * What a render pass notes about the nodes it cannot render. A pass must not call the host,
+ * because React is rendering, and a pass may be thrown away. So the pass only takes note, and
+ * the host is told after the commit: once per finding for as long as it passes a document
+ * with the same `id`, since a document renders again on every change of its state.
+ */
+export class RenderFindings {
+  /** The pass that began last: the document it renders, and what it has noted so far. */
+  private passDocumentId: string | undefined;
+  private readonly noted = new Map<string, DocumentErrorReport>();
+
+  /** What the host has been told, and of which document. Both change after a commit only. */
+  private toldDocumentId: string | undefined;
+  private readonly told = new Set<string>();
+
+  /** Starts a pass over the document. What an earlier pass noted and nobody was told is dropped. */
+  begin(documentId: string): void {
+    this.passDocumentId = documentId;
+    this.noted.clear();
+  }
+
+  readonly note = (report: DocumentErrorReport): void => {
+    const key = `${report.code}\n${report.nodeId ?? ""}\n${report.message}`;
+    if (this.passDocumentId === this.toldDocumentId && this.told.has(key)) return;
+    this.noted.set(key, report);
+  };
+
+  /** Tells the host what the pass that began last has noted. */
+  tell(onError: DocumentErrorHandler | undefined): void {
+    if (this.passDocumentId !== this.toldDocumentId) {
+      this.toldDocumentId = this.passDocumentId;
+      this.told.clear();
+    }
+
+    const findings = [...this.noted];
+    this.noted.clear();
+    for (const [key, report] of findings) {
+      this.told.add(key);
+      tellHost(onError, report);
+    }
+  }
+
+  /** Forgets what the host was told, so that another try of the document is reported anew. */
+  forget(): void {
+    this.told.clear();
   }
 }

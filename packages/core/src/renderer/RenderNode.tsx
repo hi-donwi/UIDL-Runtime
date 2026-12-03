@@ -10,8 +10,10 @@ import { evaluate, type RenderScope as ExprRenderScope } from "../expr/evaluate"
 import { isBindPath, resolvePath } from "../state/bindings";
 import type { ActionInterpreter } from "../actions/interpreter";
 import type { Action } from "../types/actions";
+import { ERROR_CODES } from "../errors/errors";
 import { instantiateComponent } from "./instantiateComponent";
 import { refusedPropReason, type PropOrigin } from "./documentProps";
+import type { DocumentErrorReport } from "./documentErrors";
 import { propReceiverOf } from "./propReceiver";
 
 interface RenderScope extends ExprRenderScope {
@@ -25,6 +27,20 @@ interface RenderScope extends ExprRenderScope {
   componentStack?: string[];
   /** Host-registered custom React components accessible via { type: "custom", props: { component: "Name" } } */
   customComponents?: Record<string, React.ComponentType<Record<string, unknown>>>;
+  /**
+   * Takes note of a node this pass cannot render, for the host's `onError`. It must not call
+   * the host, because React is rendering. Unset, only a development build names the node.
+   */
+  noteFailure?: (report: DocumentErrorReport) => void;
+}
+
+/** Names a node this pass leaves out in the console of a development build, and notes it for the host. */
+function leaveOut(node: UIDLNode, scope: RenderScope, code: string, message: string): null {
+  if (process.env.NODE_ENV !== "production") {
+    console.warn(`[uidl-runtime] ${message}`);
+  }
+  scope.noteFailure?.({ code, message, source: "render", fatal: false, nodeId: node.id });
+  return null;
 }
 
 const FORM_WIDGETS = new Set(["TextField", "Checkbox", "Switch", "Slider", "Select", "Textarea", "RadioGroup"]);
@@ -39,20 +55,13 @@ const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange"]);
 export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.ReactNode {
   if (node.componentId) {
     if (scope.componentStack?.includes(node.componentId)) {
-      if (process.env.NODE_ENV !== "production") {
-        console.warn(
-          `[uidl-runtime] Circular componentId reference detected: ${[...scope.componentStack, node.componentId].join(" -> ")}`,
-        );
-      }
-      return null;
+      const circle = [...scope.componentStack, node.componentId].join(" -> ");
+      return leaveOut(node, scope, ERROR_CODES.DOCUMENT_VALIDATION, `Circular componentId reference detected: ${circle}`);
     }
 
     const definition = scope.definitions?.[node.componentId];
     if (!definition) {
-      if (process.env.NODE_ENV !== "production") {
-        console.warn(`[uidl-runtime] Unknown componentId: ${node.componentId}`);
-      }
-      return null;
+      return leaveOut(node, scope, ERROR_CODES.UNSUPPORTED_COMPONENT, `Unknown componentId: ${node.componentId}`);
     }
 
     const instance = instantiateComponent(node, definition);
@@ -110,7 +119,17 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
       );
     }
 
-    // Graceful fallback slot placeholder when component is not in registry
+    // Graceful fallback slot placeholder when component is not in registry. A slot without a
+    // name asks for no component, so there is nothing to tell the host about it.
+    if (customName) {
+      scope.noteFailure?.({
+        code: ERROR_CODES.UNSUPPORTED_COMPONENT,
+        message: `No custom component "${customName}" is registered`,
+        source: "render",
+        fatal: false,
+        nodeId: normalized.id,
+      });
+    }
     return (
       <div
         data-node-id={normalized.id}
@@ -135,10 +154,7 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
   const entry = registry.get(node.type);
 
   if (!entry) {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn(`[uidl-runtime] Unknown node type: ${node.type}`);
-    }
-    return null;
+    return leaveOut(node, scope, ERROR_CODES.UNSUPPORTED_COMPONENT, `Unknown node type: ${node.type}`);
   }
 
   const normalized = normalizeNodeResponsive(node);

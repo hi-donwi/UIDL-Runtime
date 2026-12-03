@@ -225,6 +225,7 @@ describe("a document that fails while it renders", () => {
         code: "RUNTIME",
         message: "The widget of the host failed",
         source: "render",
+        fatal: true,
         cause: thrown,
       });
     });
@@ -250,7 +251,7 @@ describe("a document that fails while it renders", () => {
 
       render(<UIDocumentRenderer document={pageWith(hostChart)} registry={registryWithBrokenWidget(thrown)} onError={onError} />);
 
-      expect(onError).toHaveBeenCalledWith({ code: "RUNTIME", message: "Connection reset", source: "render", cause: thrown });
+      expect(onError).toHaveBeenCalledWith({ code: "RUNTIME", message: "Connection reset", source: "render", fatal: true, cause: thrown });
     });
 
     it("carries a thrown text as the message", () => {
@@ -258,7 +259,7 @@ describe("a document that fails while it renders", () => {
 
       render(<UIDocumentRenderer document={pageWith(hostChart)} registry={registryWithBrokenWidget("no chart today")} onError={onError} />);
 
-      expect(onError).toHaveBeenCalledWith({ code: "RUNTIME", message: "no chart today", source: "render", cause: "no chart today" });
+      expect(onError).toHaveBeenCalledWith({ code: "RUNTIME", message: "no chart today", source: "render", fatal: true, cause: "no chart today" });
     });
 
     it("carries any other thrown value as the cause", () => {
@@ -271,6 +272,7 @@ describe("a document that fails while it renders", () => {
         code: "RUNTIME",
         message: "A value that is not an error was thrown",
         source: "render",
+        fatal: true,
         cause: thrown,
       });
     });

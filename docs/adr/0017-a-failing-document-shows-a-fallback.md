@@ -16,10 +16,11 @@ The host could not learn of the failure either. The renderer had no hook for one
 
 1. **`UIDocumentRenderer` puts an error boundary around the document.** What the document throws while it renders stops there: in a widget of the runtime, in a widget or a custom component of the host, in an effect of one of them, or in the version guard. The page around the document stays.
 2. **A fallback takes the place of the whole document.** By default it is one line with `role="alert"`: the runtime message `documentError`, which the catalogs for `en` and `id` hold. It says nothing about the error, because the message of an error is written for a log and not for the person at the screen. `errorFallback` replaces it with a node of the host, or with a function of the report and of `retry`. `null` shows nothing.
-3. **`onError` tells the host.** The report holds a `code`, a `message`, the `source` (`"render"`) and the thrown value as `cause`. The code is the one the error carries when that is a code of the taxonomy (`UNSUPPORTED_VERSION`, `MALFORMED_VERSION`), and `RUNTIME` otherwise: the default `errors.md` gives a rendering pipeline that catches an exception. A code from outside the taxonomy is not passed on as the code of the report. It is still on the `cause`.
+3. **`onError` tells the host.** The report holds a `code`, a `message`, the `source` (`"render"`), `fatal` and the thrown value as `cause`. `fatal` is `true`: the fallback has taken the place of the document. The code is the one the error carries when that is a code of the taxonomy (`UNSUPPORTED_VERSION`, `MALFORMED_VERSION`), and `RUNTIME` otherwise: the default `errors.md` gives a rendering pipeline that catches an exception. A code from outside the taxonomy is not passed on as the code of the report. It is still on the `cause`.
 4. **A failure is reported once.** The host is told once per failure for as long as it passes a document with the same `id`, and again after a `retry`. What `onError` throws is not passed on, so a logger that fails does not become the next failure.
 5. **Another try starts the document over.** `retry` renders the document again, and so does another document object from the host. The document that failed was unmounted, so the state it kept for itself starts from `document.state` again. State in a store of the host stays what the host made it.
 6. **`renderUIDocument` is unchanged.** It is one pass inside the render of its caller: what the pass throws is thrown to the caller, and nothing is put around the tree it returns.
+7. **A node the runtime cannot render is reported as well.** Nothing is thrown for such a node. It is left out, the rest of the document is shown, and until now only a development build said so, in the console. `onError` is told with `fatal: false`, the `nodeId` and a code of the validation class: `UNSUPPORTED_COMPONENT` for a type the registry does not hold, for a `componentId` without a definition, and for a custom component the host has not registered, whose placeholder is still shown; `DOCUMENT_VALIDATION` for definitions that refer to each other in a circle. The pass only takes note, because a render must not call the host and may be thrown away. The host is told after the commit, once per node for as long as it passes a document with the same `id`, and before the failure when the same pass throws as well. A development build names the node in the console as before.
 
 ## Alternatives
 
@@ -31,6 +32,9 @@ The host could not learn of the failure either. The renderer had no hook for one
 | Show the message of the error in the fallback | It names internals to the person at the screen, and it is English whatever the locale |
 | Report every failure that is caught | A host that builds its document while it renders, and keeps the report in its state, would render, fail and be told without end |
 | Let what `onError` throws go on | React is committing the fallback when `onError` is called. An error there unmounts the page the boundary was put up to keep |
+| Fail the document for a type the registry does not hold | Whether such a type fails hard is an open decision of the migration plan (`docs/architecture/migration-plan.md`), and it is not taken here. The node is left out as before. What changes is that a production build says so, in one defined place. A host that wants the hard failure acts on the report, or validates with `strictComponents` before it mounts the document |
+| A second callback for what leaves the document on screen | Two hooks to wire for one log. `fatal` tells the two kinds of report apart |
+| Tell the host while the pass runs | React refuses an update of the host's state while another component renders, and a pass that is thrown away would report what was never shown |
 
 ## Consequences
 
@@ -38,4 +42,6 @@ The host could not learn of the failure either. The renderer had no hook for one
 - A document that fails costs its own place on the page and nothing else. All of it is replaced, the parts that would have rendered as well.
 - While the fallback is shown, a host that passes a new document object on every render pays one failed render for each render of its own. A host that keeps its document pays nothing.
 - On the server React has no error boundaries: `renderToString` throws what the document throws, as before.
-- Not covered here: a node the runtime cannot render at all, which is skipped and named in a development build only, and an action that fails when it runs. Both follow.
+- `onError` is told about failures that leave the document on screen as well. A host that answers a failure with a page of its own reads `fatal` first.
+- `renderUIDocument` has no host to tell. A node it cannot render is named in a development build only.
+- Not covered here: an action that fails when it runs. It follows.

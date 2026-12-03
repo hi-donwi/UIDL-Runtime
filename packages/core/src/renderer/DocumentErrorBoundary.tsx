@@ -1,12 +1,20 @@
 import { Component, type ReactNode } from "react";
 import type { UIDLDocument } from "../types";
 import { useRuntimeMessages } from "../i18n/runtimeMessagesContext";
-import { renderFailureReport, tellHost, type DocumentErrorHandler, type DocumentErrorReport } from "./documentErrors";
+import {
+  renderFailureReport,
+  tellHost,
+  type DocumentErrorHandler,
+  type DocumentErrorReport,
+  type RenderFindings,
+} from "./documentErrors";
 
 export interface DocumentErrorBoundaryProps {
   /** The document below. A failure is held against it, and another document gets a try of its own. */
   document: UIDLDocument;
   onError: DocumentErrorHandler | undefined;
+  /** What the pass that failed noted about single nodes. Its effects never ran, so it is told from here. */
+  findings: RenderFindings;
   /** What is shown in place of a document that failed. `retry` renders the document again. */
   fallback: (report: DocumentErrorReport, retry: () => void) => ReactNode;
   children: ReactNode;
@@ -37,7 +45,9 @@ export class DocumentErrorBoundary extends Component<DocumentErrorBoundaryProps,
 
   componentDidCatch(error: unknown): void {
     const failure = this.state.failure ?? renderFailureReport(error);
-    const { document, onError } = this.props;
+    const { document, onError, findings } = this.props;
+
+    findings.tell(onError);
 
     if (this.told?.documentId !== document.id) {
       this.told = { documentId: document.id, failures: new Set() };
@@ -59,6 +69,7 @@ export class DocumentErrorBoundary extends Component<DocumentErrorBoundaryProps,
 
   private readonly retry = (): void => {
     this.told = undefined;
+    this.props.findings.forget();
     this.setState({ failure: null });
   };
 
