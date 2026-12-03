@@ -1,16 +1,19 @@
+import type { ActionReport } from "../actions/interpreter";
 import { ERROR_CODES, ERROR_CODE_VALUES } from "../errors/errors";
+import type { Action } from "../types/actions";
 
 /** A failure of a mounted document, as its host is told about it through `onError`. */
 export interface DocumentErrorReport {
   /**
-   * A code of the error taxonomy (`spec/semantics/errors.md`). For what was thrown it is the
-   * code the error carries when it carries one, and `RUNTIME` for any other error.
+   * A code of the error taxonomy (`spec/semantics/errors.md`). For what was thrown, and for
+   * an action that failed, it is the code the error carries when it carries one of the
+   * taxonomy, and `RUNTIME` for any other error.
    */
   code: string;
   /** What went wrong, for a log or a developer. It is not text for the person at the screen. */
   message: string;
-  /** Where the document failed. */
-  source: "render";
+  /** Where the document failed: while it rendered, or in an action that an event ran. */
+  source: "render" | "action";
   /**
    * Whether the document is off the screen. `true`: the error fallback has taken its place.
    * `false`: the document is shown without the part that failed.
@@ -18,7 +21,9 @@ export interface DocumentErrorReport {
   fatal: boolean;
   /** The node that could not be rendered, when the failure is that of one node. */
   nodeId?: string;
-  /** What was thrown, for a failure the runtime caught. */
+  /** The action that failed: the whole action the event ran, which may be a sequence. */
+  action?: Action;
+  /** What was thrown, for a failure the runtime caught while the document rendered. */
   cause?: unknown;
 }
 
@@ -45,6 +50,21 @@ export function renderFailureReport(error: unknown): DocumentErrorReport {
     source: "render",
     fatal: true,
     cause: error,
+  };
+}
+
+/**
+ * The report of an action that failed when an event ran it. The document is still on screen.
+ * `ActionInterpreter.run` gives an error without a code the code `ACTION_FAILED`, which the
+ * taxonomy does not hold, so the host reads `RUNTIME` for it.
+ */
+export function actionFailureReport(report: ActionReport): DocumentErrorReport {
+  return {
+    code: taxonomyCodeOf(report.error) ?? ERROR_CODES.RUNTIME,
+    message: report.error?.message ?? "The action failed",
+    source: "action",
+    fatal: false,
+    action: report.action,
   };
 }
 

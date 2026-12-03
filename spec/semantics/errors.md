@@ -30,8 +30,10 @@ code to an `ErrorCode` value and must not invent codes.
    re-emits it with a code (defaulting to `RUNTIME`) so the template can branch on
    the class — silent `undefined` is reserved for *missing data and missing keys*,
    never for a broken action. In the reference runtime, action failures are
-   observable both as a dev-time `console.warn` (`ActionInterpreter.execute`) and —
-   deterministically — as an `ActionReport` from `ActionInterpreter.run` (actions.md).
+   observable as a dev-time `console.warn` and as an `action-error` event on the event
+   bus (`ActionInterpreter.execute`), which `UIDocumentRenderer` passes on to the host's
+   `onError` (ADR-0017), and — deterministically — as an `ActionReport` from
+   `ActionInterpreter.run` (actions.md).
    An action matching no known kind raises `UNKNOWN_ACTION`, never a silent no-op.
    A node that names a component the reference runtime does not hold is left out of the
    render, and `UIDocumentRenderer` reports it to the host's `onError` as

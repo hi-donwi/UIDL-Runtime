@@ -62,6 +62,13 @@ All notable changes to this project are documented here. The format follows
   told after the commit, once per node for as long as it passes a document with the same
   `id`. Until now only a development build named such a node, in the console, and a
   production build left it out without a word.
+- `ActionInterpreter.execute` reports an action that fails on the event bus, as `action-error`
+  with the `ActionReport` of the failure, and `UIDocumentRenderer` tells `onError` (ADR-0017).
+  The report says `source: "action"` and `fatal: false`, and carries the `action` the event
+  ran. Its code is the one of the failure when the error taxonomy holds it (`UNKNOWN_ACTION`,
+  `INVALID_STATE`), and `RUNTIME` otherwise. Every failure is told. Until now only a
+  development build said so, in the console. What the host's handler rejects in a `mutate`,
+  `command`, `download`, `query` or `api` is answered as before and is not told to `onError`.
 
 ### Changed
 - A host with an error boundary of its own around `UIDocumentRenderer` no longer receives

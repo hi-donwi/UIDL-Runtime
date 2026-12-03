@@ -17,7 +17,13 @@ import {
   type SnackbarRequest,
 } from "./useDocumentRuntime";
 import { DocumentErrorBoundary, DocumentErrorFallback } from "./DocumentErrorBoundary";
-import { RenderFindings, type DocumentErrorHandler, type DocumentErrorReport } from "./documentErrors";
+import {
+  RenderFindings,
+  actionFailureReport,
+  tellHost,
+  type DocumentErrorHandler,
+  type DocumentErrorReport,
+} from "./documentErrors";
 import { Dialog, Snackbar } from "../components/primitives";
 import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
@@ -34,8 +40,16 @@ export interface UIDocumentRendererProps extends RenderOptions {
    * `componentId` without a definition or in a circle of definitions, a custom component the
    * host has not registered.
    *
-   * Told once per failure for as long as the host passes a document with the same `id`, and
-   * again after a retry. What this function throws is not passed on.
+   * Both are told once per failure for as long as the host passes a document with the same
+   * `id`, and again after a retry.
+   *
+   * Told as well, with `fatal: false` and `source: "action"`, every time an action fails when
+   * an event runs it: an action of no known kind, a state path a document may not write. What
+   * the host's handler rejects in a `mutate`, `command`, `download`, `query` or `api` is not
+   * told here. It is answered on the event bus, in the state paths the action names and by
+   * the `onError` action of the document.
+   *
+   * What this function throws is not passed on.
    */
   onError?: DocumentErrorHandler;
   /**
@@ -226,7 +240,12 @@ function MountedDocument({
       { session, dataAdapter, mutationHandler, commandHandler, downloadHandler, apiAllowlist, apiMaxResponseBytes, apiMaxConcurrentCalls },
       view,
     ),
-    { showDialog: setDialog, showSnackbar: setSnackbar, onRouteChange },
+    {
+      showDialog: setDialog,
+      showSnackbar: setSnackbar,
+      onRouteChange,
+      onActionError: (report) => tellHost(onError, actionFailureReport(report)),
+    },
   );
 
   const rendered = renderNode(document.root, {

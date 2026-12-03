@@ -299,19 +299,28 @@ export class ActionInterpreter {
     return this.eventBus;
   }
 
+  /**
+   * Runs an action whose outcome nobody reads: an event of a widget calls this. A failure is
+   * named in the console of a development build and reported on the event bus as
+   * `action-error`, with the `ActionReport` that `run` returns for it. A mounted document
+   * tells its host from there.
+   */
   execute(action: Action, eventValue?: unknown): void {
     const report = this.run(action, eventValue);
-    if (!report.ok && process.env.NODE_ENV !== "production") {
+    if (report.ok) return;
+
+    if (process.env.NODE_ENV !== "production") {
       console.warn("[uidl-runtime] Action execution failed:", report.error, action);
     }
+    this.eventBus.emit("action-error", report);
   }
 
   /**
-   * Run an action without swallowing the result. Unlike `execute` (which only warns in dev),
-   * `run` returns a report callers — and the conformance harness — can assert on. Failures
-   * raised synchronously carry a stable `code` (`UNKNOWN_ACTION`, or `ACTION_FAILED` for any
-   * other handler error); asynchronous failures (mutate/command/api) still go through their
-   * eventBus responses and are not part of this report.
+   * Run an action without swallowing the result. Unlike `execute` (which reports a failure on
+   * the event bus), `run` returns a report callers — and the conformance harness — can assert
+   * on. Failures raised synchronously carry a stable `code` (`UNKNOWN_ACTION`, or
+   * `ACTION_FAILED` for any other handler error); asynchronous failures (mutate/command/api)
+   * still go through their eventBus responses and are not part of this report.
    */
   run(action: Action, eventValue?: unknown): ActionReport {
     try {

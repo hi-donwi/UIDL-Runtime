@@ -10,7 +10,7 @@ A document is data that somebody else wrote: a server, a generator, a model. `UI
 
 Such a node needs no bad intent, and it passes the schema and the semantic validator, which do not read the values of props. In a probe of 37 props that were given a value of the wrong kind, 18 made a widget of the runtime throw: a `Button` whose label is bound to an object, a `Text` with a currency code that does not exist, a `DataTable` or a `Select` that got a string where it reads a list. A document of another major version throws as well, by design (`versioning.md`).
 
-The host could not learn of the failure either. The renderer had no hook for one, while `errors.md` asks an implementation to surface a failure with a code and not to swallow it.
+The host could not learn of the failure either. The renderer had no hook for one, while `errors.md` asks an implementation to surface a failure with a code and not to swallow it. The same held for a failure that leaves the document on screen: a node the runtime cannot render, and an action that fails when an event runs it. A development build named both in the console, and a production build said nothing.
 
 ## Decision
 
@@ -21,6 +21,7 @@ The host could not learn of the failure either. The renderer had no hook for one
 5. **Another try starts the document over.** `retry` renders the document again, and so does another document object from the host. The document that failed was unmounted, so the state it kept for itself starts from `document.state` again. State in a store of the host stays what the host made it.
 6. **`renderUIDocument` is unchanged.** It is one pass inside the render of its caller: what the pass throws is thrown to the caller, and nothing is put around the tree it returns.
 7. **A node the runtime cannot render is reported as well.** Nothing is thrown for such a node. It is left out, the rest of the document is shown, and until now only a development build said so, in the console. `onError` is told with `fatal: false`, the `nodeId` and a code of the validation class: `UNSUPPORTED_COMPONENT` for a type the registry does not hold, for a `componentId` without a definition, and for a custom component the host has not registered, whose placeholder is still shown; `DOCUMENT_VALIDATION` for definitions that refer to each other in a circle. The pass only takes note, because a render must not call the host and may be thrown away. The host is told after the commit, once per node for as long as it passes a document with the same `id`, and before the failure when the same pass throws as well. A development build names the node in the console as before.
+8. **An action that fails when it runs is reported as well.** `ActionInterpreter.execute`, which an event of a widget calls, reports the failure on the event bus as `action-error`, with the `ActionReport` that `run` returns for it. `UIDocumentRenderer` listens and tells `onError`: `source` is `"action"`, `fatal` is `false`, and `action` is the action the event ran. The code is the one of the failure when the taxonomy holds it (`UNKNOWN_ACTION`, `INVALID_STATE`) and `RUNTIME` otherwise, which covers `ACTION_FAILED`: the code `run` gives an error without one, and not a code of the taxonomy. Every failure is told, because an action runs when somebody acts and not whenever the document renders. What the host's handler rejects in a `mutate`, `command`, `download`, `query` or `api` is not reported here. It has its response on the event bus, the state paths the action names, a snackbar and the `onError` action of the document.
 
 ## Alternatives
 
@@ -35,6 +36,8 @@ The host could not learn of the failure either. The renderer had no hook for one
 | Fail the document for a type the registry does not hold | Whether such a type fails hard is an open decision of the migration plan (`docs/architecture/migration-plan.md`), and it is not taken here. The node is left out as before. What changes is that a production build says so, in one defined place. A host that wants the hard failure acts on the report, or validates with `strictComponents` before it mounts the document |
 | A second callback for what leaves the document on screen | Two hooks to wire for one log. `fatal` tells the two kinds of report apart |
 | Tell the host while the pass runs | React refuses an update of the host's state while another component renders, and a pass that is thrown away would report what was never shown |
+| Report a rejected `mutate`, `command`, `download`, `query` or `api` through `onError` too | A handler that rejects is an answer of the host's own backend, and the document is written to deal with it: status and error paths, field errors, an `onError` action. Reporting it again would tell the host what the host has just said |
+| Thread the id of the node through to the report of an action | `execute` is public and takes an action and the value of the event. The report holds the action the event ran, which names what failed |
 
 ## Consequences
 
@@ -44,4 +47,5 @@ The host could not learn of the failure either. The renderer had no hook for one
 - On the server React has no error boundaries: `renderToString` throws what the document throws, as before.
 - `onError` is told about failures that leave the document on screen as well. A host that answers a failure with a page of its own reads `fatal` first.
 - `renderUIDocument` has no host to tell. A node it cannot render is named in a development build only.
-- Not covered here: an action that fails when it runs. It follows.
+- A document that is unmounted is no longer listened to: an action that fails after that is not told to the host.
+- Not covered here: a hook of the host for the responses on the event bus (`mutation-response` and the others), and an `onSuccess` or `onError` action that fails after its action has settled, which `execute` does not run yet.

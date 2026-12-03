@@ -94,7 +94,7 @@ them today — see `ActionInterpreter.run`.
 ## Reference implementation
 
 `ActionInterpreter` (`packages/core/src/actions/interpreter.ts`) dispatches on the
-top-level discriminator key, which must be the action's own key (ADR-0013). `execute()` runs actions and only warns in dev;
+top-level discriminator key, which must be the action's own key (ADR-0013). `execute()` runs actions, warns in dev and reports a failure on the event bus as `action-error`;
 `run(action)` returns an `ActionReport` with `{ ok, code }` so hosts and conformance
 suites can assert failures deterministically. Validate action nodes against
 `schema/action.schema.json` (mirrors `ActionSchema` in `schemas/actions.ts`).
