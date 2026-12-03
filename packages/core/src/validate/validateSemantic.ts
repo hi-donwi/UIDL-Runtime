@@ -1,3 +1,4 @@
+import { findRefusedStatePaths, isStateWritingActionKind } from "../actions/statePaths";
 import { checkExpression } from "../expr/checkExpression";
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
 import { ActionSchema } from "../schemas/actions";
@@ -14,6 +15,7 @@ export interface SemanticIssue {
     | "INVALID_BINDING_SCOPE"
     | "MALFORMED_BINDING"
     | "MALFORMED_EXPRESSION"
+    | "INVALID_STATE_PATH"
     | "UNKNOWN_ACTION_TYPE"
     | "INVALID_ACTION"
     | "UNKNOWN_COMPONENT_TYPE";
@@ -194,7 +196,8 @@ export function validateUidlSemantic(
 
   /**
    * Checks an action and the actions it leads to: the steps of a `sequence`, the branches of an
-   * `if`, and what follows a `mutate`, `command`, `download` or `query`.
+   * `if`, and what follows a `mutate`, `command`, `download` or `query`. Reports the state paths
+   * it names that a document may not write.
    */
   function checkAction(action: unknown, actionPath: string, place: Place) {
     if (!isRecord(action)) {
@@ -203,6 +206,18 @@ export function validateUidlSemantic(
     }
 
     walkEntries(action, actionPath, place, (kind, config, configPath) => {
+      if (isStateWritingActionKind(kind) && isRecord(config)) {
+        // What `ActionInterpreter` refuses with `INVALID_STATE` when the action runs.
+        for (const refused of findRefusedStatePaths(kind, config)) {
+          issues.push({
+            code: "INVALID_STATE_PATH",
+            message: refused.reason,
+            path: `${configPath}.${refused.field}`,
+            nodeId: place.nodeId,
+          });
+        }
+      }
+
       const followUps = FOLLOW_UP_ACTIONS.get(kind);
 
       if (kind === "sequence" && Array.isArray(config)) {

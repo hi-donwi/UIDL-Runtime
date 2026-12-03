@@ -23,6 +23,13 @@ All notable changes to this project are documented here. The format follows
   names no render scope is reported as `INVALID_BINDING_SCOPE`. The evaluator resolves such
   an expression to `undefined`, so its condition was never met and nothing said why. A
   document that holds one no longer passes validation.
+- `validateUidlSemantic` reports a state path an action may not write, under the new issue
+  code `INVALID_STATE_PATH`: `setState.path`, the `statusPath`, `errorPath`,
+  `fieldErrorsPath` and `resultPath` of `mutate`, `command` and `download`, and
+  `api.dataSource`, wherever the action is nested. It reports what `ActionInterpreter`
+  refuses with `INVALID_STATE` when the action runs, in the same words: a path into `$data`,
+  a path through `__proto__`, `constructor` or `prototype`, and a `setState.path` that is
+  empty or not a string. A document that names one no longer passes validation.
 
 ### Changed
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
