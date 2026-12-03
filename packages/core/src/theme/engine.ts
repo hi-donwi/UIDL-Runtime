@@ -81,6 +81,24 @@ function isResponsiveValue(value: unknown): value is ResponsiveValue<unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
 }
 
+/** The engine of every theme object rendered so far. */
+const engines = new WeakMap<Theme, ThemeEngine>();
+
+/**
+ * The engine of `theme`, built the first time the theme is rendered and kept for as long as
+ * the theme object is. The renderer asks for it for every node it renders, and building one
+ * lists every token of the theme. A theme is read once: a theme changed in place keeps the
+ * engine it was first read with, so a host changes the theme by passing another object.
+ */
+export function themeEngineOf(theme: Theme): ThemeEngine {
+  let engine = engines.get(theme);
+  if (engine === undefined) {
+    engine = createThemeEngine(theme);
+    engines.set(theme, engine);
+  }
+  return engine;
+}
+
 export function createThemeEngine(theme: Theme): ThemeEngine {
   const primitiveColorMap = new Map(
     Object.entries(theme.primitives.color).map(([key, value]) => [key, value]),

@@ -1,7 +1,7 @@
 import React from "react";
 import type { ComponentRegistry, ComponentVariant, UIDLNode, Theme } from "../types";
 import { defaultRegistry } from "../registry/registry";
-import { createThemeEngine } from "../theme/engine";
+import { themeEngineOf } from "../theme/engine";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import { resolveClassName, resolveVisibility as resolveBreakpointVisibility } from "../utils/tailwind";
 import { cn } from "../utils/cn";
@@ -203,7 +203,7 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
     }
   }
 
-  const themeEngine = scope.theme ? createThemeEngine(scope.theme) : undefined;
+  const themeEngine = scope.theme ? themeEngineOf(scope.theme) : undefined;
 
   let variant: ComponentVariant | undefined;
   if (normalized.themeRef && themeEngine) {

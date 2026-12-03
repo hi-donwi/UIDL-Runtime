@@ -99,6 +99,11 @@ All notable changes to this project are documented here. The format follows
   a money and a date column built 1,000 formatters on every render. Formatting the cells of
   such a table is about 48 times as fast, and rendering it to a string about 3 times. A kept
   formatter stays in the time zone it was built in.
+- The renderer builds the engine of a theme once per theme object and keeps it. It built one
+  for every node on every render, each listing every token of the theme. A state write in a
+  form of 100 fields with the default light theme renders about 2.5 times as fast. A theme is
+  read once: a host changes it by passing another theme object, not by changing the one it
+  passed. `createThemeEngine` still builds a new engine on every call.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
