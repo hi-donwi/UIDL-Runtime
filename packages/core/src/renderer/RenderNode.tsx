@@ -12,6 +12,7 @@ import type { ActionInterpreter } from "../actions/interpreter";
 import type { Action } from "../types/actions";
 import { instantiateComponent } from "./instantiateComponent";
 import { refusedPropReason, type PropOrigin } from "./documentProps";
+import { propReceiverOf } from "./propReceiver";
 
 interface RenderScope extends ExprRenderScope {
   theme?: Theme;
@@ -261,6 +262,7 @@ function resolveProps(
   target: PropTarget,
 ): Record<string, unknown> {
   const resolved: Record<string, unknown> = {};
+  const receiver = propReceiverOf(target.component);
 
   for (const [key, value] of Object.entries(props)) {
     let resolvedValue = value;
@@ -273,7 +275,7 @@ function resolveProps(
       origin = "resolved";
     }
 
-    const reason = refusedPropReason(key, resolvedValue, origin, target.component);
+    const reason = refusedPropReason(key, resolvedValue, origin, receiver);
     if (reason !== undefined) {
       if (process.env.NODE_ENV !== "production") {
         console.warn(

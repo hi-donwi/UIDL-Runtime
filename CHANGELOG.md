@@ -35,6 +35,15 @@ All notable changes to this project are documented here. The format follows
   the name of a data source, under the new issue code `RESERVED_PATH_SEGMENT`. No path
   resolves such a segment: the binding reads `undefined` whatever the model holds, and the
   data source is not fetched. Until now nothing said so.
+- `validateUidlSemantic` reports a prop the renderer does not pass on to the widget, under the
+  new issue code `HELD_BACK_PROP` (ADR-0014): `dangerouslySetInnerHTML`, `ref`, `key` and
+  `__proto__` on any node, and on the runtime's own widgets a prop whose name starts with
+  `on`, the attributes that make an element act on the host page, and `action` on a `Form`.
+  Until now only a development build said so, in the console, while it rendered. A document
+  that names one no longer passes validation. The validator knows a widget by the type of the
+  node: a host that has registered its own widget for a built-in type names that type in the
+  new option `hostWidgetTypes`, and the widget's props are then held to the rule for a host's
+  widget.
 
 ### Changed
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in

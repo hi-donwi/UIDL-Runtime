@@ -1,5 +1,7 @@
 import { findRefusedStatePaths, isStateWritingActionKind } from "../actions/statePaths";
 import { checkExpression } from "../expr/checkExpression";
+import { DEFAULT_WIDGET_TYPES } from "../registry/defaultWidgetTypes";
+import { refusedPropReason, type PropOrigin, type PropReceiver } from "../renderer/documentProps";
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
 import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
@@ -18,6 +20,7 @@ export interface SemanticIssue {
     | "MALFORMED_EXPRESSION"
     | "INVALID_STATE_PATH"
     | "RESERVED_PATH_SEGMENT"
+    | "HELD_BACK_PROP"
     | "UNKNOWN_ACTION_TYPE"
     | "INVALID_ACTION"
     | "UNKNOWN_COMPONENT_TYPE";
@@ -31,6 +34,11 @@ export interface SemanticValidationOptions {
   maxNodeCount?: number;
   knownComponents?: ReadonlySet<string>;
   strictComponents?: boolean;
+  /**
+   * Types of the runtime's own widgets for which the host has registered a widget of its own.
+   * Their props are held to the rule for a host's widget, as the renderer holds them.
+   */
+  hostWidgetTypes?: ReadonlySet<string>;
 }
 
 export interface SemanticValidationResult {
@@ -56,6 +64,12 @@ const DEFAULT_KNOWN_COMPONENTS = new Set([
   // Modals / Overlays
   "dialog", "drawer", "snackbar",
 ]);
+
+/** A node of these types is rendered by a component of the host, whatever the registry holds for the type. */
+const HOST_RENDERED_TYPES = new Set(["custom", "slot"]);
+
+/** The types that the default registry renders with a widget of the runtime. */
+const BUILT_IN_WIDGET_TYPES = new Set(DEFAULT_WIDGET_TYPES.filter((type) => !HOST_RENDERED_TYPES.has(type)));
 
 const ACTION_SCOPE_PREFIXES = [...RENDER_SCOPE_PREFIXES, "event"];
 
@@ -83,6 +97,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** A prop that holds a `$bind` or a `$expr` gets its value when the node is rendered. */
+function propOriginOf(value: unknown): PropOrigin {
+  const isResolved = typeof value === "object" && value !== null && (hasOwn(value, "$bind") || hasOwn(value, "$expr"));
+  return isResolved ? "resolved" : "literal";
+}
+
 /**
  * Normalizes a component name to lowercase alphanumeric for robust matching across
  * PascalCase, kebab-case, and lowercase variants (e.g. "DataTable" -> "datatable").
@@ -104,6 +124,10 @@ export function validateUidlSemantic(
   const maxAllowedNodes = options?.maxNodeCount ?? DEFAULT_MAX_NODE_COUNT;
   const strictComponents = options?.strictComponents ?? false;
   const knownComponents = options?.knownComponents;
+  const hostWidgetTypes = options?.hostWidgetTypes;
+
+  const definitions: Record<string, unknown> = isRecord(doc.definitions) ? doc.definitions : {};
+  const definitionRoots = new Set<unknown>(Object.values(definitions));
 
   const declaredDataSources = new Set<string>(
     doc.dataSources ? Object.keys(doc.dataSources) : []
@@ -267,14 +291,54 @@ export function validateUidlSemantic(
     });
   }
 
-  /** Checks the props of a node. The row actions of a table hold a condition without a `$expr` around it. */
+  /**
+   * The type a node is rendered as. An instance of a definition is rendered as the root of that
+   * definition, whatever type the instance names. The root itself is rendered as its own type:
+   * the renderer does not follow a `componentId` that it carries.
+   */
+  function renderedTypeOf(node: UIDLNode): unknown {
+    if (!node.componentId || definitionRoots.has(node)) return node.type;
+
+    const definition = hasOwn(definitions, node.componentId) ? definitions[node.componentId] : undefined;
+    return isRecord(definition) ? definition.type : undefined;
+  }
+
+  /**
+   * The widget that receives the props of `node`, as far as the rule for props has to know it.
+   * A type the document does not settle counts as a widget of the host, which receives the most.
+   */
+  function propReceiverOf(node: UIDLNode): PropReceiver {
+    const type = renderedTypeOf(node);
+    if (typeof type !== "string" || !BUILT_IN_WIDGET_TYPES.has(type) || hostWidgetTypes?.has(type)) return "host";
+    return type === "Form" ? "builtInForm" : "builtIn";
+  }
+
+  /**
+   * Checks the props of a node: whether the renderer passes each of them on to the widget
+   * (ADR-0014), and the bindings and expressions in them. The row actions of a table hold a
+   * condition without a `$expr` around it.
+   */
   function checkProps(node: UIDLNode, propsPath: string, place: Place) {
     if (!isRecord(node.props)) {
       checkBindings(node.props, propsPath, place);
       return;
     }
 
+    const receiver = propReceiverOf(node);
+
     walkEntries(node.props, propsPath, place, (name, value, valuePath) => {
+      // Reported when the prop is held back whatever it resolves to. Where the resolved value
+      // decides, the document does not hold it, and the renderer reports when it renders.
+      const reason = refusedPropReason(name, value, propOriginOf(value), receiver);
+      if (reason !== undefined) {
+        issues.push({
+          code: "HELD_BACK_PROP",
+          message: `Prop "${name}" is not passed on, because ${reason}.`,
+          path: valuePath,
+          nodeId: place.nodeId,
+        });
+      }
+
       if (node.type === "DataTable" && name === "rowActions" && Array.isArray(value)) {
         value.forEach((rowAction, index) => checkRowAction(rowAction, `${valuePath}[${index}]`, place));
       } else {
