@@ -13,8 +13,41 @@ All notable changes to this project are documented here. The format follows
   `ActionHostContext` types.
 - Add `withValueAt(state, path, value)`, which returns the state with the value written and
   leaves the given state as it was. The document state store writes with it.
+- `validateUidlSemantic`, and with it `validateAndSanitizeUidl`, reports an expression the
+  grammar does not define, under the new issue code `MALFORMED_EXPRESSION`: an operator the
+  grammar does not have, operands that are not a list of the right length, a canonical `op`
+  without one of its operands, an aggregate without a known reducer, a collection or a field,
+  and nesting deeper than 64 levels. It reads the visibility condition of a node, every
+  `$expr`, the condition of an `if` action wherever the action is nested, and the
+  `visibleWhen` of a `DataTable` row action. A `path`, or the `over` of an aggregate, that
+  names no render scope is reported as `INVALID_BINDING_SCOPE`. The evaluator resolves such
+  an expression to `undefined`, so its condition was never met and nothing said why. A
+  document that holds one no longer passes validation.
+- `validateUidlSemantic` reports a state path an action may not write, under the new issue
+  code `INVALID_STATE_PATH`: `setState.path`, the `statusPath`, `errorPath`,
+  `fieldErrorsPath` and `resultPath` of `mutate`, `command` and `download`, and
+  `api.dataSource`, wherever the action is nested. It reports what `ActionInterpreter`
+  refuses with `INVALID_STATE` when the action runs, in the same words: a path into `$data`,
+  a path through `__proto__`, `constructor` or `prototype`, and a `setState.path` that is
+  empty or not a string. A document that names one no longer passes validation.
+- `validateUidlSemantic` reports `__proto__`, `constructor` and `prototype` as a segment of a
+  binding path (a `$bind`, the `path` of an expression, the `over` of an aggregate) and in
+  the name of a data source, under the new issue code `RESERVED_PATH_SEGMENT`. No path
+  resolves such a segment: the binding reads `undefined` whatever the model holds, and the
+  data source is not fetched. Until now nothing said so.
+- `validateUidlSemantic` reports a prop the renderer does not pass on to the widget, under the
+  new issue code `HELD_BACK_PROP` (ADR-0014): `dangerouslySetInnerHTML`, `ref`, `key` and
+  `__proto__` on any node, and on the runtime's own widgets a prop whose name starts with
+  `on`, the attributes that make an element act on the host page, and `action` on a `Form`.
+  Until now only a development build said so, in the console, while it rendered. A document
+  that names one no longer passes validation. The validator knows a widget by the type of the
+  node: a host that has registered its own widget for a built-in type names that type in the
+  new option `hostWidgetTypes`, and the widget's props are then held to the rule for a host's
+  widget.
 
 ### Changed
+- An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
+  (`nodeId`), as the other semantic issues do.
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
   development and production builds. It used to bundle a consumer without rendering it.
@@ -48,6 +81,35 @@ All notable changes to this project are documented here. The format follows
   `resetState()` did not restore nested values, two stores made from one document's `state`
   shared them, and a state that had been read earlier changed under its reader. A write now
   replaces the objects and lists along its path and keeps every other value the object it was.
+- Resolve an expression the evaluator cannot read to `undefined` instead of throwing. A
+  condition such as `{ "==": 5 }`, whose operands are not a list, threw `number 5 is not
+  iterable`. In a `visibility` condition or an `$expr` prop that took the whole screen down,
+  and in an `if` action it stopped the action. Such a node now counts as a missing value, as
+  `expressions.md` says for unrecognised input, and a condition that cannot be read is not
+  met. An aggregate that names a reducer other than `sum`, `count` and `avg` resolves to
+  `undefined` as well; it used to be computed as an average. The conformance suite gains the
+  case `condition-operands-not-a-list`.
+- Show a workflow transition in every state it can start from. `compileFormPage` and the Java
+  `FormCompiler` wrote the condition of a transition with more than two `from` states as one
+  `or` over all of them. `or` takes two operands and every runtime reads only those two, so the
+  button was missing in the third and every later state: a deal could not be marked lost from
+  the proposal or the negotiation stage. The condition now nests, `(a or b) or c`.
+- Make the wizard recipe walk through its steps. `compileWizardPage` and the Java
+  `WizardCompiler` wrote the condition of the Next button with a `<` the grammar does not
+  have, so the button was never shown, and wrote the step to go to as the path
+  `state.currentStep + 1` or `- 1`, which resolves to `undefined`: Back emptied the page. A
+  wizard of more than one step could not be finished. Next and Back now use the canonical
+  `lt`, `add` and `subtract`. Back is disabled on the first step and stays there, and the
+  stepper marks the step that is shown instead of always the first.
+- Check component types against the default registry when `validateUidlSemantic` runs with
+  `strictComponents`. The validator kept a list of its own, which had drifted from the
+  registry: it reported sixteen registered types as unknown (`Form`, `Chart`, `ListView`,
+  `GridView`, `PageBar`, `KanbanBoard`, `TreeView`, `Sidebar`, `Navbar`, `Toolbar`, `Panel`,
+  `Popover`, `QRCode`, `Barcode`, `DataMatrix` and `custom`) and accepted thirteen names the
+  registry has no widget for, such as `Card`, `Table` and `Avatar`, which render nothing. A
+  type is now matched as it is written, as the registry finds it: `datatable` is reported, and
+  the message names `DataTable`. A set passed as `knownComponents` may hold the types as they
+  are written; names in lower case without punctuation are still accepted there.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

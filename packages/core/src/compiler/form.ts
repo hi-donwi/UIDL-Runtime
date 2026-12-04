@@ -23,6 +23,7 @@ import {
   MERIDIAN_FORM_SHELL_STYLE,
   MERIDIAN_SECTION_HEADER_STYLE,
 } from "../utils/formLayout";
+import { isOneOf } from "./conditions.js";
 import {
   semanticNodeId,
   validateHostCapabilities,
@@ -134,16 +135,7 @@ function buildTransitionButton(
         },
       ],
     },
-    visibility: {
-      condition:
-        transition.from.length === 1
-          ? { "==": [{ path: `state.${states.field}` }, { literal: transition.from[0] }] }
-          : {
-              or: transition.from.map((from) => ({
-                "==": [{ path: `state.${states.field}` }, { literal: from }],
-              })) as [unknown, unknown],
-            },
-    },
+    visibility: { condition: isOneOf(`state.${states.field}`, transition.from) },
   };
 }
 

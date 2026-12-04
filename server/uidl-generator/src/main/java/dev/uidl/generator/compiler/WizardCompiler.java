@@ -28,7 +28,24 @@ public final class WizardCompiler {
 
     private static final String BORDER_COLOR = "{primitives.color.border}";
 
+    /** Where the wizard keeps the index of the step it shows, counted from 0. */
+    private static final String CURRENT_STEP = "state.currentStep";
+
     private WizardCompiler() {}
+
+    /**
+     * The current step compared with {@code step}. The grammar has {@code lt} and {@code gt} in
+     * the canonical form only: there is no {@code {"<": [...]}}, and a condition the evaluator
+     * does not know is never met.
+     */
+    private static Map<String, Object> currentStepIs(String op, int step) {
+        return Map.of("op", op, "left", Map.of("path", CURRENT_STEP), "right", Map.of("literal", step));
+    }
+
+    /** The step after the current one, or the one before it. A path cannot hold the arithmetic. */
+    private static Map<String, Object> currentStepMoved(String op) {
+        return Map.of("op", op, "left", Map.of("path", CURRENT_STEP), "right", Map.of("literal", 1));
+    }
 
     public static UidlDocument compile(CompilePageInput.WizardInput input) {
         var issues = CapabilityValidator.validate(input);
@@ -68,7 +85,11 @@ public final class WizardCompiler {
 
             var badgeProps = new LinkedHashMap<String, Object>();
             badgeProps.put("label", stepLabel);
-            badgeProps.put("color", i == 0 ? "blue" : "gray");
+            badgeProps.put("color", Map.of("$expr", Map.of(
+                    "op", "if",
+                    "test", currentStepIs("eq", i),
+                    "then", Map.of("literal", "blue"),
+                    "else", Map.of("literal", "gray"))));
             badgeProps.put("variant", "pill");
 
             stepperChildren.add(node("wizard-step-" + step.id(), "Badge")
@@ -119,23 +140,34 @@ public final class WizardCompiler {
             stepPanels.add(node("wizard-panel-" + step.id(), "Column")
                     .style(Map.of("gap", "gap-4", "padding", "p-4"))
                     .children(panelChildren)
-                    .visibility(Map.of("condition", Map.of("==", List.of(Map.of("path", "state.currentStep"), Map.of("literal", idx)))))
+                    .visibility(Map.of("condition", Map.of("==", List.of(Map.of("path", CURRENT_STEP), Map.of("literal", idx)))))
                     .build());
         }
 
         // Navigation Bar
         var navChildren = new ArrayList<UidlNode>();
 
+        int lastStep = meta.steps().size() - 1;
+
+        // A runtime that does not disable the button still stays on the first step.
+        var previousStep = Map.of(
+                "op", "if",
+                "test", currentStepIs("gt", 0),
+                "then", currentStepMoved("subtract"),
+                "else", Map.of("literal", 0));
         var prevBtn = node("wizard-prev-btn", "Button")
-                .props(Map.of("label", "id".equals(lang) ? "Kembali" : "Back", "variant", "secondary"))
-                .events(Map.of("onClick", List.of(Collections.singletonMap("setState", Map.of("path", "currentStep", "value", Map.of("$expr", Map.of("path", "state.currentStep - 1")))))))
+                .props(Map.of(
+                        "label", "id".equals(lang) ? "Kembali" : "Back",
+                        "variant", "secondary",
+                        "disabled", Map.of("$expr", currentStepIs("eq", 0))))
+                .events(Map.of("onClick", List.of(Collections.singletonMap("setState", Map.of("path", "currentStep", "value", Map.of("$expr", previousStep))))))
                 .build();
         navChildren.add(prevBtn);
 
         var nextBtn = node("wizard-next-btn", "Button")
                 .props(Map.of("label", "id".equals(lang) ? "Lanjut" : "Next", "variant", "secondary"))
-                .events(Map.of("onClick", List.of(Collections.singletonMap("setState", Map.of("path", "currentStep", "value", Map.of("$expr", Map.of("path", "state.currentStep + 1")))))))
-                .visibility(Map.of("condition", Map.of("<", List.of(Map.of("path", "state.currentStep"), Map.of("literal", meta.steps().size() - 1)))))
+                .events(Map.of("onClick", List.of(Collections.singletonMap("setState", Map.of("path", "currentStep", "value", Map.of("$expr", currentStepMoved("add")))))))
+                .visibility(Map.of("condition", currentStepIs("lt", lastStep)))
                 .build();
         navChildren.add(nextBtn);
 
@@ -157,7 +189,7 @@ public final class WizardCompiler {
         var submitBtn = node("wizard-submit-btn", "Button")
                 .props(Map.of("label", "id".equals(lang) ? "Selesai" : "Submit", "variant", "primary"))
                 .events(Map.of("onClick", List.of(Collections.singletonMap("mutate", mutateMap))))
-                .visibility(Map.of("condition", Map.of("==", List.of(Map.of("path", "state.currentStep"), Map.of("literal", meta.steps().size() - 1)))))
+                .visibility(Map.of("condition", Map.of("==", List.of(Map.of("path", CURRENT_STEP), Map.of("literal", lastStep)))))
                 .build();
         navChildren.add(submitBtn);
 

@@ -79,6 +79,37 @@ describe("evaluate", () => {
   });
 });
 
+describe("a node the grammar does not know", () => {
+  it.each([
+    ["==", { "==": 5 }],
+    ["==", { "==": null }],
+    ["!=", { "!=": { literal: 1 } }],
+    ["and", { and: true }],
+    ["or", { or: "yes" }],
+    ["if", { if: { path: "state.flag" } }],
+    ["??", { "??": 0 }],
+  ])("resolves %s without a list of operands to undefined", (_operator, expression) => {
+    expect(evaluate(expression, scope)).toBeUndefined();
+  });
+
+  it("resolves a malformed operand inside a well-formed expression to undefined", () => {
+    expect(evaluate({ "??": [{ "==": 5 }, "fallback"] }, scope)).toBe("fallback");
+    expect(evaluate({ op: "coalesce", left: { and: null }, right: { literal: "fallback" } }, scope)).toBe("fallback");
+  });
+
+  it("treats a condition it cannot read as not met", () => {
+    expect(Boolean(evaluate({ "==": 5 }, scope))).toBe(false);
+    expect(Boolean(evaluate({ "!=": 5 }, scope))).toBe(false);
+  });
+
+  it("resolves an aggregate with an unknown reducer to undefined", () => {
+    const rows = { data: { rows: [{ total: 10 }, { total: 30 }] } };
+
+    expect(evaluate({ agg: "max", over: "data.rows", field: "total" }, rows)).toBeUndefined();
+    expect(evaluate({ agg: "avg", over: "data.rows", field: "total" }, rows)).toBe(20);
+  });
+});
+
 describe("agg", () => {
   const scope = {
     data: {

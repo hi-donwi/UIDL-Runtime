@@ -694,14 +694,13 @@ public final class FormCompiler {
         );
         mutate.put("onSuccess", Collections.singletonMap("sequence", (Object) onSuccessSeq));
 
-        Map<String, Object> condition;
-        if (transition.from().size() == 1) {
-            condition = Map.of("==", List.of(Map.of("path", "state." + states.field()), Map.of("literal", transition.from().get(0))));
-        } else {
-            var orList = transition.from().stream()
-                    .map(f -> Map.of("==", List.of(Map.of("path", "state." + states.field()), Map.of("literal", f))))
-                    .toList();
-            condition = Map.of("or", orList);
+        // "or" takes exactly two operands and every runtime reads only those two, so a
+        // transition from more than two states nests to the left: (a or b) or c.
+        // StateTransition refuses an empty "from", so the loop always leaves a condition.
+        Map<String, Object> condition = null;
+        for (String from : transition.from()) {
+            Map<String, Object> isFrom = Map.of("==", List.of(Map.of("path", "state." + states.field()), Map.of("literal", from)));
+            condition = condition == null ? isFrom : Map.of("or", List.of(condition, isFrom));
         }
 
         var props = new LinkedHashMap<String, Object>();

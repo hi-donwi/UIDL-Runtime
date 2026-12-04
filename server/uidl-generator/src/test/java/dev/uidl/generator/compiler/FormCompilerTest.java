@@ -23,6 +23,13 @@ class FormCompilerTest {
     private final ObjectMapper mapper = new ObjectMapper();
 
     private FormPageMeta sampleMeta() {
+        return sampleMeta(List.of(
+                new StateTransition("submit", new LocalizedText("Kirim", "Submit"), List.of("Draft"), "Submitted"),
+                new StateTransition("approve", new LocalizedText("Setujui", "Approve"), List.of("Submitted"), "Approved")
+        ));
+    }
+
+    private FormPageMeta sampleMeta(List<StateTransition> transitions) {
         return new FormPageMeta(
                 "PurchaseOrder",
                 new LocalizedText("Pesanan Pembelian", "Purchase Order"),
@@ -38,10 +45,7 @@ class FormCompilerTest {
                         "status",
                         List.of("Draft", "Submitted", "Approved"),
                         "Draft",
-                        List.of(
-                                new StateTransition("submit", new LocalizedText("Kirim", "Submit"), List.of("Draft"), "Submitted"),
-                                new StateTransition("approve", new LocalizedText("Setujui", "Approve"), List.of("Submitted"), "Approved")
-                        )
+                        transitions
                 ),
                 List.of(new ChildTableRef("items", "PurchaseOrderItem"))
         );
@@ -118,6 +122,71 @@ class FormCompilerTest {
         assertThat(json).contains("transition-submit");
         assertThat(json).contains("transition-approve");
         assertThat(json).contains("child-table-items");
+    }
+
+    @Test
+    void transitionConditionTakesTwoOperandsPerOperator() throws Exception {
+        var meta = sampleMeta(List.of(
+                new StateTransition("submit", new LocalizedText("Kirim", "Submit"), List.of("Draft"), "Submitted"),
+                new StateTransition("revise", new LocalizedText("Revisi", "Revise"), List.of("Draft", "Submitted"), "Draft"),
+                new StateTransition("cancel", new LocalizedText("Batalkan", "Cancel"), List.of("Draft", "Submitted", "Approved"), "Draft")
+        ));
+        var input = new CompilePageInput.FormInput(
+                meta,
+                "PO-001",
+                sampleCapabilities(),
+                new UiPolicy("en", null, null, null),
+                RoutePolicy.DEFAULT,
+                null,
+                Map.of("title", "Initial Title"),
+                2,
+                null,
+                null,
+                null
+        );
+
+        JsonNode root = mapper.readTree(UidlJsonWriter.write(FormCompiler.compile(input))).get("root");
+
+        assertThat(conditionOf(root, "transition-submit")).isEqualTo(mapper.readTree(isStatus("Draft")));
+        assertThat(conditionOf(root, "transition-revise")).isEqualTo(mapper.readTree(
+                "{\"or\": [" + isStatus("Draft") + ", " + isStatus("Submitted") + "]}"));
+        // Every runtime reads two operands of "or", so a third state has to nest.
+        assertThat(conditionOf(root, "transition-cancel")).isEqualTo(mapper.readTree(
+                "{\"or\": [{\"or\": [" + isStatus("Draft") + ", " + isStatus("Submitted") + "]}, " + isStatus("Approved") + "]}"));
+    }
+
+    private static String isStatus(String value) {
+        return "{\"==\": [{\"path\": \"state.status\"}, {\"literal\": \"" + value + "\"}]}";
+    }
+
+    private static JsonNode conditionOf(JsonNode root, String nodeId) {
+        JsonNode node = findNode(root, nodeId);
+        assertThat(node).as("node %s", nodeId).isNotNull();
+        return node.at("/visibility/condition");
+    }
+
+    private static JsonNode findNode(JsonNode node, String id) {
+        if (node == null || !node.isObject()) {
+            return null;
+        }
+        if (id.equals(node.path("id").asText())) {
+            return node;
+        }
+        for (JsonNode child : node.path("children")) {
+            JsonNode found = findNode(child, id);
+            if (found != null) {
+                return found;
+            }
+        }
+        for (JsonNode slot : node.path("slots")) {
+            for (JsonNode child : slot) {
+                JsonNode found = findNode(child, id);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 
     @Test
