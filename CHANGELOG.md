@@ -324,6 +324,8 @@ All notable changes to this project are documented here. The format follows
   have, so the page showed only its two buttons and reported each card as an unknown node. It
   now uses `Column`, `GridView`, `Chart` and `DataTable` and the theme's colour tokens, with the
   same texts and data.
+- Render the hospital console in the gallery (`hospital-medika-console`, English and
+  Indonesian), which was written the same way and showed only its two buttons as well.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
