@@ -333,6 +333,12 @@ All notable changes to this project are documented here. The format follows
 - Show the deal board of the English CRM pipeline in the gallery (`crm-pipeline-console`). It
   was a `Kanban` node, a type the runtime does not have; it is now a `KanbanBoard`, as in the
   Indonesian document.
+- Make the customer onboarding form in the gallery (`customer-onboarding-form`) a working form.
+  Its fields wrote nowhere, its terms were a `Switch`, which shows no label and does not change
+  on a click, and its button did nothing. Its colours came from classes the published
+  stylesheet does not have, so the title and the description were white on a white page. The
+  fields now write to `state.form`, the terms are a `Checkbox`, the button sends the form to the
+  host command `account.create`, and the colours are the theme's.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
