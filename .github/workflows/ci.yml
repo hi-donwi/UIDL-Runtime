@@ -38,6 +38,12 @@ jobs:
       - name: Build library and schemas
         run: pnpm run build
 
+      # The second half of `pnpm run smoke:package`, on the build above: the packed package
+      # bundled for each use case within its budget (ADR-0021), and a document mounted on the
+      # oldest and the newest release of each React major in the peer range.
+      - name: Smoke-test the packed package
+        run: node scripts/smoke-package-consumer.mjs
+
       - name: Unit and integration tests
         run: pnpm test
 

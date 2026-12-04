@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { defaultRegistry } from "../registry/registry";
 import {
@@ -11,9 +14,21 @@ import {
   DocumentVersionError,
 } from "../version";
 
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../../../..");
+
 describe("version", () => {
   it("exports a stable runtime version string", () => {
     expect(UIDL_RUNTIME_VERSION).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it("reports the version of the published package as the runtime version", () => {
+    const manifest = JSON.parse(readFileSync(join(REPO_ROOT, "package.json"), "utf8")) as {
+      name: string;
+      version: string;
+    };
+    expect(manifest.name).toBe("uidl-runtime");
+    expect(UIDL_RUNTIME_VERSION).toBe(manifest.version);
+    expect(REGISTRY_VERSION.version).toBe(manifest.version);
   });
 
   it("exports the document spec version as major.minor", () => {

@@ -178,6 +178,11 @@ All notable changes to this project are documented here. The format follows
       (tailwindlabs/tailwindcss#20373).
     - `rounded-full` is `2147483647px` instead of `3.40282e38px`. A radius is scaled down to
       fit its box, so the corners are the same.
+- CI runs the package smoke on every pull request and every push to `main`, right after the
+  build. The packed package must bundle each use case within its budget, load
+  `uidl-runtime/recipes` with nothing else installed, and mount a document on the oldest and
+  the newest release of React 18 and of React 19. Only the release workflow ran it before, so
+  a package that failed it was caught only when a release was staged.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -309,6 +314,11 @@ All notable changes to this project are documented here. The format follows
   `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m) and `minimatch` 11.0.1 (GHSA-cf2h-pxjq-68xw,
   GHSA-c859-jr93-m5j4). The overrides now resolve `cross-spawn` 7.1.2 and `minimatch` 11.0.10,
   and `pnpm audit` reports nothing. The published package uses neither.
+- Report the version of the package as `UIDL_RUNTIME_VERSION`, and so as
+  `REGISTRY_VERSION.version`. Both said `1.1.0`, a version the package never had. A test now
+  holds the constant to `package.json`, so a release that changes the one changes the other. A
+  host that stored or compared the old value sees the version go down, from `1.1.0` to the
+  `0.x` of the package.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

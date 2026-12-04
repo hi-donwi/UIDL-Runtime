@@ -124,6 +124,28 @@ export function App() {
 }
 ```
 
+Without a `stateStore`, the renderer keeps the state of the document in a store of its own,
+which starts from `document.state`. A host that reads or writes that state passes a store of
+its own, made once per document:
+
+```tsx
+import { useMemo } from "react";
+import { createDocumentState, UIDocumentRenderer, type UIDLDocument } from "uidl-runtime";
+
+export function InvoicePage({ document }: { document: UIDLDocument }) {
+  const stateStore = useMemo(() => createDocumentState(document.state ?? {}).getState(), [document]);
+  // stateStore.getValue("form.total"), stateStore.setState("form.status", "draft"),
+  // stateStore.subscribe(() => { /* after every write */ })
+  return <UIDocumentRenderer document={document} stateStore={stateStore} />;
+}
+```
+
+A document that fails while it renders, because a widget throws or because this runtime cannot
+render its version, does not take the page around it down. `errorFallback`, or the runtime's
+own message, takes its place, and `onError` is told with `fatal: true`. `onError` is also told,
+with `fatal: false`, about a node the runtime cannot render and an action that fails when it
+runs ([ADR-0017](docs/adr/0017-a-failing-document-shows-a-fallback.md)).
+
 ### Page recipes without React
 
 The page recipes (`list`, `form`, `report`, `dashboard`, `settings`, `tree`, `wizard`) are
@@ -149,7 +171,8 @@ const page = compilePage({
 ```
 
 `pnpm run smoke:package` loads this entry from the packed tarball in a folder where nothing
-else is installed, so a recipe that started importing React would fail the release check.
+else is installed, so a recipe that started importing React would fail CI and the release
+check.
 
 Three presets sit beside the seven recipes (ADR-0010). `compileAuthPage` builds sign-in,
 sign-up, forgot-password, and reset-password pages that send their values to one host
@@ -362,7 +385,8 @@ package` workflow with the released version.
 | `pnpm run test:reference:visual` | Playwright visual baseline tests |
 | `pnpm run test:reference:update` | Regenerate reviewed visual baselines |
 | `pnpm run test:reference:http` | Playwright acceptance tests over HTTP |
-| `pnpm run smoke:package` | Pack the public npm artifact, bundle a consumer, and mount a document on every React major in the peer range |
+| `pnpm run smoke:package` | Build and pack the public npm artifact, hold it to the bundle budget, load `uidl-runtime/recipes` with nothing else installed, and mount a document on the oldest and the newest release of React 18 and of React 19. CI runs it on every pull request and every push to `main` |
+| `pnpm run check:bundle-budget` | Bundle each use case of the built package as an app would, and fail when one goes over its budget or bundles a module it rules out (ADR-0021). Needs `pnpm run build` |
 | `pnpm run validate:examples` | Validate the example UIDL documents |
 | `pnpm run validate:spec` | Validate the UIDL specification schemas |
 
