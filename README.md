@@ -362,6 +362,11 @@ npm stage approve <stage-id>
 
 After approval, verify the released version with `npm view uidl-runtime@<version> version`.
 
+Tag a release `uidl-runtime-v<version>`, for example `uidl-runtime-v0.2.0`. The Flutter package
+releases from this repository too, tagged `v<version>`, and the tags `v0.2.0` and `v0.3.0` are
+its own. The staging workflow runs only for a release whose tag starts with `uidl-runtime-v`, so
+a Flutter release skips it. Releases of this package up to 0.1.18 were tagged `v<version>`.
+
 The GitHub release tag records the source version; npm publication is completed only after
 the staged package receives maintainer approval. After approval, run the manual `Verify npm
 package` workflow with the released version.
