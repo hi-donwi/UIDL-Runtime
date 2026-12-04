@@ -138,6 +138,29 @@ All notable changes to this project are documented here. The format follows
   a row scrolled far away is lost. In jsdom, which lays nothing out, a long table holds its
   first 40 rows, so a host test that looks for a row further down pages the table or gives it
   a layout.
+- The ES build is one file per module, and `package.json` declares that no module does
+  anything on import (`"sideEffects": ["**/*.css"]`, ADR-0021). An app's bundler now keeps
+  only the modules the app uses. In one file, every module's top-level code ran on import and
+  kept the whole runtime. An app that used only `createDocumentState` bundled 277 kB with Vite
+  (290 kB with esbuild) and now bundles 2.2 kB. Other cases shrank as well:
+  - theme tokens, from 276 kB to 7 kB
+  - a recipe from the root entry, from 288 kB to 13 kB, now without React
+  - the document schema, from 275 kB to 95 kB
+  - the renderer, from 305 kB to 192 kB, now without zod
+
+  `scripts/check-bundle-budget.mjs` holds each case to a budget, and the package smoke runs it
+  against the packed package. Node, when it loads the ES entry without a bundler, reads 99
+  files of the package instead of one: about 14 ms more, once per process, on a laptop. The
+  CommonJS build stays one file per entry.
+- zod comes from the app: the build leaves it to the app's bundler, as it leaves React
+  (ADR-0021). npm already installed zod for every app, but the package carried a copy of its
+  own, so an app that uses zod itself bundled two. The runtime imports zod as a namespace,
+  because esbuild keeps all of zod for `import { z } from "zod"`. With the named import, an app
+  that used `DocumentSchema` bundled 448 kB instead of 97 kB. A lint rule refuses the named
+  import in the runtime's source. Without a bundler, Node loads all of zod from the app's
+  `node_modules` with the root entry, unless the app has loaded it already. On a laptop that
+  adds about 13 ms for the ES entry and 18 ms for the CommonJS one, once per process.
+  `uidl-runtime/recipes` does not load zod.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's

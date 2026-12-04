@@ -21,6 +21,9 @@
     "./schema/*.json": "./dist/schema/*.json",
     "./catalog/*.json": "./dist/catalog/*.json"
   },
+  "sideEffects": [
+    "**/*.css"
+  ],
   "bin": {
     "uidl-validate": "bin/validate.mjs",
     "uidl-compile": "bin/compile.mjs"
@@ -54,6 +57,7 @@
     "test:watch": "vitest",
     "test:layout": "npm run build:css && playwright test --config playwright.layout.config.ts",
     "smoke:package": "pnpm run build && node scripts/smoke-package-consumer.mjs",
+    "check:bundle-budget": "node scripts/check-bundle-budget.mjs",
     "validate": "node bin/validate.mjs",
     "validate:examples": "node bin/validate.mjs packages/templates/src/documents/*.json packages/templates/src/catalog/gallery/*.en.json",
     "validate:spec": "node scripts/validate-spec.mjs",

@@ -38,3 +38,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0018](0018-only-the-latest-run-of-a-data-source-writes.md) | A data source runs again when its query changes, and only its latest run writes | Proposed | 2026-12-03 |
 | [0019](0019-a-node-renders-again-when-what-it-shows-changes.md) | A mounted document renders a node again only when what it shows changes | Proposed | 2026-12-03 |
 | [0020](0020-a-long-data-table-renders-the-rows-near-the-screen.md) | A long DataTable renders the rows near the screen | Proposed | 2026-12-03 |
+| [0021](0021-an-app-bundles-only-the-modules-it-uses.md) | An app bundles only the modules it uses | Proposed | 2026-12-04 |
