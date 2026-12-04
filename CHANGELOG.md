@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
     substitutes `var()` in computed values, as a browser does, where jsdom 30 returned the
     reference as written; the three tests that read a `var()` from the computed style now read
     the inline declaration.
+  - Tests: Vitest 5.1.2, with `@testing-library/jest-dom` 8.0.0, the release of jest-dom for
+    Vitest 5. Vitest 5 clears the calls every mock has recorded before each test, fails a test
+    that does not await an asynchronous assertion, and throws for a `vi.mock` call outside a
+    module's top level. The suite passes unchanged.
 
 ## [0.2.0] - 2026-12-04
 
