@@ -1,4 +1,4 @@
-import { defineConfig, type Rollup } from "vite";
+import { defineConfig, type Rolldown } from "vite";
 import react from "@vitejs/plugin-react";
 import dts from "vite-plugin-dts";
 import tailwindcss from "@tailwindcss/vite";
@@ -11,7 +11,7 @@ const sourceRoot = path.resolve(__dirname, "packages/core/src");
  * dependency, under `vendor/` at its path in that package. A folder named `node_modules` would
  * not be packed.
  */
-function esModuleFileName(chunk: Rollup.PreRenderedChunk): string {
+function esModuleFileName(chunk: Rolldown.PreRenderedChunk): string {
   const id = (chunk.facadeModuleId ?? "").replaceAll("\\", "/");
   const inDependency = id.lastIndexOf("/node_modules/");
   if (inDependency === -1) return `${chunk.name}.mjs`;
@@ -26,7 +26,7 @@ export default defineConfig({
       include: ["packages/core/src/**/*.ts", "packages/core/src/**/*.tsx"],
       exclude: ["packages/core/src/**/*.test.ts", "packages/core/src/**/*.test.tsx", "packages/core/src/test/**"],
       entryRoot: "packages/core/src",
-      outDir: "dist",
+      outDirs: "dist",
     }),
   ],
   resolve: {
@@ -38,6 +38,11 @@ export default defineConfig({
     },
   },
   build: {
+    // The browsers the package was built for until Vite 8: Vite 6's default target. Vite 8's
+    // default is newer (Chrome 111, Firefox 114, Safari 16.4), and an app's bundler does not
+    // always transpile its dependencies, so a toolchain upgrade does not raise the browsers an
+    // app must support. Raising them is a change of its own.
+    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
     lib: {
       // Two entries: the full runtime, and the page recipes alone. Recipes are pure functions
       // from metadata to a UIDL document, so a compiler, a server, or a CLI can build pages
@@ -49,7 +54,7 @@ export default defineConfig({
       name: "VisualBuild",
       fileName: (format, entryName) => `${entryName}.${format === "es" ? "mjs" : "js"}`,
     },
-    rollupOptions: {
+    rolldownOptions: {
       // React is the consumer's. The patterns cover subpaths too: the automatic JSX transform
       // imports `react/jsx-runtime`, which the bare names do not match, so the bundle used to
       // carry its own copy of that module and rendered only under the React major it was built on.
@@ -66,7 +71,9 @@ export default defineConfig({
           preserveModulesRoot: sourceRoot,
           entryFileNames: esModuleFileName,
         },
-        { format: "cjs" },
+        // Strict mode, as the modules are written: an ES module is strict without the directive,
+        // and Rolldown writes "use strict" into a CommonJS file only where a source module has it.
+        { format: "cjs", strict: true },
       ],
     },
     sourcemap: true,

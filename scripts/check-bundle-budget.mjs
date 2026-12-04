@@ -1,5 +1,5 @@
 // What an app bundles for what it imports from this package. Each case below is a small app
-// that uses a few exports. Vite (Rollup) and esbuild bundle it against the package as an app's
+// that uses a few exports. Vite (Rolldown) and esbuild bundle it against the package as an app's
 // bundler would: through the package's exports and its sideEffects field, React external,
 // minified for production. Each bundle must stay within the case's budget and must not contain
 // the modules the case rules out.
@@ -17,10 +17,11 @@ import { gzipSync } from "node:zlib";
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const packageDir = path.resolve(process.argv[2] ?? projectRoot);
 
-// esbuild comes with Vite, so the check needs no bundler of its own.
+// Both bundlers are dev dependencies of this repository. Vite 8 bundles with Rolldown and takes
+// esbuild only as an optional peer, so esbuild is declared, and resolved, on its own.
 const viteDir = realpathSync(path.join(projectRoot, "node_modules", "vite"));
 const { build: viteBuild } = await import(pathToFileURL(createRequire(path.join(viteDir, "package.json")).resolve("vite")).href);
-const esbuild = createRequire(path.join(viteDir, "package.json"))("esbuild");
+const esbuild = createRequire(path.join(projectRoot, "package.json"))("esbuild");
 
 const KB = 1024;
 const isReact = (id) => /^react(-dom)?(\/|$)/.test(id);
@@ -70,7 +71,7 @@ async function withVite(dir, source) {
       write: false,
       reportCompressedSize: false,
       modulePreload: false,
-      rollupOptions: { input: entry, external: isReact, output: { inlineDynamicImports: true } },
+      rolldownOptions: { input: entry, external: isReact, output: { codeSplitting: false } },
     },
   });
   const chunks = (Array.isArray(result) ? result : [result]).flatMap((r) => r.output).filter((c) => c.type === "chunk");

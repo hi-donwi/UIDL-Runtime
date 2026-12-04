@@ -164,6 +164,11 @@ try {
     if (/__(CLIENT|SERVER|SECRET)_INTERNALS_DO_NOT_USE/.test(bundle)) {
       throw new Error(`dist/${file} bundles React internals; keep react, react-dom and their subpaths external`);
     }
+    // The modules are written as ES modules, which are strict, so their CommonJS build has to be
+    // strict too. A `.js` file of this package is CommonJS: the ES build is `.mjs`.
+    if (file.endsWith(".js") && !/^(["'])use strict\1/.test(bundle)) {
+      throw new Error(`dist/${file} is CommonJS without "use strict" at its top, so it runs in sloppy mode`);
+    }
   }
 
   for (const name of new Set([...Object.keys(packageJson.dependencies ?? {}), ...Object.keys(packageJson.peerDependencies ?? {})])) {
