@@ -98,12 +98,14 @@ export interface CellFormatOptions {
 function formatNumeric(value: number, format: CellFormat, options: CellFormatOptions): string {
   if (format === "currency") {
     const locale = options.locale ?? "en-US";
+    const currency = options.currency;
     // Meridian prints money with the company currency and its own precision. Zero-decimal
     // currencies (IDR, JPY) would otherwise render a misleading ",00" tail, so the fraction
     // digits are left to Intl's per-currency default rather than pinned here.
-    return options.currency
-      ? new Intl.NumberFormat(locale, { style: "currency", currency: options.currency }).format(value)
-      : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    const formatter = currency
+      ? cachedFormatter(numberFormats, `${locale}|${currency}`, () => new Intl.NumberFormat(locale, { style: "currency", currency }))
+      : cachedFormatter(numberFormats, `${locale}|`, () => new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+    return formatter.format(value);
   }
   if (format === "integer") return String(Math.trunc(value));
   return value.toFixed(options.precision ?? DEFAULT_DISPLAY_PRECISION);
@@ -111,6 +113,29 @@ function formatNumeric(value: number, format: CellFormat, options: CellFormatOpt
 
 /** SystemSettings.displayPrecision — Meridian ships 2. */
 const DEFAULT_DISPLAY_PRECISION = 2;
+
+/**
+ * The `Intl` formatters built so far, by locale and options. Building one costs far more than
+ * formatting with it, and a table formats every cell of a column with the same one. A document
+ * names the locales and currencies, so the cache is bounded: past the bound the oldest goes.
+ * A formatter keeps the time zone it was built in, as one built for the whole page would.
+ */
+const MAX_CACHED_FORMATTERS = 32;
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+/** The formatter under `key`, built and kept on first use. A build that throws keeps nothing. */
+function cachedFormatter<F>(cache: Map<string, F>, key: string, build: () => F): F {
+  const known = cache.get(key);
+  if (known !== undefined) return known;
+  const formatter = build();
+  if (cache.size >= MAX_CACHED_FORMATTERS) {
+    const oldest = cache.keys().next();
+    if (!oldest.done) cache.delete(oldest.value);
+  }
+  cache.set(key, formatter);
+  return formatter;
+}
 
 /**
  * Returns the printable text for a cell, or `null` when the caller should render a status pill
@@ -131,7 +156,8 @@ export function formatCellValue(
     // free-text column mistagged as a date should not silently print "Invalid Date".
     const date = value instanceof Date ? value : new Date(String(value));
     if (Number.isNaN(date.getTime())) return String(value);
-    return new Intl.DateTimeFormat(options.locale ?? "en-US", { dateStyle: "medium" }).format(date);
+    const locale = options.locale ?? "en-US";
+    return cachedFormatter(dateFormats, locale, () => new Intl.DateTimeFormat(locale, { dateStyle: "medium" })).format(date);
   }
 
   if (isNumericFormat(format)) {

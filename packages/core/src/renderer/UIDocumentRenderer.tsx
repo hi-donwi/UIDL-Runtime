@@ -2,13 +2,14 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UIDLDocument } from "../types";
 import type { RenderOptions } from "./renderDocument";
 import {
+  dataScopeOf,
   hostActionContext,
   resolveDocumentView,
-  withThemeCssVariables,
   withDocumentLayout,
   withRuntimeMessages,
 } from "./renderDocument";
-import { renderNode } from "./RenderNode";
+import { DocumentTree, type LiveDocument } from "./DocumentNode";
+import { themeToCssVariablesMap } from "../theme/tailwind";
 import {
   useDocumentRuntime,
   useDocumentStateStore,
@@ -125,12 +126,13 @@ function MountedDocument({
   findings,
 }: UIDocumentRendererProps & { findings: RenderFindings }) {
   // A pass starts here. What it cannot render is noted from now on, and told after the commit.
-  findings.begin(document.id);
+  findings.begin(document.id, onError);
 
   const store = useDocumentStateStore(document, stateStore);
 
-  // Re-render when the document state store changes, so `state.*` bindings (e.g. an overlay's
-  // `open: { "$bind": "state.overlays.x" }` closed by an onClose setState action) stay live.
+  // Re-render when the document state store changes, so that the action context below holds
+  // the data of now: the rows of a `$query` source are in the state. The nodes listen to the
+  // store themselves, and a node renders again only when what it shows changes (ADR-0019).
   const storeState = useStoreState(store);
 
   // Drives "$query" dataSources (see state/dataSources.ts). A source is fetched again when its
@@ -229,9 +231,11 @@ function MountedDocument({
     };
   }, [dataAdapter, store, effectiveDataSources, session]);
 
+  // One `data` scope per state of the store, read by the action context and by every node.
+  const dataOf = useMemo(() => dataScopeOf(effectiveDataSources), [effectiveDataSources]);
   const view = useMemo(
-    () => resolveDocumentView(document, { theme, dataSources: effectiveDataSources }, storeState),
-    [document, theme, effectiveDataSources, storeState],
+    () => resolveDocumentView(document, { theme, dataSources: effectiveDataSources }, storeState, dataOf),
+    [document, theme, effectiveDataSources, storeState, dataOf],
   );
 
   const [dialog, setDialog] = useState<DialogRequest | null>(null);
@@ -254,25 +258,52 @@ function MountedDocument({
     },
   );
 
-  const rendered = renderNode(document.root, {
-    theme: view.theme,
-    state: view.stateSnapshot,
-    session,
-    data: view.data,
-    actionInterpreter: interpreter,
-    registry,
-    definitions: document.definitions,
-    customComponents,
-    noteFailure: onError ? findings.note : undefined,
-  });
+  // What every node reads besides the state. A new one renders every node again, so it is made
+  // again only when one of these changes, each compared by identity: the host keeps them to keep
+  // that cost. Another document `id` makes a new one too, so that what a node cannot render is
+  // told for that document as well.
+  const noteFailure = onError ? findings.note : undefined;
+  const live = useMemo<LiveDocument>(
+    () => ({
+      documentId: document.id,
+      store,
+      subscribe: (listener) => store.subscribe(listener),
+      dataOf,
+      theme: view.theme,
+      session,
+      interpreter,
+      registry,
+      definitions: document.definitions,
+      customComponents,
+      noteFailure,
+      flushFindings: findings.flush,
+    }),
+    [
+      document.id,
+      store,
+      dataOf,
+      view.theme,
+      session,
+      interpreter,
+      registry,
+      document.definitions,
+      customComponents,
+      noteFailure,
+      findings,
+    ],
+  );
+  // The theme's tokens as CSS variables, under the style of the root's element.
+  const cssVariables = useMemo(() => (view.theme ? themeToCssVariablesMap(view.theme) : undefined), [view.theme]);
 
   // After every commit, and not while the pass runs: the host may keep a report in its state.
   useEffect(() => {
     findings.tell(onError);
   });
 
-  const themed = withThemeCssVariables(rendered, view.theme);
-  const layoutWrapped = withDocumentLayout(themed, document.layout);
+  const layoutWrapped = withDocumentLayout(
+    <DocumentTree live={live} root={document.root} rootStyle={cssVariables} />,
+    document.layout,
+  );
 
   return withRuntimeMessages(
     <>

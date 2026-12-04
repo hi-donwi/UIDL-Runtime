@@ -1,7 +1,7 @@
 import React from "react";
 import type { ComponentRegistry, ComponentVariant, UIDLNode, Theme } from "../types";
 import { defaultRegistry } from "../registry/registry";
-import { createThemeEngine } from "../theme/engine";
+import { themeEngineOf, type ThemeEngine } from "../theme/engine";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import { resolveClassName, resolveVisibility as resolveBreakpointVisibility } from "../utils/tailwind";
 import { cn } from "../utils/cn";
@@ -16,7 +16,7 @@ import { refusedPropReason, type PropOrigin } from "./documentProps";
 import type { DocumentErrorReport } from "./documentErrors";
 import { propReceiverOf } from "./propReceiver";
 
-interface RenderScope extends ExprRenderScope {
+export interface RenderScope extends ExprRenderScope {
   theme?: Theme;
   local?: Record<string, unknown>;
   index?: number;
@@ -34,8 +34,10 @@ interface RenderScope extends ExprRenderScope {
   noteFailure?: (report: DocumentErrorReport) => void;
 }
 
+type NodeComponent = React.ComponentType<Record<string, unknown>>;
+
 /** Names a node this pass leaves out in the console of a development build, and notes it for the host. */
-function leaveOut(node: UIDLNode, scope: RenderScope, code: string, message: string): null {
+export function leaveOut(node: UIDLNode, scope: Pick<RenderScope, "noteFailure">, code: string, message: string): null {
   if (process.env.NODE_ENV !== "production") {
     console.warn(`[uidl-runtime] ${message}`);
   }
@@ -52,25 +54,78 @@ const FORM_WIDGETS = new Set(["TextField", "Checkbox", "Switch", "Slider", "Sele
  */
 const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange"]);
 
+/**
+ * Renders a node and everything below it once, for the scope given. `renderUIDocument` renders
+ * a document with it. `UIDocumentRenderer` renders each node as a component of its own instead
+ * (`DocumentNode.tsx`); both go through `planNode`, `viewOf` and `renderView`.
+ */
 export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.ReactNode {
   if (node.componentId) {
-    if (scope.componentStack?.includes(node.componentId)) {
-      const circle = [...scope.componentStack, node.componentId].join(" -> ");
-      return leaveOut(node, scope, ERROR_CODES.DOCUMENT_VALIDATION, `Circular componentId reference detected: ${circle}`);
-    }
+    const found = componentDefinition(node.componentId, scope.definitions, scope.componentStack);
+    if ("failure" in found) return leaveOut(node, scope, found.failure.code, found.failure.message);
 
-    const definition = scope.definitions?.[node.componentId];
-    if (!definition) {
-      return leaveOut(node, scope, ERROR_CODES.UNSUPPORTED_COMPONENT, `Unknown componentId: ${node.componentId}`);
-    }
-
-    const instance = instantiateComponent(node, definition);
-    return renderNode(instance, {
+    return renderNode(instantiateComponent(node, found.definition), {
       ...scope,
       componentStack: [...(scope.componentStack ?? []), node.componentId],
     });
   }
 
+  const plan = planNode(node, scope);
+  if (plan === undefined) {
+    return leaveOut(node, scope, ERROR_CODES.UNSUPPORTED_COMPONENT, `Unknown node type: ${node.type}`);
+  }
+
+  const normalized = normalizeNodeResponsive(node);
+  const view = viewOf(normalized, plan, scope);
+  return renderView(normalized, plan, view, scope, resolveEvents(normalized.events ?? {}, scope.actionInterpreter, normalized.type), {
+    child: (child) => renderNode(child, scope),
+    item: (item, index, itemName) =>
+      renderNode(repeatItemNode(normalized, itemName, item, index), {
+        ...scope,
+        local: repeatItemLocal(scope.local, itemName, item, index),
+      }),
+  });
+}
+
+/**
+ * The definition a node that names `componentId` expands to, or why it cannot be expanded where
+ * it is: the definition takes part in a circle of definitions, or the document has none.
+ */
+export function componentDefinition(
+  componentId: string,
+  definitions: Record<string, UIDLNode> | undefined,
+  componentStack: string[] | undefined,
+): { definition: UIDLNode } | { failure: { code: string; message: string } } {
+  if (componentStack?.includes(componentId)) {
+    const circle = [...componentStack, componentId].join(" -> ");
+    return { failure: { code: ERROR_CODES.DOCUMENT_VALIDATION, message: `Circular componentId reference detected: ${circle}` } };
+  }
+  const definition = definitions?.[componentId];
+  if (!definition) {
+    return { failure: { code: ERROR_CODES.UNSUPPORTED_COMPONENT, message: `Unknown componentId: ${componentId}` } };
+  }
+  return { definition };
+}
+
+/**
+ * What a node is, whatever the state of its document: decided by the node, the theme, the
+ * registry and the host's components alone.
+ */
+export interface NodePlan {
+  /** A widget of the registry, or a `custom` or `slot` node that asks the host for a component. */
+  kind: "widget" | "custom";
+  /** The component that receives the props. A custom node without one shows a placeholder. */
+  component: NodeComponent | undefined;
+  /** The component a custom node asks for, `""` when it names none. */
+  customName: string;
+  /** The props before bindings and expressions are resolved, a widget's theme variant under them. */
+  props: Record<string, unknown>;
+  variant?: ComponentVariant;
+  themeEngine?: ThemeEngine;
+}
+
+/** The plan of a node that does not name a component, or `undefined` for a type the registry does not hold. */
+export function planNode(node: UIDLNode, scope: RenderScope): NodePlan | undefined {
   // First-class custom component slot / extension escape-hatch
   if (node.type === "custom" || node.type === "slot") {
     const customName =
@@ -80,151 +135,143 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
       node.componentId ||
       node.ref ||
       "";
-    const CustomComponent = scope.customComponents?.[customName];
-
-    const normalized = normalizeNodeResponsive(node);
-    const visibility = resolveVisibility(normalized, scope);
-    if (!visibility) return null;
-
-    const mergedProps = resolveProps(normalized.props ?? {}, scope, {
-      nodeId: normalized.id,
-      nodeType: normalized.type,
-      component: CustomComponent,
-    });
-    const handlers = resolveEvents(normalized.events ?? {}, scope.actionInterpreter, normalized.type);
-
-    if (CustomComponent) {
-      return (
-        <CustomComponent
-          {...mergedProps}
-          id={normalized.id}
-          data-node-id={normalized.id}
-          data-testid={normalized.testId}
-          state={scope.state}
-          session={scope.session}
-          data={scope.data}
-          onAction={(action: Action | Action[], payload?: unknown) => {
-            if (!scope.actionInterpreter) return;
-            const sequence = Array.isArray(action) ? action : [action];
-            scope.actionInterpreter.execute({ sequence }, payload);
-          }}
-          {...handlers}
-        >
-          {normalized.children?.map((child) => (
-            <React.Fragment key={child.id}>
-              {renderNode(child, scope)}
-            </React.Fragment>
-          ))}
-        </CustomComponent>
-      );
-    }
-
-    // Graceful fallback slot placeholder when component is not in registry. A slot without a
-    // name asks for no component, so there is nothing to tell the host about it.
-    if (customName) {
-      scope.noteFailure?.({
-        code: ERROR_CODES.UNSUPPORTED_COMPONENT,
-        message: `No custom component "${customName}" is registered`,
-        source: "render",
-        fatal: false,
-        nodeId: normalized.id,
-      });
-    }
-    return (
-      <div
-        data-node-id={normalized.id}
-        data-testid={normalized.testId}
-        data-custom-slot={customName || normalized.id}
-        className={cn(
-          "rounded border border-dashed border-gray-300 p-4 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400",
-          mergedProps.className as string | undefined,
-        )}
-      >
-        {customName ? `Custom Slot: ${customName}` : `Slot: ${normalized.id}`}
-        {normalized.children?.map((child) => (
-          <React.Fragment key={child.id}>
-            {renderNode(child, scope)}
-          </React.Fragment>
-        ))}
-      </div>
-    );
+    return { kind: "custom", component: scope.customComponents?.[customName], customName, props: node.props ?? {} };
   }
 
-  const registry = scope.registry ?? defaultRegistry;
-  const entry = registry.get(node.type);
+  const entry = (scope.registry ?? defaultRegistry).get(node.type);
+  if (!entry) return undefined;
 
-  if (!entry) {
-    return leaveOut(node, scope, ERROR_CODES.UNSUPPORTED_COMPONENT, `Unknown node type: ${node.type}`);
+  const themeEngine = scope.theme ? themeEngineOf(scope.theme) : undefined;
+  const variant = node.themeRef && themeEngine ? themeEngine.resolveComponentVariant(node.type, node.themeRef) : undefined;
+  return {
+    kind: "widget",
+    component: entry.component as NodeComponent,
+    customName: "",
+    props: { ...variant?.props, ...(node.props ?? {}) },
+    variant,
+    themeEngine,
+  };
+}
+
+/**
+ * What a node shows for one state of its document: every part of it that a binding or an
+ * expression decides. `UIDocumentRenderer` renders a node again only when this changes.
+ */
+export type NodeView = HiddenView | RepeatView | ShownView;
+
+export interface HiddenView {
+  kind: "hidden";
+}
+
+export interface RepeatView {
+  kind: "repeat";
+  items: unknown[];
+  itemName: string;
+}
+
+export interface ShownView {
+  kind: "shown";
+  /** The props after bindings and expressions, without the props the widget must not receive. */
+  props: Record<string, unknown>;
+  /** What a development build says when the node renders: bindings it cannot read, props it leaves out. */
+  notes: string[];
+  /** The scopes a custom component receives whole. */
+  scopes?: Pick<RenderScope, "state" | "session" | "data">;
+}
+
+const HIDDEN: HiddenView = { kind: "hidden" };
+
+/** What `node`, planned as `plan`, shows for `scope`. It calls nothing and changes nothing. */
+export function viewOf(node: UIDLNode, plan: NodePlan, scope: RenderScope): NodeView {
+  if (!resolveVisibility(node, scope)) return HIDDEN;
+
+  if (plan.kind === "widget" && node.repeat) {
+    const items = repeatItemsOf(node.repeat, scope);
+    if (items) return { kind: "repeat", items, itemName: (node.repeat.itemName as string) ?? "item" };
   }
 
-  const normalized = normalizeNodeResponsive(node);
+  const notes: string[] = [];
+  const props = resolveProps(plan.props, scope, { nodeId: node.id, nodeType: node.type, component: plan.component }, notes);
+  if (plan.kind === "custom") {
+    const scopes = plan.component ? { state: scope.state, session: scope.session, data: scope.data } : undefined;
+    return { kind: "shown", props, notes, scopes };
+  }
+  return { kind: "shown", props: resolveDataSourceProps(props, scope), notes };
+}
 
-  const visibility = resolveVisibility(normalized, scope);
-  if (!visibility) {
-    return null;
+function repeatItemsOf(repeat: Record<string, unknown>, scope: RenderScope): unknown[] | undefined {
+  if (Array.isArray(repeat.dataSource)) return repeat.dataSource;
+  if (typeof repeat.dataSource === "string" && scope.data) {
+    const resolved = scope.data[repeat.dataSource];
+    if (Array.isArray(resolved)) return resolved;
+  }
+  return undefined;
+}
+
+/** The node an item of a `repeat` renders: the repeating node, without its repeat, given the item. */
+export function repeatItemNode(template: UIDLNode, itemName: string, item: unknown, index: number): UIDLNode {
+  return {
+    ...template,
+    id: `${template.id}-repeat-${index}`,
+    repeat: undefined,
+    props: {
+      ...template.props,
+      [itemName]: item,
+    },
+  };
+}
+
+/** The `local` scope of an item of a `repeat`: the item under its name, and its index. */
+export function repeatItemLocal(
+  local: Record<string, unknown> | undefined,
+  itemName: string,
+  item: unknown,
+  index: number,
+): Record<string, unknown> {
+  return { ...local, [itemName]: item, index };
+}
+
+/** How `renderView` renders what is below a node: a child, and an item of its repeat. */
+export interface ViewRenderers {
+  child: (child: UIDLNode) => React.ReactNode;
+  item: (item: unknown, index: number, itemName: string) => React.ReactNode;
+}
+
+/** The element of a node that shows `view`. A custom node the host has no component for is noted here. */
+export function renderView(
+  node: UIDLNode,
+  plan: NodePlan,
+  view: NodeView,
+  scope: RenderScope,
+  handlers: Record<string, unknown>,
+  render: ViewRenderers,
+): React.ReactNode {
+  if (view.kind === "hidden") return null;
+
+  if (view.kind === "repeat") {
+    return view.items.map((item, index) => (
+      <React.Fragment key={`${node.id}-repeat-${index}`}>
+        {render.item(item, index, view.itemName)}
+      </React.Fragment>
+    ));
   }
 
-  if (normalized.repeat) {
-    let dataSource: unknown[] | undefined;
-
-    if (Array.isArray(normalized.repeat.dataSource)) {
-      dataSource = normalized.repeat.dataSource;
-    } else if (typeof normalized.repeat.dataSource === "string" && scope.data) {
-      const resolved = scope.data[normalized.repeat.dataSource];
-      if (Array.isArray(resolved)) {
-        dataSource = resolved;
-      }
-    }
-
-    if (dataSource) {
-      const itemName = (normalized.repeat.itemName as string) ?? "item";
-      return dataSource.map((item, index) => {
-        const itemId = `${normalized.id}-repeat-${index}`;
-        return (
-          <React.Fragment key={itemId}>
-            {renderNode(
-              {
-                ...normalized,
-                id: itemId,
-                repeat: undefined,
-                props: {
-                  ...normalized.props,
-                  [itemName]: item,
-                },
-              },
-              {
-                ...scope,
-                local: { ...scope.local, [itemName]: item, index },
-              },
-            )}
-          </React.Fragment>
-        );
-      });
-    }
+  if (process.env.NODE_ENV !== "production") {
+    for (const note of view.notes) console.warn(note);
   }
 
-  const themeEngine = scope.theme ? createThemeEngine(scope.theme) : undefined;
+  if (plan.kind === "custom") return renderCustom(node, plan, view, scope, handlers, render);
 
-  let variant: ComponentVariant | undefined;
-  if (normalized.themeRef && themeEngine) {
-    variant = themeEngine.resolveComponentVariant(normalized.type, normalized.themeRef);
-  }
-
-  const mergedStyle = { ...variant?.style, ...(normalized.style ?? {}) };
-  const mergedProps = { ...variant?.props, ...(normalized.props ?? {}) };
-
-  const Component = entry.component;
-  const props = resolveDataSourceProps(
-    resolveProps(mergedProps, scope, { nodeId: normalized.id, nodeType: normalized.type, component: Component }),
-    scope,
-  );
+  const { variant, themeEngine } = plan;
+  const Component = plan.component as NodeComponent;
+  const mergedStyle = { ...variant?.style, ...(node.style ?? {}) };
+  const props = view.props;
   const styleClassName = themeEngine
     ? themeEngine.resolveStyleIntent(mergedStyle as never)
     : resolveClassName(mergedStyle);
   const inlineStyle = themeEngine ? themeEngine.resolveInlineStyle(mergedStyle as never) : {};
-  const handlers = resolveEvents(normalized.events ?? {}, scope.actionInterpreter, normalized.type);
 
-  const breakpointVisibilityClassName = resolveBreakpointVisibility(normalized.visibility);
+  const breakpointVisibilityClassName = resolveBreakpointVisibility(node.visibility);
 
   const className = cn(
     variant?.className,
@@ -239,29 +286,111 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
   return (
     <Component
       {...props}
-      data-node-id={normalized.id}
-      data-testid={normalized.testId}
+      data-node-id={node.id}
+      data-testid={node.testId}
       className={className || undefined}
       style={Object.keys(finalStyle).length > 0 ? finalStyle : undefined}
       {...handlers}
     >
-      {normalized.children?.map((child) => (
+      {node.children?.map((child) => (
         <React.Fragment key={child.id}>
-          {renderNode(child, scope)}
+          {render.child(child)}
         </React.Fragment>
       ))}
-      {normalized.slots &&
-        Object.entries(normalized.slots).map(([slotName, slotNodes]) => (
+      {node.slots &&
+        Object.entries(node.slots).map(([slotName, slotNodes]) => (
           <React.Fragment key={slotName}>
             {slotNodes.map((slotNode) => (
               <React.Fragment key={slotNode.id}>
-                {renderNode(slotNode, scope)}
+                {render.child(slotNode)}
               </React.Fragment>
             ))}
           </React.Fragment>
         ))}
     </Component>
   );
+}
+
+function renderCustom(
+  node: UIDLNode,
+  plan: NodePlan,
+  view: ShownView,
+  scope: RenderScope,
+  handlers: Record<string, unknown>,
+  render: ViewRenderers,
+): React.ReactNode {
+  const mergedProps = view.props;
+  const CustomComponent = plan.component;
+  if (CustomComponent) {
+    return (
+      <CustomComponent
+        {...mergedProps}
+        id={node.id}
+        data-node-id={node.id}
+        data-testid={node.testId}
+        state={view.scopes?.state}
+        session={view.scopes?.session}
+        data={view.scopes?.data}
+        onAction={actionRunnerOf(scope.actionInterpreter)}
+        {...handlers}
+      >
+        {node.children?.map((child) => (
+          <React.Fragment key={child.id}>
+            {render.child(child)}
+          </React.Fragment>
+        ))}
+      </CustomComponent>
+    );
+  }
+
+  // Graceful fallback slot placeholder when component is not in registry. A slot without a
+  // name asks for no component, so there is nothing to tell the host about it.
+  if (plan.customName) {
+    scope.noteFailure?.({
+      code: ERROR_CODES.UNSUPPORTED_COMPONENT,
+      message: `No custom component "${plan.customName}" is registered`,
+      source: "render",
+      fatal: false,
+      nodeId: node.id,
+    });
+  }
+  return (
+    <div
+      data-node-id={node.id}
+      data-testid={node.testId}
+      data-custom-slot={plan.customName || node.id}
+      className={cn(
+        "rounded border border-dashed border-gray-300 p-4 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400",
+        mergedProps.className as string | undefined,
+      )}
+    >
+      {plan.customName ? `Custom Slot: ${plan.customName}` : `Slot: ${node.id}`}
+      {node.children?.map((child) => (
+        <React.Fragment key={child.id}>
+          {render.child(child)}
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
+
+type ActionRunner = (action: Action | Action[], payload?: unknown) => void;
+
+const runners = new WeakMap<ActionInterpreter, ActionRunner>();
+const runNothing: ActionRunner = () => {};
+
+/** The `onAction` a custom component receives: runs what it is given on the document's interpreter. */
+function actionRunnerOf(interpreter: ActionInterpreter | undefined): ActionRunner {
+  if (!interpreter) return runNothing;
+  let runner = runners.get(interpreter);
+  if (runner === undefined) {
+    runner = (action, payload) => {
+      const sequence = Array.isArray(action) ? action : [action];
+      interpreter.execute({ sequence }, payload);
+    };
+    runners.set(interpreter, runner);
+  }
+  return runner;
 }
 
 /** The node a set of props belongs to, and the component that will receive them. */
@@ -271,11 +400,15 @@ interface PropTarget {
   component: unknown;
 }
 
-/** Resolves the bindings and expressions in `props` and leaves out what must not reach the widget. */
+/**
+ * Resolves the bindings and expressions in `props` and leaves out what must not reach the
+ * widget. What a development build should say about them is added to `notes`.
+ */
 function resolveProps(
   props: Record<string, unknown>,
   scope: RenderScope,
   target: PropTarget,
+  notes: string[],
 ): Record<string, unknown> {
   const resolved: Record<string, unknown> = {};
   const receiver = propReceiverOf(target.component);
@@ -284,7 +417,7 @@ function resolveProps(
     let resolvedValue = value;
     let origin: PropOrigin = "literal";
     if (value && typeof value === "object" && hasOwn(value, "$bind")) {
-      resolvedValue = resolveBinding((value as { $bind: string }).$bind, scope);
+      resolvedValue = resolveBinding((value as { $bind: string }).$bind, scope, notes);
       origin = "resolved";
     } else if (value && typeof value === "object" && hasOwn(value, "$expr")) {
       resolvedValue = evaluate((value as { $expr: unknown }).$expr, scope);
@@ -294,7 +427,7 @@ function resolveProps(
     const reason = refusedPropReason(key, resolvedValue, origin, receiver);
     if (reason !== undefined) {
       if (process.env.NODE_ENV !== "production") {
-        console.warn(
+        notes.push(
           `[uidl-runtime] Node "${target.nodeId}" (${target.nodeType}): prop "${key}" is not passed on, because ${reason}.`,
         );
       }
@@ -322,10 +455,10 @@ function resolveDataSourceProps(
   return { ...props, rows };
 }
 
-function resolveBinding(path: string, scope: RenderScope): unknown {
+function resolveBinding(path: string, scope: RenderScope, notes: string[]): unknown {
   const resolved = resolvePath(path, scope);
   if (process.env.NODE_ENV !== "production" && !isBindPath(path)) {
-    console.warn(`[uidl-runtime] Unrecognized binding prefix in path: ${path}`);
+    notes.push(`[uidl-runtime] Unrecognized binding prefix in path: ${path}`);
   }
   return resolved;
 }
@@ -336,7 +469,7 @@ function resolveVisibility(node: UIDLNode, scope: RenderScope): boolean {
   return Boolean(evaluate(condition, scope));
 }
 
-function resolveEvents(
+export function resolveEvents(
   events: Record<string, unknown>,
   interpreter?: ActionInterpreter,
   nodeType?: string,

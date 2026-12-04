@@ -93,6 +93,31 @@ All notable changes to this project are documented here. The format follows
   them, so a consumer that checked a binding or an expression with the schemas alone accepted
   `state.__proto__.x`. Only the whole segment is reserved: `state.constructorName` stays
   valid.
+- `formatCellValue`, and with it every money and date cell of `DataTable` and a `Text` with a
+  `format`, keeps the `Intl` formatter it builds, one per locale and currency (per locale for
+  dates), at most 32 of each kind. It built a new one for every cell: a page of 500 rows with
+  a money and a date column built 1,000 formatters on every render. Formatting the cells of
+  such a table is about 48 times as fast, and rendering it to a string about 3 times. A kept
+  formatter stays in the time zone it was built in.
+- The renderer builds the engine of a theme once per theme object and keeps it. It built one
+  for every node on every render, each listing every token of the theme. A state write in a
+  form of 100 fields with the default light theme renders about 2.5 times as fast. A theme is
+  read once: a host changes it by passing another theme object, not by changing the one it
+  passed. `createThemeEngine` still builds a new engine on every call.
+- `UIDocumentRenderer` renders a node again only when what it shows changes (ADR-0019). It
+  rendered every node of the document on every state write. Each node is now a component of
+  its own that works out its view when the state changes and renders when a prop it shows is
+  another value, it is shown or hidden, or its `repeat` has another list; a node without a
+  binding, an expression, a condition or a data source does not listen at all. A keystroke in
+  a compiled form of 100 fields renders about 17 times as fast, in one of 300 fields about 23
+  times, and a write that no node reads about 40 times (jsdom, medians of five alternating
+  process pairs on a shared machine). Identity is the contract: a node, a definition,
+  `session`, `dataSources`, `registry`, `customComponents` or `messages` changed in place is
+  not rendered again, and a host that passes new ones on every render renders every node as
+  before. A widget registered after the document mounted is not used by the nodes already
+  rendered until they render again for another reason, such as another `registry` object: a
+  host registers its widgets before it mounts a document. A custom component still renders on
+  every write. `renderUIDocument` is unchanged.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's

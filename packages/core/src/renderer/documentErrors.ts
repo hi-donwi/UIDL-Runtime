@@ -93,8 +93,9 @@ export function tellHost(onError: DocumentErrorHandler | undefined, report: Docu
  * with the same `id`, since a document renders again on every change of its state.
  */
 export class RenderFindings {
-  /** The pass that began last: the document it renders, and what it has noted so far. */
+  /** The pass that began last: the document it renders, the handler it was given, and what it has noted so far. */
   private passDocumentId: string | undefined;
+  private passOnError: DocumentErrorHandler | undefined;
   private readonly noted = new Map<string, DocumentErrorReport>();
 
   /** What the host has been told, and of which document. Both change after a commit only. */
@@ -102,10 +103,20 @@ export class RenderFindings {
   private readonly told = new Set<string>();
 
   /** Starts a pass over the document. What an earlier pass noted and nobody was told is dropped. */
-  begin(documentId: string): void {
+  begin(documentId: string, onError?: DocumentErrorHandler): void {
     this.passDocumentId = documentId;
+    this.passOnError = onError;
     this.noted.clear();
   }
+
+  /**
+   * Tells the handler of the pass that began last what has been noted, if anything. A node of a
+   * mounted document calls it after it commits: a node renders again on its own when what it
+   * shows changes (ADR-0019), and the next pass of the document would drop what it noted.
+   */
+  readonly flush = (): void => {
+    if (this.noted.size > 0) this.tell(this.passOnError);
+  };
 
   readonly note = (report: DocumentErrorReport): void => {
     const key = `${report.code}\n${report.nodeId ?? ""}\n${report.message}`;
