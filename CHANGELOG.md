@@ -183,6 +183,10 @@ All notable changes to this project are documented here. The format follows
   `uidl-runtime/recipes` with nothing else installed, and mount a document on the oldest and
   the newest release of React 18 and of React 19. Only the release workflow ran it before, so
   a package that failed it was caught only when a release was staged.
+- The catalog build refuses a document that the strict semantic validator reports, such as a
+  node type the default registry does not hold. It checked the document schema alone, which
+  accepts any type, so four of the nine gallery entries shipped with nodes the renderer leaves
+  out.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
