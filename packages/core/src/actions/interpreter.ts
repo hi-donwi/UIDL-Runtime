@@ -299,19 +299,28 @@ export class ActionInterpreter {
     return this.eventBus;
   }
 
+  /**
+   * Runs an action whose outcome nobody reads: an event of a widget calls this, and so does an
+   * action that has settled, for its `onSuccess` or `onError`. A failure is named in the
+   * console of a development build and reported on the event bus as `action-error`, with the
+   * `ActionReport` that `run` returns for it. A mounted document tells its host from there.
+   */
   execute(action: Action, eventValue?: unknown): void {
     const report = this.run(action, eventValue);
-    if (!report.ok && process.env.NODE_ENV !== "production") {
+    if (report.ok) return;
+
+    if (process.env.NODE_ENV !== "production") {
       console.warn("[uidl-runtime] Action execution failed:", report.error, action);
     }
+    this.eventBus.emit("action-error", report);
   }
 
   /**
-   * Run an action without swallowing the result. Unlike `execute` (which only warns in dev),
-   * `run` returns a report callers — and the conformance harness — can assert on. Failures
-   * raised synchronously carry a stable `code` (`UNKNOWN_ACTION`, or `ACTION_FAILED` for any
-   * other handler error); asynchronous failures (mutate/command/api) still go through their
-   * eventBus responses and are not part of this report.
+   * Run an action without swallowing the result. Unlike `execute` (which reports a failure on
+   * the event bus), `run` returns a report callers — and the conformance harness — can assert
+   * on. Failures raised synchronously carry a stable `code` (`UNKNOWN_ACTION`, or
+   * `ACTION_FAILED` for any other handler error); asynchronous failures (mutate/command/api)
+   * still go through their eventBus responses and are not part of this report.
    */
   run(action: Action, eventValue?: unknown): ActionReport {
     try {
@@ -437,6 +446,16 @@ export class ActionInterpreter {
     throw new UnknownActionError(action);
   }
 
+  /**
+   * Runs the `onSuccess` or the `onError` of an action that has settled. It is an action of
+   * its own: when it fails it is reported like any other (`execute`), and the outcome of the
+   * action before it stays what it was. A write the host has accepted is not turned into a
+   * failure by the action that follows it.
+   */
+  private followUp(action: Action | undefined, eventValue: unknown): void {
+    if (action) this.execute(action, eventValue);
+  }
+
   private executeMutation(config: MutationActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("mutate", config);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
@@ -463,9 +482,7 @@ export class ActionInterpreter {
 
       const response: MutationResponse = { success: true, request, data };
       this.eventBus.emit("mutation-response", response);
-      if (config.onSuccess) {
-        this.executeAction(config.onSuccess, data);
-      }
+      this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
       if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
@@ -481,9 +498,7 @@ export class ActionInterpreter {
       };
       this.eventBus.emit("mutation-response", response);
       this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
-      if (config.onError) {
-        this.executeAction(config.onError, response);
-      }
+      this.followUp(config.onError, response);
     }
   }
 
@@ -549,9 +564,7 @@ export class ActionInterpreter {
 
       const response: CommandResponse = { success: true, request, data };
       this.eventBus.emit("command-response", response);
-      if (config.onSuccess) {
-        this.executeAction(config.onSuccess, data);
-      }
+      this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
       if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
@@ -566,9 +579,7 @@ export class ActionInterpreter {
       };
       this.eventBus.emit("command-response", response);
       this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
-      if (config.onError) {
-        this.executeAction(config.onError, response);
-      }
+      this.followUp(config.onError, response);
     }
   }
 
@@ -609,9 +620,7 @@ export class ActionInterpreter {
 
       const response: DownloadResponse = { success: true, request, data };
       this.eventBus.emit("download-response", response);
-      if (config.onSuccess) {
-        this.executeAction(config.onSuccess, data);
-      }
+      this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
       if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
@@ -626,9 +635,7 @@ export class ActionInterpreter {
       };
       this.eventBus.emit("download-response", response);
       this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
-      if (config.onError) {
-        this.executeAction(config.onError, response);
-      }
+      this.followUp(config.onError, response);
     }
   }
 
@@ -688,19 +695,19 @@ export class ActionInterpreter {
       if (status === "success") {
         const rows = this.stateStore.getValue(`$data.${target}.rows`);
         respond({ success: true, target });
-        if (config.onSuccess) this.executeAction(config.onSuccess, rows);
+        this.followUp(config.onSuccess, rows);
       } else {
         const error = this.stateStore.getValue(`$data.${target}.error`);
         const message = error && typeof error === "object" && "message" in error
           ? String((error as { message: unknown }).message)
           : `"query" action target "${target}" failed`;
         respond({ success: false, target, error: message });
-        if (config.onError) this.executeAction(config.onError, { target, error: message });
+        this.followUp(config.onError, { target, error: message });
       }
     } catch (error) {
       const normalized = normalizeMutationError(error);
       respond({ success: false, target: config.target, ...(normalized.code ? { code: normalized.code } : {}), error: normalized.message });
-      if (config.onError) this.executeAction(config.onError, normalized);
+      this.followUp(config.onError, normalized);
     }
   }
 

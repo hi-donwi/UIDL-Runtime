@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UIDLDocument } from "../types";
 import type { RenderOptions } from "./renderDocument";
 import {
@@ -16,12 +16,53 @@ import {
   type DialogRequest,
   type SnackbarRequest,
 } from "./useDocumentRuntime";
+import { DocumentErrorBoundary, DocumentErrorFallback } from "./DocumentErrorBoundary";
+import {
+  RenderFindings,
+  actionFailureReport,
+  tellHost,
+  type DocumentErrorHandler,
+  type DocumentErrorReport,
+} from "./documentErrors";
 import { Dialog, Snackbar } from "../components/primitives";
 import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
 
 export interface UIDocumentRendererProps extends RenderOptions {
   document: UIDLDocument;
+  /**
+   * Told when the document fails while it renders: a widget that throws, or a document whose
+   * version this runtime cannot render. The fallback is on screen by then, and the report
+   * says `fatal: true`.
+   *
+   * Told as well, after the commit and with `fatal: false`, about a node the runtime cannot
+   * render while the rest of the document is shown: a type the registry does not hold, a
+   * `componentId` without a definition or in a circle of definitions, a custom component the
+   * host has not registered.
+   *
+   * Both are told once per failure for as long as the host passes a document with the same
+   * `id`, and again after a retry.
+   *
+   * Told as well, with `fatal: false` and `source: "action"`, every time an action fails when
+   * it runs: an action of no known kind, a state path a document may not write, in an action
+   * an event runs or in the `onSuccess` or `onError` of one that has settled. What the host's
+   * handler rejects in a `mutate`, `command`, `download`, `query` or `api` is not told here.
+   * It is answered on the event bus, in the state paths the action names and by the `onError`
+   * action of the document.
+   *
+   * What this function throws is not passed on.
+   */
+  onError?: DocumentErrorHandler;
+  /**
+   * What is shown in place of a document that failed while it rendered: a node, or a function
+   * of the report of that failure and of `retry`, which renders the document again. `null`
+   * shows nothing.
+   * Unset shows the runtime's own message (`documentError` in the runtime messages).
+   *
+   * A host with an error boundary of its own hands the failure on by throwing `report.cause`
+   * from this function.
+   */
+  errorFallback?: ReactNode | ((report: DocumentErrorReport, retry: () => void) => ReactNode);
 }
 
 /**
@@ -36,8 +77,32 @@ export interface UIDocumentRendererProps extends RenderOptions {
  *
  * Without a `stateStore` from the host the document keeps its own state, which starts from
  * `document.state` (see `useDocumentStateStore`).
+ *
+ * A document that throws while it renders does not take the page around it down: `errorFallback`
+ * takes its place and `onError` is told (see `DocumentErrorBoundary`). The document starts
+ * over when it is tried again, and so does the state it kept for itself. Another document
+ * the host passes is tried on its own.
  */
-export function UIDocumentRenderer({
+export function UIDocumentRenderer(props: UIDocumentRendererProps) {
+  const { document, onError, errorFallback, locale, messages } = props;
+  const [findings] = useState(() => new RenderFindings());
+
+  const fallback = (report: DocumentErrorReport, retry: () => void): ReactNode => {
+    let shown: ReactNode = <DocumentErrorFallback />;
+    if (typeof errorFallback === "function") shown = errorFallback(report, retry);
+    else if (errorFallback !== undefined) shown = errorFallback;
+    return withRuntimeMessages(shown, { locale, messages });
+  };
+
+  return (
+    <DocumentErrorBoundary document={document} onError={onError} findings={findings} fallback={fallback}>
+      <MountedDocument {...props} findings={findings} />
+    </DocumentErrorBoundary>
+  );
+}
+
+/** The document itself: everything that can throw while it renders is in here or below. */
+function MountedDocument({
   document,
   theme,
   stateStore,
@@ -56,7 +121,12 @@ export function UIDocumentRenderer({
   apiMaxConcurrentCalls,
   locale,
   messages,
-}: UIDocumentRendererProps) {
+  onError,
+  findings,
+}: UIDocumentRendererProps & { findings: RenderFindings }) {
+  // A pass starts here. What it cannot render is noted from now on, and told after the commit.
+  findings.begin(document.id);
+
   const store = useDocumentStateStore(document, stateStore);
 
   // Re-render when the document state store changes, so `state.*` bindings (e.g. an overlay's
@@ -171,7 +241,12 @@ export function UIDocumentRenderer({
       { session, dataAdapter, mutationHandler, commandHandler, downloadHandler, apiAllowlist, apiMaxResponseBytes, apiMaxConcurrentCalls },
       view,
     ),
-    { showDialog: setDialog, showSnackbar: setSnackbar, onRouteChange },
+    {
+      showDialog: setDialog,
+      showSnackbar: setSnackbar,
+      onRouteChange,
+      onActionError: (report) => tellHost(onError, actionFailureReport(report)),
+    },
   );
 
   const rendered = renderNode(document.root, {
@@ -183,6 +258,12 @@ export function UIDocumentRenderer({
     registry,
     definitions: document.definitions,
     customComponents,
+    noteFailure: onError ? findings.note : undefined,
+  });
+
+  // After every commit, and not while the pass runs: the host may keep a report in its state.
+  useEffect(() => {
+    findings.tell(onError);
   });
 
   const themed = withThemeCssVariables(rendered, view.theme);

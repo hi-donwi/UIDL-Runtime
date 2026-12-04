@@ -44,8 +44,37 @@ All notable changes to this project are documented here. The format follows
   node: a host that has registered its own widget for a built-in type names that type in the
   new option `hostWidgetTypes`, and the widget's props are then held to the rule for a host's
   widget.
+- `UIDocumentRenderer` keeps a document that fails while it renders from the page around it
+  (ADR-0017). An error boundary around the document stops what a widget, a custom component
+  or the version guard throws. A fallback with `role="alert"` takes the place of the document,
+  and the new `onError` prop is told with a `DocumentErrorReport`: a `code` of the error
+  taxonomy (`RUNTIME` unless the error carries one), a `message`, the `source`, `fatal: true`
+  and the thrown value as `cause`. The new `errorFallback` prop replaces the fallback with a node, or with a
+  function of the report and of `retry`. The text of the fallback is the new runtime message
+  `documentError`, in `en` and `id`. Until now such an error went up through the tree of the
+  host, and React unmounted the page: a `Button` whose label is bound to an object was
+  enough.
+- `UIDocumentRenderer` tells `onError` about a node it cannot render while the rest of the
+  document is shown (ADR-0017). The report says `fatal: false` and carries the `nodeId`. Its
+  code is `UNSUPPORTED_COMPONENT` for a type the registry does not hold, for a `componentId`
+  without a definition and for a custom component the host has not registered, and
+  `DOCUMENT_VALIDATION` for definitions that refer to each other in a circle. The host is
+  told after the commit, once per node for as long as it passes a document with the same
+  `id`. Until now only a development build named such a node, in the console, and a
+  production build left it out without a word.
+- `ActionInterpreter.execute` reports an action that fails on the event bus, as `action-error`
+  with the `ActionReport` of the failure, and `UIDocumentRenderer` tells `onError` (ADR-0017).
+  The report says `source: "action"` and `fatal: false`, and carries the `action` the event
+  ran. Its code is the one of the failure when the error taxonomy holds it (`UNKNOWN_ACTION`,
+  `INVALID_STATE`), and `RUNTIME` otherwise. Every failure is told. Until now only a
+  development build said so, in the console. What the host's handler rejects in a `mutate`,
+  `command`, `download`, `query` or `api` is answered as before and is not told to `onError`.
 
 ### Changed
+- A host with an error boundary of its own around `UIDocumentRenderer` no longer receives
+  what the document throws while it renders. It sees the fallback of the runtime instead, and
+  hands the error on to its boundary by throwing `report.cause` from `errorFallback`.
+  `renderUIDocument` still throws to its caller.
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
   (`nodeId`), as the other semantic issues do.
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
@@ -110,6 +139,14 @@ All notable changes to this project are documented here. The format follows
   type is now matched as it is written, as the registry finds it: `datatable` is reported, and
   the message names `DataTable`. A set passed as `knownComponents` may hold the types as they
   are written; names in lower case without punctuation are still accepted there.
+- Keep the outcome of a `mutate`, `command`, `download` or `query` when the action that
+  follows it fails. A failing `onSuccess` was caught as if the handler had rejected: a write
+  the host had accepted got the status `error`, a second response with `success: false`, an
+  error snackbar and a run of `onError`. A failing `onError` left a rejected promise that
+  nothing handled, and for a `query` its response and its snackbar came twice. A follow-up
+  is now an action of its own: one that fails is reported on the event bus as `action-error`
+  and to the `onError` of `UIDocumentRenderer` (ADR-0017), and the action before it stays
+  what it was.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

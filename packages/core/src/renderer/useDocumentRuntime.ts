@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createEventBus } from "../actions/eventBus";
-import { ActionInterpreter, type ActionHostContext } from "../actions/interpreter";
+import { ActionInterpreter, type ActionHostContext, type ActionReport } from "../actions/interpreter";
 import { createDocumentState, type DocumentStateStore } from "../state/createDocumentState";
 import type { UIDLDocument } from "../types";
 
@@ -19,6 +19,8 @@ export interface DocumentFeedback {
   showDialog: (dialog: DialogRequest) => void;
   showSnackbar: (snackbar: SnackbarRequest) => void;
   onRouteChange?: (route: string | Record<string, unknown>) => void;
+  /** Told about an action that failed when an event ran it (`action-error` on the event bus). */
+  onActionError?: (report: ActionReport) => void;
 }
 
 // React 18 warns about a layout effect during server rendering, where no effect runs at all.
@@ -107,7 +109,7 @@ export function useStoreState(stateStore: DocumentStateStore): Record<string, un
 
 /**
  * The event bus of a mounted document, and the delivery of what its actions ask the host for:
- * a dialog, a snackbar, a route change.
+ * a dialog, a snackbar, a route change. The report of an action that failed goes the same way.
  *
  * The listeners are attached when the bus is made, not in an effect, so nothing an action
  * emits while the document is still mounting is lost. They deliver to the latest feedback, and
@@ -122,6 +124,7 @@ class DocumentEvents {
     this.eventBus.on("dialog", (payload) => this.feedback?.showDialog(payload as DialogRequest));
     this.eventBus.on("snackbar", (payload) => this.feedback?.showSnackbar(payload as SnackbarRequest));
     this.eventBus.on("route-change", (route) => this.feedback?.onRouteChange?.(route as string | Record<string, unknown>));
+    this.eventBus.on("action-error", (report) => this.feedback?.onActionError?.(report as ActionReport));
   }
 
   deliverTo(feedback: DocumentFeedback): void {

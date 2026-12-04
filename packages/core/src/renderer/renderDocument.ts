@@ -180,6 +180,10 @@ export function createRenderContext(document: UIDLDocument, options: RenderOptio
  * or snackbar, since this function returns a static tree with no ongoing subscription. Use
  * `UIDocumentRenderer` instead when a document's dialog/snackbar actions need to visibly do
  * something.
+ *
+ * What the pass throws is thrown to the caller, and nothing is put around the returned tree
+ * to catch what a widget throws later. `UIDocumentRenderer` keeps a failing document from
+ * the page around it.
  */
 let warnedAboutUnresolvedQuery = false;
 

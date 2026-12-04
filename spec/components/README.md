@@ -127,8 +127,9 @@ their DataTable adapters are brought to parity.
 
 Some text is rendered by the runtime itself rather than supplied by a document: the Drawer
 close button, the Dialog close button, pagination controls, empty states, `check` cell text,
-and the accessible names of tables, charts, row-action menus and generated codes. These
-strings come from a message catalog the host selects, not from the document.
+the accessible names of tables, charts, row-action menus and generated codes, and the message
+shown in place of a document that failed while it rendered (`documentError`). These strings
+come from a message catalog the host selects, not from the document.
 
 - `RenderOptions.locale` (a BCP 47 tag) picks a built-in catalog by exact tag, then by primary
   language subtag (`id-ID` -> `id`). Built-in catalogs are `en` (the default) and `id`. A tag

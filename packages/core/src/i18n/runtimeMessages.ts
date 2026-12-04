@@ -65,6 +65,8 @@ export interface RuntimeMessages {
   optionsEmpty: string;
   /** Compiler-emitted lookup placeholder. Placeholder: `{label}`. */
   selectPlaceholder: string;
+  /** Shown in place of a document that failed while it rendered. */
+  documentError: string;
 }
 
 export type RuntimeMessageKey = keyof RuntimeMessages;
@@ -103,6 +105,7 @@ export const runtimeMessagesEn: Readonly<RuntimeMessages> = Object.freeze({
   optionsLoadFailed: "Failed to load options",
   optionsEmpty: "No options",
   selectPlaceholder: "Select {label}",
+  documentError: "This content could not be displayed.",
 });
 
 /** Indonesian. */
@@ -139,6 +142,7 @@ export const runtimeMessagesId: Readonly<RuntimeMessages> = Object.freeze({
   optionsLoadFailed: "Gagal memuat pilihan",
   optionsEmpty: "Tidak ada pilihan",
   selectPlaceholder: "Pilih {label}",
+  documentError: "Konten ini tidak dapat ditampilkan.",
 });
 
 /**
