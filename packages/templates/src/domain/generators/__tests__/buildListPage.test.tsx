@@ -269,6 +269,37 @@ describe("Query Parameter Synchronization", () => {
     expect(parsed.filter_customer).toBe("PT");
   });
 
+  it("parseListQueryParams leaves out a page, page size or sort the list cannot honour", () => {
+    expect(parseListQueryParams("page=-5&pageSize=0&sort=-passwordHash", SAMPLE_INVOICE_META)).toEqual({});
+    expect(parseListQueryParams("page=2&pageSize=-1&sort=customer", SAMPLE_INVOICE_META)).toEqual({
+      page: 2,
+      pageSize: -1,
+      sortField: "customer",
+      sortDir: "asc",
+    });
+  });
+
+  it("shows the rows of the first page when the URL asks for page 0 of 0 rows", async () => {
+    const doc = buildListPage(SAMPLE_INVOICE_META, {
+      company: "shoe-company",
+      initialState: parseListQueryParams("page=0&pageSize=0", SAMPLE_INVOICE_META),
+    });
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    const store = createDocumentState(doc.state).getState();
+
+    render(
+      <UIDocumentRenderer
+        document={doc}
+        dataSources={doc.dataSources}
+        dataAdapter={adapter}
+        stateStore={store}
+      />,
+    );
+
+    await waitFor(() => expect(store.getValue("$data.rows.status")).toBe("success"));
+    expect(store.getValue("$data.rows.rows")).toHaveLength(4);
+  });
+
   it("serializeListQueryParams serializes state to URLSearchParams omitting defaults", () => {
     const state = {
       page: 2,

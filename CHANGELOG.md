@@ -77,9 +77,22 @@ All notable changes to this project are documented here. The format follows
   `renderUIDocument` still throws to its caller.
 - An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
   (`nodeId`), as the other semantic issues do.
+- A change of `session` fetches again only the `$query` data sources whose query reads it
+  (ADR-0018). Every source used to be fetched again for every new `session` object. A host
+  whose data depends on the session in a way no query shows, such as the headers of its
+  adapter, passes another adapter or a new `dataRefreshToken` when the session changes.
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
   development and production builds. It used to bundle a consumer without rendering it.
+- Without the capabilities of the host, `parseListQueryParams` sorts a list only by one of its
+  columns or by its default sort field. A link that sorts by another field opens the list in
+  its default order; a host that allows more names them in the `sortableFields` of the
+  collection and passes `{ hostCapabilities }`.
+- `binding.schema.json` rejects `__proto__`, `constructor` and `prototype` as a segment of a
+  path (ADR-0013), as `validateUidlSemantic` does with `RESERVED_PATH_SEGMENT`. It admitted
+  them, so a consumer that checked a binding or an expression with the schemas alone accepted
+  `state.__proto__.x`. Only the whole segment is reserved: `state.constructorName` stays
+  valid.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -147,6 +160,62 @@ All notable changes to this project are documented here. The format follows
   is now an action of its own: one that fails is reported on the event bus as `action-error`
   and to the `onError` of `UIDocumentRenderer` (ADR-0017), and the action before it stays
   what it was.
+- Let only the latest run of a `$query` data source write (ADR-0018). An answer that arrived
+  after a newer run of the same source was written over it, so an older request that answered
+  last put back the older rows; a `query` action and the renderer's own fetch of the source
+  both wrote. A run the renderer aborted was written as a failure unless the adapter rejected
+  it with an `AbortError`: with `HttpAdapter` the source showed the error `HTTP request was
+  aborted` (`network`) after every abort, also when the document was unmounted during a
+  request. A new run of a source now aborts the request of the older run in the same store,
+  whoever started either, and a run that is replaced or cancelled writes nothing more. A
+  `query` action whose run is replaced answers as the newer run ends. An `AbortError` that
+  nobody asked for is written as a failure instead of leaving the source `loading`. A run no
+  longer leaves a listener on the signal its caller passed: `InMemoryAdapter` added one for
+  every query that has a latency and never removed it.
+- Fetch a `$query` data source again only when its own resolved query changes, as
+  `queries.md` says (ADR-0018). When the query of one source changed, `UIDocumentRenderer`
+  aborted the requests of every source and fetched them all again. A new `session` or
+  `dataSources` object fetched every source again even when it held the same, so a host that
+  renders again on every write of the store and passes `session={{ ... }}` fetched without
+  end: every fetch wrote `loading`, the host rendered, and the new object started the next
+  fetch. A test counts 93 requests where 3 are needed. A new adapter, a new store and a new
+  `dataRefreshToken` still fetch every source again.
+- Read from the URL of a list only what the list offers (`parseListQueryParams`). A page or
+  page size written as `0`, `-5`, `2.5`, `1e3` or `Infinity`, and any field as the sort, were
+  taken as written: `page=0&pageSize=0` opened a list of four records with no rows, and
+  `sort=-passwordHash` reached the query of the host. Such a parameter is now left out, and
+  the list's own default stands. A page is a whole number from 1 up, and a page size one from
+  1 up, or -1 for every row, as the page bar offers. The function takes the capabilities of
+  the host as a third argument, `{ hostCapabilities }`: a page size above
+  `limits.maxPageSize` comes down to it, and the `sortableFields` of the list's collection in
+  `queries` are the only fields that sort it. The parser of the demo console reads URLs the
+  same way.
+- Keep every change made in `Editor`. Its store kept a map of the nodes beside the tree of the
+  document, and the map fell out of step with the tree: adding a sibling after an edit,
+  deleting one, or editing the parent took the edit back. Dragging a node in the layer tree
+  onto a node under it took the node and all it held out of the document. The map is now
+  built from the document after every change, a move into the node's own subtree changes
+  nothing, and a change copies only the nodes on its path. An editor opened without a
+  document adds widgets to its root (its map started empty, so nothing could be added),
+  `addChild` puts the child at the index it is given, and deleting a node forgets what was
+  under it and moves a selection from there to the parent.
+- Make `expression.schema.json` accept the expressions of `spec/semantics/expressions.md`,
+  and only those. It rejected every expression: its root allowed no plain value and no key
+  at all (`additionalProperties: false` with no `properties` beside it), and the legacy
+  shapes `==`, `!=`, `and` and `or` had the same flaw, so a consumer that validated with it
+  could not accept one condition of a shipped document. It let through what the grammar does
+  not define: a canonical `op` without its operands or with a key it does not read, such as
+  `{"op": "not", "value": ...}`, a `path` that names no render scope, and a `sum` or `avg`
+  without a `field`. Each node of the grammar is now one shape with the keys it needs and no
+  other. `validate:spec` checks every visibility condition and `$expr` of the shipped
+  documents, and the input of every `expression` and `condition` conformance case, against
+  it.
+- Mark a conformance case whose input is deliberately outside the grammar with
+  `"malformed": true`, a new optional field of `conformance-case.schema.json`.
+  `validate:spec` fails when `expression.schema.json` accepts such an input, or rejects the
+  input of any other `expression` or `condition` case. `condition-operands-not-a-list` is
+  marked. `condition-not` wrote its operand under `value`, which `not` does not read, so the
+  case negated a missing operand; it now writes `v`, as the grammar does.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

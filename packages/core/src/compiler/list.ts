@@ -494,27 +494,45 @@ export function compileListPage(
 
 // URL query helpers — pure, testable, company-agnostic
 
+/** The page size the page bar offers for every row of the result. */
+const EVERY_ROW = -1;
+
+/**
+ * Reads the URL of a list into the state the list starts from (`initialState` of
+ * `compileListPage`). Whoever holds a link writes its URL, so the list takes from it only what
+ * the list itself offers, within what the host allows. A parameter it cannot honour is left
+ * out, and the list's own default stands:
+ *
+ * - `page` is a whole number from 1 up.
+ * - `pageSize`, or `limit`, is a whole number from 1 up, or -1 for every row, as the page bar
+ *   offers. Above `hostCapabilities.limits.maxPageSize`, a size and a request for every row
+ *   come down to that maximum.
+ * - `sort` names a field, with a leading `-` to sort descending. When `hostCapabilities.queries`
+ *   names the `sortableFields` of the list's collection, only those sort the list; otherwise
+ *   its columns and its default sort field do.
+ * - `q`, or `search`, and the filters of the list are taken as written.
+ */
 export function parseListQueryParams(
   searchParams: URLSearchParams | string,
-  meta: ListPageMeta,
+  meta: Pick<ListPageMeta, "name" | "columns" | "filters" | "defaultSort">,
+  options: { hostCapabilities?: HostCapabilities } = {},
 ): Record<string, unknown> {
   const params = typeof searchParams === "string" ? new URLSearchParams(searchParams) : searchParams;
   const state: Record<string, unknown> = {};
 
-  const page = params.get("page");
-  if (page && !isNaN(Number(page))) state.page = Number(page);
+  const page = wholeNumber(params.get("page"));
+  if (page !== undefined && page >= 1) state.page = page;
 
-  const pageSize = params.get("pageSize") || params.get("limit");
-  if (pageSize && !isNaN(Number(pageSize))) state.pageSize = Number(pageSize);
+  const pageSize = pageSizeOf(params.get("pageSize") || params.get("limit"), options.hostCapabilities);
+  if (pageSize !== undefined) state.pageSize = pageSize;
 
   const sort = params.get("sort");
   if (sort) {
-    if (sort.startsWith("-")) {
-      state.sortField = sort.slice(1);
-      state.sortDir = "desc";
-    } else {
-      state.sortField = sort;
-      state.sortDir = "asc";
+    const descending = sort.startsWith("-");
+    const field = descending ? sort.slice(1) : sort;
+    if (sortableFields(meta, options.hostCapabilities).has(field)) {
+      state.sortField = field;
+      state.sortDir = descending ? "desc" : "asc";
     }
   }
 
@@ -527,6 +545,30 @@ export function parseListQueryParams(
   }
 
   return state;
+}
+
+/** A whole number written in decimal digits, with an optional leading `-`, that a number holds exactly. */
+function wholeNumber(text: string | null): number | undefined {
+  if (text === null || !/^-?\d+$/.test(text)) return undefined;
+  const value = Number(text);
+  return Number.isSafeInteger(value) ? value : undefined;
+}
+
+function pageSizeOf(text: string | null, hostCapabilities: HostCapabilities | undefined): number | undefined {
+  const size = wholeNumber(text);
+  if (size === undefined || (size < 1 && size !== EVERY_ROW)) return undefined;
+  const maxPageSize = hostCapabilities?.limits?.maxPageSize;
+  if (maxPageSize === undefined) return size;
+  return size === EVERY_ROW || size > maxPageSize ? maxPageSize : size;
+}
+
+function sortableFields(
+  meta: Pick<ListPageMeta, "name" | "columns" | "defaultSort">,
+  hostCapabilities: HostCapabilities | undefined,
+): ReadonlySet<string> {
+  const allowed = hostCapabilities?.queries?.find((query) => query.collection === meta.name)?.sortableFields;
+  if (allowed) return new Set(allowed);
+  return new Set([...meta.columns.map((column) => column.field), meta.defaultSort.field]);
 }
 
 export function serializeListQueryParams(

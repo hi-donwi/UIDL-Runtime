@@ -65,7 +65,10 @@ partial or `undefined` list.
 2. **Running is the runtime's job; triggering is declarative.** The reference renderer
    re-runs a `$query` when its **resolved** query changes (it diffs
    `serializeResolvedQueries` per name), and a document can request a run explicitly
-   with the `query` action on a named source (`actions.md`).
+   with the `query` action on a named source (`actions.md`). Only the source whose
+   resolved query changed runs again: a host object that holds the same `session` or
+   data sources is no change. A new adapter, a new state store or a new
+   `dataRefreshToken` runs every source again.
 3. **A missing/loading dataset displays as empty, errors are data.** Bindings see the
    display rows (`[]` until resolved) and the envelope (`status`, `error.code`), so a
    template branches with `visibility.condition` on `state.$data.<name>.status` rather
@@ -79,8 +82,14 @@ partial or `undefined` list.
 A failed fetch writes `status: "error"` and `error: {code, message}` (normalized
 `DataError` shape, so in-memory and HTTP adapters behave identically) and publishes
 **no partial rows** — the display surface keeps its previous rows, and a frame never
-shows a wrong total. A superseded run (an `AbortError` from a newer trigger) is not a
-failure: it settles silently and the newer run's result stands.
+shows a wrong total.
+
+Only the latest run of a source writes (ADR-0018). A new run of a source replaces the run of
+that source still waiting in the same state store, whoever started it: the older request is
+aborted, and an answer it gets anyway is dropped. A run that is replaced, or cancelled by its
+caller, is not a failure, whatever the adapter rejects it with: it writes nothing more, and
+the newer run's result stands. A rejection the runtime did not cause, an `AbortError`
+included, is a failure.
 
 ## Conformance boundary
 

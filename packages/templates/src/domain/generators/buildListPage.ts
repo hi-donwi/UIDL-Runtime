@@ -15,6 +15,7 @@
  *   - URL query parameter synchronization helpers (`parseListQueryParams` & `serializeListQueryParams`)
  */
 
+import { parseListQueryParams as parseListUrl } from "~/compiler/list";
 import type { UIDLDocument, UIDLNode } from "~/types";
 import type { Language } from "~/utils/i18n";
 import type { DoctypeMeta, ListViewColumn, ListViewSummary } from "../doctypes/types";
@@ -479,43 +480,16 @@ export function buildListPage(metaInput: DoctypeMeta, options: BuildListPageOpti
 
 /**
  * Parses query parameters from a URL or query string into a state object suitable
- * for `initialState` in `buildListPage`.
+ * for `initialState` in `buildListPage`. Read as the list recipe of the core reads them: a
+ * page, page size or sort field the list cannot honour is left out, and the list's own
+ * default stands.
  */
 export function parseListQueryParams(
   searchParams: URLSearchParams | string,
   meta: DoctypeMeta,
 ): Record<string, unknown> {
-  const params = typeof searchParams === "string" ? new URLSearchParams(searchParams) : searchParams;
-  const state: Record<string, unknown> = {};
-
-  const page = params.get("page");
-  if (page && !isNaN(Number(page))) state.page = Number(page);
-
-  const pageSize = params.get("pageSize") || params.get("limit");
-  if (pageSize && !isNaN(Number(pageSize))) state.pageSize = Number(pageSize);
-
-  const sort = params.get("sort");
-  if (sort) {
-    if (sort.startsWith("-")) {
-      state.sortField = sort.slice(1);
-      state.sortDir = "desc";
-    } else {
-      state.sortField = sort;
-      state.sortDir = "asc";
-    }
-  }
-
-  const q = params.get("q") || params.get("search");
-  if (q) state.search = q;
-
-  for (const filter of meta.listView.filters ?? []) {
-    const val = params.get(filter.field) ?? params.get(`filter_${filter.field}`);
-    if (val !== null && val !== undefined) {
-      state[`filter_${filter.field}`] = val;
-    }
-  }
-
-  return state;
+  const { columns, filters, defaultSort } = meta.listView;
+  return parseListUrl(searchParams, { name: meta.name, columns, filters, defaultSort });
 }
 
 /**

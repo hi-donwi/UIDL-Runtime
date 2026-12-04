@@ -35,7 +35,9 @@ conformance/
   executes them with the reference runtime.
 - `node scripts/validate-spec.mjs`: validates every `*.schema.json` against itself,
   validates the 25 real shipped documents against `document.schema.json`, validates
-  every conformance case against the case schema, and validates every theme under
+  every conformance case against the case schema, checks every expression against
+  `expression.schema.json` (each visibility condition and `$expr` of those documents,
+  and the input of each expression and condition case), and validates every theme under
   `themes/` against `theme.schema.json`.
 - `npx vitest run packages/core/src/theme`: guards that `themes/*.json` still mirrors
   the TypeScript presets; regenerate deliberately with `pnpm export:themes` after
@@ -81,3 +83,7 @@ conformance/
 - `input` is an expression tree (for `expression`/`condition`), a `{"$bind": "<path>"}`
   leaf (for `binding`), an action (for `action`), a full UIDLDocument (for `render`),
   or a `{key, config}` dataSource entry (for `data`).
+- The input of an `expression` or `condition` case validates against
+  `expression.schema.json`. A case whose input is deliberately outside the grammar of
+  `expressions.md`, to show that the runtime still evaluates it as `expected` says, carries
+  `"malformed": true`, and the schema must reject that input. `validate-spec.mjs` checks both.
