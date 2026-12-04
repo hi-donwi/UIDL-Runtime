@@ -161,11 +161,14 @@ All notable changes to this project are documented here. The format follows
   `node_modules` with the root entry, unless the app has loaded it already. On a laptop that
   adds about 13 ms for the ES entry and 18 ms for the CommonJS one, once per process.
   `uidl-runtime/recipes` does not load zod.
-- The development toolchain is on the latest release of its major version: ESLint 10.16.0,
-  typescript-eslint 8.74.0, `globals` 17.15.0 and `eslint-plugin-react-refresh` 0.5.8. Lint
-  reports what it reported before. The tests run on React 19.3.1, with `@types/react` 19.3.3,
-  `@types/react-dom` 19.3.0 and `@testing-library/react` 16.3.3; the peer range is still React
-  18 and 19. The published package does not change.
+- The development toolchain is on the latest release of each major version. The published
+  package does not change.
+  - Lint: ESLint 10.16.0, typescript-eslint 8.74.0, `globals` 17.15.0 and
+    `eslint-plugin-react-refresh` 0.5.8. Lint reports what it reported before.
+  - Tests: React 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0,
+    `@testing-library/react` 16.3.3 and `@testing-library/user-event` 14.6.14. The peer range
+    is still React 18 and 19.
+  - Scripts: `tsx` 4.23.15 and `@types/node` 26.6.11.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
