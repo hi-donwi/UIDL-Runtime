@@ -1,6 +1,6 @@
 # ADR-0019: A mounted document renders a node again only when what it shows changes
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

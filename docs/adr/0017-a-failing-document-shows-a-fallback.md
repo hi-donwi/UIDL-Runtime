@@ -1,6 +1,6 @@
 # ADR-0017: A document that fails shows a fallback and tells its host
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

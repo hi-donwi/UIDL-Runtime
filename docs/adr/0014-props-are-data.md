@@ -1,6 +1,6 @@
 # ADR-0014: Props are data, and the renderer holds back what is not
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

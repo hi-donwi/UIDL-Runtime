@@ -1,6 +1,6 @@
 # ADR-0013: Reserve prototype keys in paths and guard every state path an action writes
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

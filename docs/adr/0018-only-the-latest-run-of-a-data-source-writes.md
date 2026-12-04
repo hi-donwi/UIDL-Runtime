@@ -1,6 +1,6 @@
 # ADR-0018: A data source runs again when its query changes, and only its latest run writes
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 
