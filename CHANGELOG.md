@@ -161,6 +161,23 @@ All notable changes to this project are documented here. The format follows
   `node_modules` with the root entry, unless the app has loaded it already. On a laptop that
   adds about 13 ms for the ES entry and 18 ms for the CommonJS one, once per process.
   `uidl-runtime/recipes` does not load zod.
+- The development toolchain is on the latest release of each major version. Of the published
+  package, only `dist/style.css` changes, as listed under CSS.
+  - Lint: ESLint 10.16.0, typescript-eslint 8.74.0, `globals` 17.15.0 and
+    `eslint-plugin-react-refresh` 0.5.8. Lint reports what it reported before.
+  - Tests: React 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0,
+    `@testing-library/react` 16.3.3 and `@testing-library/user-event` 14.6.14. The peer range
+    is still React 18 and 19.
+  - Scripts: `tsx` 4.23.15 and `@types/node` 26.6.11.
+  - CSS: Tailwind 4.3.5 (`tailwindcss`, `@tailwindcss/cli` and `@tailwindcss/vite`), with
+    lightningcss 1.33.0. In `dist/style.css`:
+    - Tailwind's fallback for browsers without `@property` no longer applies in the Safari
+      versions that dropped `margin-trim: inline`. Its `@supports` test now checks
+      `margin-trim: block` (tailwindlabs/tailwindcss#20569).
+    - An empty `var()` fallback keeps a space, as in `var(--tw-backdrop-blur, )`
+      (tailwindlabs/tailwindcss#20373).
+    - `rounded-full` is `2147483647px` instead of `3.40282e38px`. A radius is scaled down to
+      fit its box, so the corners are the same.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -288,6 +305,10 @@ All notable changes to this project are documented here. The format follows
   `name`, else its position, so two rows with the same `id`, or a row with `id` `1` and a row
   without an `id` in position 1, shared a key: React warned, and could keep the state of one
   row for the other or show a row twice. A repeated key now takes a suffix.
+- Patched the transitive audit findings of the development toolchain, both through ESLint:
+  `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m) and `minimatch` 11.0.1 (GHSA-cf2h-pxjq-68xw,
+  GHSA-c859-jr93-m5j4). The overrides now resolve `cross-spawn` 7.1.2 and `minimatch` 11.0.10,
+  and `pnpm audit` reports nothing. The published package uses neither.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
