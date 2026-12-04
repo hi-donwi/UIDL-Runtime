@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
 ### Added
 - Add `ActionInterpreter.updateContext`, which replaces the host's side of an interpreter's
   context (session, route, data, handlers, data sources and `api` limits) and keeps its event
@@ -614,7 +616,9 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.15...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...v0.2.0
+[0.1.18]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.17...v0.1.18
 [0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.12...v0.1.13
