@@ -66,7 +66,7 @@
       "drawer": [
         { "id": "filter-drawer", "type": "Drawer", "props": { "open": { "$bind": "state.overlays.filters" }, "title": "Dashboard Filters" }, "events": { "onClose": [{ "setState": { "path": "overlays.filters", "value": false } }] }, "children": [
           { "id": "filter-region", "type": "TextField", "props": { "label": "Region", "value": "All Regions", "readOnly": true } },
-          { "id": "filter-enterprise", "type": "Checkbox", "props": { "label": "Enterprise only", "checked": false, "readOnly": true } }
+          { "id": "filter-enterprise", "type": "Checkbox", "props": { "label": "Enterprise only", "checked": false, "disabled": true } }
         ] }
       ]
     }
