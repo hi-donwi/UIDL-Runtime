@@ -1,6 +1,6 @@
 # ADR-0015: A mounted document keeps one event bus, one interpreter and its own state
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

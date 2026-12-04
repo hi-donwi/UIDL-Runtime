@@ -1,6 +1,6 @@
 # ADR-0021: An app bundles only the modules it uses
 
-* **Status:** Proposed (2026-12-04)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

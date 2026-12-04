@@ -1,6 +1,6 @@
 # ADR-0016: A state write copies along its path and changes nothing in place
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 

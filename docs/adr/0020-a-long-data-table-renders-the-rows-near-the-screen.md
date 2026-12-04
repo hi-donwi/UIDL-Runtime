@@ -1,6 +1,6 @@
 # ADR-0020: A long DataTable renders the rows near the screen
 
-* **Status:** Proposed (2026-12-03)
+* **Status:** Accepted (2026-12-04)
 * **Deciders:** Project maintainers
 * **Project:** uidl-runtime
 
