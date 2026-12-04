@@ -181,11 +181,12 @@ All notable changes to this project are documented here. The format follows
       (tailwindlabs/tailwindcss#20373).
     - `rounded-full` is `2147483647px` instead of `3.40282e38px`. A radius is scaled down to
       fit its box, so the corners are the same.
-- CI runs the package smoke on every pull request and every push to `main`, right after the
-  build. The packed package must bundle each use case within its budget, load
-  `uidl-runtime/recipes` with nothing else installed, and mount a document on the oldest and
-  the newest release of React 18 and of React 19. Only the release workflow ran it before, so
-  a package that failed it was caught only when a release was staged.
+- CI runs the package smoke on every pull request and every push to `main`, on the oldest
+  release of each Node line that `engines` admits: 22.23.4, 24.22.1 and 26.12.1. The packed
+  package must bundle each use case within its budget, load `uidl-runtime/recipes` with nothing
+  else installed, and mount a document on the oldest and the newest release of React 18 and of
+  React 19. Only the release workflow ran it before, on Node 24 alone, so a package that failed
+  it was caught only when a release was staged.
 - The catalog build refuses a document that the strict semantic validator reports, such as a
   node type the default registry does not hold. It checked the document schema alone, which
   accepts any type, so four of the nine gallery entries shipped with nodes the renderer leaves
