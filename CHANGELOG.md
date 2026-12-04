@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- `smoke:package` mounts a document from the packed tarball under the oldest and the newest
+  React release of each major in the peer range, through the ESM and CommonJS entries, in
+  development and production builds. It used to bundle a consumer without rendering it.
+
+### Fixed
+- Render under React 18 again. The published bundle carried its own copy of React 19's
+  `react/jsx-runtime`, so 0.1.18 threw on the first render under React 18 (`Cannot read
+  properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
+  their subpaths are now left to the consumer.
+
 ## [0.1.18] - 2026-11-29
 
 ### Added

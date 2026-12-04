@@ -362,7 +362,7 @@ package` workflow with the released version.
 | `pnpm run test:reference:visual` | Playwright visual baseline tests |
 | `pnpm run test:reference:update` | Regenerate reviewed visual baselines |
 | `pnpm run test:reference:http` | Playwright acceptance tests over HTTP |
-| `pnpm run smoke:package` | Pack and consume the public npm artifact |
+| `pnpm run smoke:package` | Pack the public npm artifact, bundle a consumer, and mount a document on every React major in the peer range |
 | `pnpm run validate:examples` | Validate the example UIDL documents |
 | `pnpm run validate:spec` | Validate the UIDL specification schemas |
 
