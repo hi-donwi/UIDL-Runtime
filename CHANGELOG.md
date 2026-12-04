@@ -8,6 +8,23 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The package is built with Vite 8, which bundles with Rolldown and transforms and minifies with
+  Oxc, where Vite 6 used Rollup and esbuild; `vite-plugin-dts` 5 writes the declarations. What
+  the package exports, its declarations and the syntax it uses stay as they were:
+  - Every JavaScript file still parses as ES2020. The build names Vite 6's default target,
+    Chrome 87, Edge 88, Firefox 78 and Safari 14: under Vite 8's default (Chrome 111, Edge 111,
+    Firefox 114, Safari 16.4), 20 files would have used later syntax, class fields and logical
+    assignment among it.
+  - The ES build is 14% smaller, 529,895 bytes in place of 618,597: it keeps fewer comments, and
+    its code is 8% shorter. Four helper modules under `dist/_virtual/` lower class fields, where
+    esbuild inlined a shorter helper in each file, so an app that imports only the state store
+    bundles about 0.5 kB more. `actions/`, `editor/` and `presentation/` each gain the
+    `index.mjs` that re-exports their modules.
+  - In the CommonJS build, the code the two entries share moves from `recipes.js`, which
+    `uidl-runtime.js` required, into a chunk of its own that both require.
+  - The declarations differ only in the quotes of `import('react')`. The entry files
+    `uidl-runtime.mjs`, `recipes.mjs` and `recipes.js` hold only imports and exports, and come
+    without a source map.
 - The development toolchain moves to the next major release of each tool. None of these
   changes the published package.
   - Tests: jsdom 31.0.1, which parses CSS and matches selectors with an engine of its own
@@ -19,6 +36,11 @@ All notable changes to this project are documented here. The format follows
     Vitest 5. Vitest 5 clears the calls every mock has recorded before each test, fails a test
     that does not await an asynchronous assertion, and throws for a `vi.mock` call outside a
     module's top level. The suite passes unchanged.
+  - Apps and tests: Vite 8.4.1 and `@vitejs/plugin-react` 6.3.1. The reference and
+    workspace-control apps build with them, and Vitest transforms the tests with them.
+  - The bundle budget check bundles each case with Vite 8, so with Rolldown where it used Rollup,
+    and with esbuild 0.28.2, which the repository now names as a dev dependency of its own:
+    Vite 8 takes esbuild only as an optional peer.
 
 ## [0.2.0] - 2026-12-04
 
