@@ -319,6 +319,11 @@ All notable changes to this project are documented here. The format follows
   holds the constant to `package.json`, so a release that changes the one changes the other. A
   host that stored or compared the old value sees the version go down, from `1.1.0` to the
   `0.x` of the package.
+- Render the help desk console in the gallery (`helpdesk-console`, English and Indonesian). It
+  was written with a `Card` type, a `text` prop on `Text` and colour names the runtime does not
+  have, so the page showed only its two buttons and reported each card as an unknown node. It
+  now uses `Column`, `GridView`, `Chart` and `DataTable` and the theme's colour tokens, with the
+  same texts and data.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
