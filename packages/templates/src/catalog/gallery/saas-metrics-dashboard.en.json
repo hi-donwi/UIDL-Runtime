@@ -9,6 +9,58 @@
     "conversionRate": "4.8%",
     "churnRate": "0.8%"
   },
+  "dataSources": {
+    "monthlyRevenue": [
+      {
+        "month": "Jan",
+        "revenue": 61800
+      },
+      {
+        "month": "Feb",
+        "revenue": 65300
+      },
+      {
+        "month": "Mar",
+        "revenue": 69900
+      },
+      {
+        "month": "Apr",
+        "revenue": 73400
+      },
+      {
+        "month": "May",
+        "revenue": 78100
+      },
+      {
+        "month": "Jun",
+        "revenue": 82600
+      },
+      {
+        "month": "Jul",
+        "revenue": 86900
+      },
+      {
+        "month": "Aug",
+        "revenue": 91200
+      },
+      {
+        "month": "Sep",
+        "revenue": 95800
+      },
+      {
+        "month": "Oct",
+        "revenue": 100300
+      },
+      {
+        "month": "Nov",
+        "revenue": 105400
+      },
+      {
+        "month": "Dec",
+        "revenue": 124592
+      }
+    ]
+  },
   "root": {
     "id": "root_container",
     "type": "Container",
@@ -361,35 +413,14 @@
                 }
               },
               {
-                "id": "chart_mock",
-                "type": "Container",
+                "id": "revenue_chart",
+                "type": "Chart",
                 "props": {
-                  "style": {
-                    "height": "16rem"
-                  }
-                },
-                "style": {
-                  "display": "flex",
-                  "alignItems": "center",
-                  "justifyContent": "center",
-                  "borderWidth": "border",
-                  "borderColor": "{primitives.color.border}",
-                  "borderRadius": "{primitives.radius.lg}",
-                  "background": "{primitives.color.surface-container}"
-                },
-                "children": [
-                  {
-                    "id": "chart_text",
-                    "type": "Text",
-                    "props": {
-                      "value": "Interactive Chart Visualization Active"
-                    },
-                    "style": {
-                      "fontSize": "text-sm",
-                      "color": "{primitives.color.primary}"
-                    }
-                  }
-                ]
+                  "chartType": "area",
+                  "dataSource": "monthlyRevenue",
+                  "xKey": "month",
+                  "yKey": "revenue"
+                }
               }
             ]
           },

@@ -41,7 +41,7 @@ Flutter (pub.dev):
 
 ```yaml
 dependencies:
-  uidl_flutter: ^0.1.4
+  uidl_flutter: ^0.3.0
 ```
 
 https://pub.dev/packages/uidl_flutter
@@ -89,7 +89,7 @@ UIDL provides native runtimes across web, mobile, and server platforms sharing t
 |---|---|---|---|
 | **Web / React** | `packages/core` | TypeScript 5.6, React 18/19 | `npm install uidl-runtime` |
 | **Android Native** | `runtime-android/` | Kotlin 2.1, Java 21, Maven | `dev.uidl:uidl-android:1.0.0-SNAPSHOT` |
-| **Flutter Native** | `runtime-flutter/` | Dart 3.11, Flutter stable | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.1.4` on pub.dev |
+| **Flutter Native** | `runtime-flutter/` | Dart 3.11, Flutter stable | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.3.0` on pub.dev |
 | **Server Generator** | `server/uidl-generator/` | Java 21, Jackson, Maven | `dev.uidl:uidl-generator:1.0.0-SNAPSHOT` |
 | **Quarkus Server** | `server/uidl-server/` | Java 21, Quarkus 3.x, RESTEasy | Microservice executable |
 | **Companion App** | `apps/workspace-control/` | React 19, Vite, Tailwind v4 | Live workspace control desk |
@@ -258,7 +258,7 @@ val result = ExpressionEvaluator.evaluate(document.root.props["visible"], contex
 
 ```yaml
 dependencies:
-  uidl_flutter: ^0.1.4
+  uidl_flutter: ^0.3.0
 ```
 
 ```dart
@@ -453,7 +453,7 @@ uidl-runtime/
 
 `packages/core`, `packages/templates`, `apps/reference`, and `apps/workspace-control` are npm workspaces. The
 published npm artifact is [`uidl-runtime`](https://www.npmjs.com/package/uidl-runtime) (with `style.css`). The
-Flutter runtime is published separately as [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `0.1.4` on
+Flutter runtime is published separately as [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `0.3.0` on
 pub.dev. Android and Java artifacts remain SNAPSHOT libraries in this repository.
 
 
