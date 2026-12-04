@@ -366,6 +366,12 @@ All notable changes to this project are documented here. The format follows
   Colours and radii are now theme tokens, and CSS that `StyleIntent` has no field for is in
   `props.style`. A test fails when a shipped document uses a `style` key that `StyleIntent`
   does not have, or a class that the stylesheet does not have.
+- Label each y tick of the bar and line charts apart from its neighbours. The default labels
+  rounded every tick to a whole number of its unit, so on an axis with a tick every 500, both
+  1500 and 2000 read "2 K", and the order volume axis of the `omnichannel-dist-console` example
+  read "1 K" twice. A default label now keeps the decimals that put it within a tenth of a step
+  of its tick ("1.5 K"); a `formatY` from the host is called as before. `prefixFormat` takes
+  that step as an optional second argument, and without it rounds as it did.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

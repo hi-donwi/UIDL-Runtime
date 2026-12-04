@@ -39,6 +39,10 @@ export interface ChartGeometryProps {
   extendGridX?: number;
   yMin?: number | null;
   yMax?: number | null;
+  /**
+   * The y labels. The default is prefixFormat given the distance between two ticks, which keeps
+   * the decimals that tell them apart: "1.5 K" between "1 K" and "2 K".
+   */
   formatY?: (value: number) => string;
   formatX?: (value: string) => string;
   drawXGrid?: boolean;
@@ -107,6 +111,7 @@ function useChartScale({
     const yScalerLocation = (i: number) =>
       ((yLabelDivisions - i) * (viewBoxHeight - padding * 2 - bottom)) / yLabelDivisions + padding;
     const yScalerValue = (i: number) => (i * (hMax - hMin)) / yLabelDivisions + hMin;
+    const yStep = (hMax - hMin) / yLabelDivisions;
 
     const l = padding + left;
     const r = viewBoxWidth - padding;
@@ -116,7 +121,7 @@ function useChartScale({
       .map((y) => `M ${gridLeft} ${y} H ${gridRight}`)
       .join(" ");
 
-    return { viewBoxWidth, padding, count, xs, ys, xy, zeroY, yScalerLocation, yScalerValue, xGrid, gridLeft, gridRight };
+    return { viewBoxWidth, padding, count, xs, ys, xy, zeroY, yScalerLocation, yScalerValue, yStep, xGrid, gridLeft, gridRight };
   }, [points, viewBoxHeight, aspectRatio, axisPadding, pointsPadding, left, bottom, yLabelDivisions, extendGridX, yMin, yMax]);
 }
 
@@ -157,7 +162,7 @@ export function MeridianBarChart({
   skipXLabel = 1,
   yMin = null,
   yMax = null,
-  formatY = prefixFormat,
+  formatY,
   formatX = (value) => value,
   drawXGrid = true,
   drawLabels = true,
@@ -178,6 +183,7 @@ export function MeridianBarChart({
     yMin,
     yMax,
   });
+  const labelY = formatY ?? ((value: number) => prefixFormat(value, scale.yStep));
 
   const seriesCount = points.length;
   const rects = scale.xy.flatMap(([x, seriesYs], xi) =>
@@ -244,7 +250,7 @@ export function MeridianBarChart({
               x={axisPadding - xLabelOffset + left}
               textAnchor="end"
             >
-              {formatY(scale.yScalerValue(i))}
+              {labelY(scale.yScalerValue(i))}
             </text>
           ))}
 
@@ -304,7 +310,7 @@ export function MeridianLineChart({
   extendGridX = -20,
   yMin = null,
   yMax = null,
-  formatY = prefixFormat,
+  formatY,
   formatX = (value) => value,
   drawXGrid = true,
   drawLabels = true,
@@ -324,6 +330,7 @@ export function MeridianLineChart({
     yMin,
     yMax,
   });
+  const labelY = formatY ?? ((value: number) => prefixFormat(value, scale.yStep));
 
   const gradientId = `meridian-line-grad-${points.length}-${scale.count}`;
   const baseY = viewBoxHeight - scale.padding - bottom;
@@ -371,7 +378,7 @@ export function MeridianLineChart({
               x={axisPadding - xLabelOffset + left}
               textAnchor="end"
             >
-              {formatY(scale.yScalerValue(i))}
+              {labelY(scale.yScalerValue(i))}
             </text>
           ))}
 
