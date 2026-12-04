@@ -167,7 +167,7 @@ export function DataTableRowActions({ actions, presentation, onAction }: DataTab
           event.stopPropagation();
           toggleMenu();
         }}
-        className={cn(ACTION_BUTTON_CLASS, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring")}
+        className={cn(ACTION_BUTTON_CLASS, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500")}
       >
         {triggerLabel}
       </button>

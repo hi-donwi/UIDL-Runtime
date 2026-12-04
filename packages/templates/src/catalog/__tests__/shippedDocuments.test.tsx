@@ -1,16 +1,20 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { UIDocumentRenderer, defaultRegistry, validateUidlSemantic } from "@uidl-runtime/core";
+import { UIDocumentRenderer, createThemeEngine, defaultLightTheme, defaultRegistry, validateUidlSemantic } from "@uidl-runtime/core";
 import type { UIDLDocument, UIDLNode } from "@uidl-runtime/core";
+import { StyleIntentSchema } from "~/schemas/theme";
+import { buildClasses, scratchDirectory, stylesheetSource } from "~/test/shippedStylesheet";
 
 /**
  * Every document this package ships is written in the runtime's vocabulary. The JSON schema
  * accepts any `type` and any prop, so a document can validate and still render as an empty
  * frame: the renderer leaves out a node whose type the registry does not hold, and a widget
- * ignores a prop it does not read. These checks hold each document to the default registry.
+ * ignores a prop it does not read. These checks hold each document to the default registry,
+ * and to the stylesheet the package ships: the renderer drops a `style` key that StyleIntent
+ * does not have, and a class that `uidl-runtime/style.css` does not have does nothing.
  */
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -73,6 +77,51 @@ function undeclaredProps(document: UIDLDocument): string[] {
   return found;
 }
 
+/** The fields of StyleIntent, the only `style` keys the renderer reads. */
+const STYLE_KEYS = new Set(Object.keys(StyleIntentSchema.shape));
+const themeEngine = createThemeEngine(defaultLightTheme);
+
+/**
+ * Style that does nothing: a `style` key that is not a StyleIntent field, and a class that a
+ * node's `style` or `className` comes to and the shipped stylesheet does not have, such as a
+ * hex colour where a theme token belongs. CSS that StyleIntent has no field for goes in
+ * `props.style`, which the renderer sets on the element as it is.
+ */
+function unappliedStyle(document: UIDLDocument, shippedClasses: Set<string>): string[] {
+  const found: string[] = [];
+  const definitions = Object.values(document.definitions ?? {}) as UIDLNode[];
+  const visit = (node: UIDLNode) => {
+    const style = (node.style ?? {}) as Record<string, unknown>;
+    for (const key of Object.keys(style)) {
+      if (!STYLE_KEYS.has(key)) found.push(`${node.id}: style has no field "${key}"`);
+    }
+    const classes = [themeEngine.resolveStyleIntent(style as never), node.props?.className]
+      .filter((value): value is string => typeof value === "string")
+      .flatMap((value) => value.split(/\s+/))
+      .filter(Boolean);
+    for (const name of classes) {
+      if (!shippedClasses.has(name)) found.push(`${node.id}: the stylesheet has no class "${name}"`);
+    }
+    node.children?.forEach(visit);
+    for (const slotNodes of Object.values(node.slots ?? {})) slotNodes.forEach(visit);
+  };
+  visit(document.root);
+  definitions.forEach(visit);
+  return found;
+}
+
+let work = "";
+let shippedClasses = new Set<string>();
+
+beforeAll(() => {
+  work = scratchDirectory("shipped-documents-");
+  shippedClasses = buildClasses(stylesheetSource, join(work, "style.css"));
+}, 180_000);
+
+afterAll(() => {
+  if (work) rmSync(work, { recursive: true, force: true });
+});
+
 describe.each([...shipped])("%s", (_name, path) => {
   const document = JSON.parse(readFileSync(path, "utf8")) as UIDLDocument;
 
@@ -83,6 +132,10 @@ describe.each([...shipped])("%s", (_name, path) => {
 
   it("gives each widget only props that it reads", () => {
     expect(undeclaredProps(document)).toEqual([]);
+  });
+
+  it("uses only style that the runtime applies", () => {
+    expect(unappliedStyle(document, shippedClasses)).toEqual([]);
   });
 
   it("renders every node and reports nothing to onError", () => {

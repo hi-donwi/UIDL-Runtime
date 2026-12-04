@@ -8,13 +8,14 @@
     "docPage": {
       "id": "doc-page-template",
       "type": "Column",
-      "style": { "width": "w-[820px]", "minHeight": "min-h-screen", "padding": "p-10", "backgroundColor": "bg-white", "gap": "gap-6", "shadow": "shadow-lg" },
+      "props": { "style": { "width": "820px" } },
+      "style": { "minHeight": "min-h-screen", "padding": "p-10", "background": "{primitives.color.surface}", "gap": "gap-6", "shadow": "shadow-lg" },
       "slots": { "content": [] }
     },
     "callout": {
       "id": "callout-template",
       "type": "Column",
-      "style": { "padding": "p-5", "borderRadius": "rounded-xl", "backgroundColor": "bg-accent-subtle", "gap": "gap-2" },
+      "style": { "padding": "p-5", "borderRadius": "rounded-xl", "background": "{primitives.color.accent-subtle}", "gap": "gap-2" },
       "slots": { "content": [] }
     }
   },

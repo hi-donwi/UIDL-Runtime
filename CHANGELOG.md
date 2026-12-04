@@ -345,6 +345,33 @@ All notable changes to this project are documented here. The format follows
   stylesheet does not have, so the title and the description were white on a white page. The
   fields now write to `state.form`, the terms are a `Checkbox`, the button sends the form to the
   host command `account.create`, and the colours are the theme's.
+- Ship the 42 classes that the widgets and the recipes use and `uidl-runtime/style.css` did not
+  have. `style.css` generates only the classes it lists, and these were not on the list:
+  `KanbanBoard` lanes stacked at every width, the `DataTable` index column ran into the first
+  column, the row-action menu had no z-index or shadow, the focus rings of the `DataTable` and
+  `Drawer` buttons did not show, and the landing, dashboard, tree, wizard, list and report
+  recipes wrote widths, a grid, corners, a shadow and a heading size that did nothing. A test
+  now builds the stylesheet with the runtime's code as a source and fails on a class that only
+  that build has.
+- Give the focus ring of the `DataTable` row buttons and the row-action trigger a colour.
+  `focus-visible:ring-ring` names a colour the theme does not define, so Tailwind generated
+  nothing for it; it is now `focus-visible:ring-blue-500`, as on the `Drawer` close button.
+- Style the gallery and example documents only with what the runtime applies. 21 of the 33
+  documents the package ships put CSS in `style` keys that `StyleIntent` does not have
+  (`gridTemplateColumns`, `backgroundColor`, `flex`, `textAlign`), which the renderer drops, or
+  wrote hex colours and classes that `uidl-runtime/style.css` does not have; the SaaS metrics
+  dashboard (`saas-metrics-dashboard`) was styled throughout with Tailwind classes the
+  stylesheet does not have. KPI and feature grids were one column, primary buttons and the SaaS
+  dashboard's title and figures were white on a light page, and the slides were not 16:9.
+  Colours and radii are now theme tokens, and CSS that `StyleIntent` has no field for is in
+  `props.style`. A test fails when a shipped document uses a `style` key that `StyleIntent`
+  does not have, or a class that the stylesheet does not have.
+- Label each y tick of the bar and line charts apart from its neighbours. The default labels
+  rounded every tick to a whole number of its unit, so on an axis with a tick every 500, both
+  1500 and 2000 read "2 K", and the order volume axis of the `omnichannel-dist-console` example
+  read "1 K" twice. A default label now keeps the decimals that put it within a tenth of a step
+  of its tick ("1.5 K"); a `formatY` from the host is called as before. `prefixFormat` takes
+  that step as an optional second argument, and without it rounds as it did.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

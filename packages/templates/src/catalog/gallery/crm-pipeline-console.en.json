@@ -161,10 +161,14 @@
       {
         "id": "crm-kpis",
         "type": "GridView",
+        "props": {
+          "style": {
+            "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))"
+          }
+        },
         "style": {
           "display": "grid",
-          "gap": "gap-3",
-          "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))"
+          "gap": "gap-3"
         },
         "children": [
           {

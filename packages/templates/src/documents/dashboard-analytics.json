@@ -9,13 +9,13 @@
     "dashboardShell": {
       "id": "dashboard-shell-template",
       "type": "Container",
-      "style": { "display": "flex", "minHeight": "min-h-screen", "backgroundColor": "bg-surface" },
+      "style": { "display": "flex", "minHeight": "min-h-screen", "background": "{primitives.color.background}" },
       "slots": { "sidebar": [], "main": [], "drawer": [] }
     },
     "metricCard": {
       "id": "metric-card-template",
       "type": "Column",
-      "style": { "padding": "p-5", "borderRadius": "rounded-2xl", "borderWidth": "border", "borderColor": "border-border", "backgroundColor": "bg-white", "gap": "gap-2" },
+      "style": { "padding": "p-5", "borderRadius": "{primitives.radius.2xl}", "borderWidth": "border", "borderColor": "border-border", "background": "{primitives.color.surface}", "gap": "gap-2" },
       "slots": { "content": [] }
     }
   },
@@ -28,7 +28,7 @@
         {
           "id": "sidebar",
           "type": "Sidebar",
-          "style": { "width": "w-64", "padding": "p-4", "gap": "gap-2", "borderWidth": "border-r", "borderColor": "border-border", "backgroundColor": "bg-white" },
+          "style": { "width": "w-64", "padding": "p-4", "gap": "gap-2", "borderWidth": "border-r", "borderColor": "border-border", "background": "{primitives.color.surface}" },
           "children": [
             { "id": "dash-brand", "type": "Text", "props": { "value": "InsightOps" }, "style": { "fontWeight": "font-bold", "fontSize": "text-xl" } },
             { "id": "dash-home", "type": "Button", "props": { "label": "Overview" }, "events": { "onClick": [{ "navigate": { "route": "/dashboard" } }] } },
@@ -41,7 +41,8 @@
         {
           "id": "main",
           "type": "Column",
-          "style": { "flex": "flex-1", "gap": "gap-6", "padding": "p-6" },
+          "props": { "style": { "flex": "1 1 0%" } },
+          "style": { "gap": "gap-6", "padding": "p-6" },
           "children": [
             { "id": "navbar", "type": "Navbar", "style": { "justifyContent": "space-between" }, "children": [
               { "id": "dash-title", "type": "Text", "props": { "value": "Analytics Dashboard" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-bold" } },
@@ -51,12 +52,12 @@
               { "id": "date-filter", "type": "Button", "props": { "label": "This Quarter" } },
               { "id": "open-filters", "type": "Button", "props": { "label": "Open Filters" }, "events": { "onClick": [{ "setState": { "path": "overlays.filters", "value": true } }] } }
             ] },
-            { "id": "metrics", "type": "GridView", "style": { "display": "grid", "gridTemplateColumns": "grid-cols-3", "gap": "gap-4" }, "children": [
+            { "id": "metrics", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(3, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
               { "id": "metric-revenue", "type": "Container", "componentId": "metricCard", "slots": { "content": [{ "id": "metric-revenue-label", "type": "Text", "props": { "value": "Revenue" } }, { "id": "metric-revenue-value", "type": "Text", "props": { "value": "$428K" }, "style": { "fontSize": "text-3xl", "fontWeight": "font-bold" } }] } },
               { "id": "metric-conversion", "type": "Container", "componentId": "metricCard", "slots": { "content": [{ "id": "metric-conversion-label", "type": "Text", "props": { "value": "Conversion" } }, { "id": "metric-conversion-value", "type": "Text", "props": { "value": "8.4%" }, "style": { "fontSize": "text-3xl", "fontWeight": "font-bold" } }] } },
               { "id": "metric-churn", "type": "Container", "componentId": "metricCard", "slots": { "content": [{ "id": "metric-churn-label", "type": "Text", "props": { "value": "Churn Risk" } }, { "id": "metric-churn-value", "type": "Text", "props": { "value": "2.1%" }, "style": { "fontSize": "text-3xl", "fontWeight": "font-bold" } }] } }
             ] },
-            { "id": "charts", "type": "GridView", "style": { "display": "grid", "gridTemplateColumns": "grid-cols-2", "gap": "gap-4" }, "children": [
+            { "id": "charts", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(2, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
               { "id": "revenue-chart", "type": "Chart", "props": { "title": "Revenue Trend", "dataSource": "revenueTrend", "chartType": "bar", "xKey": "month", "yKey": "value" } },
               { "id": "segment-table", "type": "DataTable", "props": { "title": "Top Segments", "dataSource": "segments", "columns": [{ "key": "segment", "label": "Segment" }, { "key": "revenue", "label": "Revenue", "align": "right" }, { "key": "growth", "label": "Growth", "align": "right" }] } }
             ] }

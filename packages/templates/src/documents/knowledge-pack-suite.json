@@ -5,12 +5,12 @@
   "name": "Knowledge Pack Suite",
   "route": "/examples/suites/knowledge-pack",
   "definitions": {
-    "panel": { "id": "panel-template", "type": "Column", "style": { "padding": "p-6", "borderRadius": "rounded-2xl", "borderWidth": "border", "borderColor": "border-border", "backgroundColor": "bg-white", "gap": "gap-4" }, "slots": { "content": [] } }
+    "panel": { "id": "panel-template", "type": "Column", "style": { "padding": "p-6", "borderRadius": "{primitives.radius.2xl}", "borderWidth": "border", "borderColor": "border-border", "background": "{primitives.color.surface}", "gap": "gap-4" }, "slots": { "content": [] } }
   },
   "root": {
     "id": "knowledge-root",
     "type": "Column",
-    "style": { "gap": "gap-6", "padding": "p-8", "backgroundColor": "bg-surface" },
+    "style": { "gap": "gap-6", "padding": "p-8", "background": "{primitives.color.background}" },
     "children": [
       { "id": "landing", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "landing-title", "type": "Text", "props": { "value": "Knowledge Pack Suite" }, "style": { "fontSize": "text-4xl", "fontWeight": "font-bold" } },
@@ -24,7 +24,7 @@
       ] } },
       { "id": "deck", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "deck-title", "type": "Text", "props": { "value": "Workshop Deck" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
-        { "id": "deck-grid", "type": "GridView", "style": { "display": "grid", "gridTemplateColumns": "grid-cols-3", "gap": "gap-4" }, "children": [
+        { "id": "deck-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(3, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
           { "id": "slide-a", "type": "Text", "props": { "value": "Slide 1: Why this matters" } },
           { "id": "slide-b", "type": "Text", "props": { "value": "Slide 2: Framework" } },
           { "id": "slide-c", "type": "Text", "props": { "value": "Slide 3: Practice" } }
