@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The development toolchain moves to the next major release of each tool. None of these
+  changes the published package.
+  - Tests: jsdom 31.0.1, which parses CSS and matches selectors with an engine of its own
+    instead of `css-tree`, `@asamuzakjp/dom-selector` and `@asamuzakjp/css-color`. It
+    substitutes `var()` in computed values, as a browser does, where jsdom 30 returned the
+    reference as written; the three tests that read a `var()` from the computed style now read
+    the inline declaration.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
