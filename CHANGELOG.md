@@ -330,6 +330,9 @@ All notable changes to this project are documented here. The format follows
   (`Heading`, `Grid`, `Card`, `Input`, `Table`) and actions (`openModal`, `callApi`) the runtime
   does not have, so only its two buttons showed. The buttons now run the host commands
   `invoice.create` and `ledger.sync`, and the filter field writes to state.
+- Show the deal board of the English CRM pipeline in the gallery (`crm-pipeline-console`). It
+  was a `Kanban` node, a type the runtime does not have; it is now a `KanbanBoard`, as in the
+  Indonesian document.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

@@ -222,57 +222,39 @@
         ]
       },
       {
-        "id": "crm-board-section",
-        "type": "Column",
-        "style": {
-          "gap": "gap-2"
-        },
-        "children": [
-          {
-            "id": "board-title",
-            "type": "Text",
-            "props": {
-              "value": "Active Deal Pipeline Board"
+        "id": "crm-kanban",
+        "type": "KanbanBoard",
+        "props": {
+          "title": "Active Deal Pipeline Board",
+          "dataSource": "dealCards",
+          "columns": [
+            {
+              "id": "lead",
+              "title": "New Lead",
+              "color": "#3b82f6"
             },
-            "style": {
-              "fontSize": "text-lg",
-              "fontWeight": 600
+            {
+              "id": "demo",
+              "title": "Discovery & Demo",
+              "color": "#8b5cf6"
+            },
+            {
+              "id": "proposal",
+              "title": "Proposal Sent",
+              "color": "#f59e0b"
+            },
+            {
+              "id": "negotiation",
+              "title": "Legal & Terms",
+              "color": "#ec4899"
+            },
+            {
+              "id": "won",
+              "title": "Closed Won",
+              "color": "#10b981"
             }
-          },
-          {
-            "id": "crm-kanban",
-            "type": "Kanban",
-            "props": {
-              "dataSource": "dealCards",
-              "columns": [
-                {
-                  "id": "lead",
-                  "title": "New Lead"
-                },
-                {
-                  "id": "demo",
-                  "title": "Discovery & Demo"
-                },
-                {
-                  "id": "proposal",
-                  "title": "Proposal Sent"
-                },
-                {
-                  "id": "negotiation",
-                  "title": "Legal & Terms"
-                },
-                {
-                  "id": "won",
-                  "title": "Closed Won"
-                }
-              ],
-              "cardTitleKey": "title",
-              "cardSubtitleKey": "subtitle",
-              "cardValueKey": "value",
-              "cardBadgeKey": "badge"
-            }
-          }
-        ]
+          ]
+        }
       },
       {
         "id": "crm-rep-activity",
