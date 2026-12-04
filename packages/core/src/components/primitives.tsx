@@ -896,7 +896,7 @@ const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, ariaRow
                 event.stopPropagation();
                 openRow();
               }}
-              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
               {rowNumber}
             </button>
@@ -932,7 +932,7 @@ const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, ariaRow
                   event.stopPropagation();
                   openRow();
                 }}
-                className="w-full rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="w-full rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
               >
                 {content}
               </button>

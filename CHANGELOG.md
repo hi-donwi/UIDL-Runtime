@@ -345,6 +345,17 @@ All notable changes to this project are documented here. The format follows
   stylesheet does not have, so the title and the description were white on a white page. The
   fields now write to `state.form`, the terms are a `Checkbox`, the button sends the form to the
   host command `account.create`, and the colours are the theme's.
+- Ship the 42 classes that the widgets and the recipes use and `uidl-runtime/style.css` did not
+  have. `style.css` generates only the classes it lists, and these were not on the list:
+  `KanbanBoard` lanes stacked at every width, the `DataTable` index column ran into the first
+  column, the row-action menu had no z-index or shadow, the focus rings of the `DataTable` and
+  `Drawer` buttons did not show, and the landing, dashboard, tree, wizard, list and report
+  recipes wrote widths, a grid, corners, a shadow and a heading size that did nothing. A test
+  now builds the stylesheet with the runtime's code as a source and fails on a class that only
+  that build has.
+- Give the focus ring of the `DataTable` row buttons and the row-action trigger a colour.
+  `focus-visible:ring-ring` names a colour the theme does not define, so Tailwind generated
+  nothing for it; it is now `focus-visible:ring-blue-500`, as on the `Drawer` close button.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
