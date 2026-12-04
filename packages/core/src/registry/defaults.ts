@@ -312,6 +312,11 @@ export const defaultWidgets: WidgetManifest[] = [
       prop("showIndex", "boolean"),
       prop("paginate", "boolean"),
       prop("pageSizes", "array"),
+      prop(
+        "windowing",
+        "boolean",
+        "`false` renders every row. By default a table that shows more than 100 rows renders only the rows near the screen, and find in page finds only those. Turn windowing off when every row must be in the page, or when a cell can be taller than its row. Only `false` turns it off.",
+      ),
       prop("locale", "string", "BCP 47 tag used to format date and numeric cells."),
       prop("currency", "string", "ISO 4217 code used to format `currency` columns."),
     ],

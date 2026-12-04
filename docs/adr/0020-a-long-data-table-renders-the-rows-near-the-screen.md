@@ -23,6 +23,7 @@ Rows were keyed by their `id`, else their `name`, else their position, so two ro
 7. **A table rendered to HTML renders every row**: on the server, and while hydrating what the server rendered. Server HTML therefore holds every row, both for a page without script and for a printout. After hydration, the table renders the window.
 8. **A windowed table tells assistive technology what it holds**: `aria-rowcount` on the table, `aria-rowindex` on each row, and `aria-hidden` on the spacers.
 9. **A windowed table renders every row while the page is printed**: from `beforeprint`, before the browser lays the page out for print, to `afterprint`.
+10. **A document can turn windowing off.** `windowing: false` on a `DataTable` renders every row it shows, as a table of 100 rows or fewer does. Only `false` turns it off: a missing value, or a binding that resolves to `null`, keeps the window. It is for a table whose cells can be taller than its rows, and for a page where find in page must find every row.
 
 ## Alternatives
 
@@ -35,6 +36,7 @@ Rows were keyed by their `id`, else their `name`, else their position, so two ro
 | A windowing library | Such libraries position rows absolutely in a container of fixed height. The table keeps its own layout (`table-fixed`, the `colgroup`, the sticky header) and the page mode, where the window scrolls |
 | Measure every row, for rows of any height | Only a wrapping column makes rows of different heights, and such a table renders whole |
 | Render the new window in React's next task | That task can come after the frame is painted, so a fast scroll would show a spacer for a frame |
+| No prop: every long table is windowed | A table whose cells can be taller than its rows, or a page that find in page must search whole, would have no way to render every row |
 
 ## Consequences
 
@@ -48,9 +50,9 @@ Measured results, in Chrome 158 (headless, on a laptop, React production builds,
 
 Other effects:
 
-- Find in page finds only the rows rendered. A host test that looks for a row far down a long table finds it once the table is scrolled there. In jsdom, which lays nothing out, the table holds its first 40 rows.
+- Find in page finds only the rows rendered, unless the document sets `windowing: false`. A host test that looks for a row far down a long table finds it once the table is scrolled there. In jsdom, which lays nothing out, the table holds its first 40 rows.
 - A row scrolled far out of view is unmounted, so focus inside it is lost. A row action menu already closes on scroll.
-- The window counts rows by the measured height. A cell taller than its row, such as text under a very large minimum font size in a column that does not wrap, pushes the rows below it down, and the window then keeps fewer rows above the screen than it means to. Past 10 rows of difference, the top of the screen shows the spacer. No document prop turns windowing off; whether one is wanted is an open question.
+- The window counts rows by the measured height. A cell taller than its row, such as text under a very large minimum font size in a column that does not wrap, pushes the rows below it down, and the window then keeps fewer rows above the screen than it means to. Past 10 rows of difference, the top of the screen shows the spacer. A document whose cells can be that tall sets `windowing: false` (decision 10).
 - A scrolling container further out than the table's region only clips what the window holds. The window may hold rows that the container hides, but never fewer rows than the container shows.
 - The table listens for scrolls only while it is windowed, and measures at most once per frame.
 - A table of 100 rows or fewer renders as before, apart from the memoized rows.

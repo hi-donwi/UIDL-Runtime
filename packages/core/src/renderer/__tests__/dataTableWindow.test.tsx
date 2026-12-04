@@ -60,24 +60,28 @@ function stubLayout(layout: Layout, rowCount: number) {
   });
 }
 
-function tableDocument(columns: Array<Record<string, unknown>>): UIDLDocument {
+function tableDocument(columns: Array<Record<string, unknown>>, props: Record<string, unknown> = {}): UIDLDocument {
   return {
     version: "1.0.0",
     id: "window-doc",
     name: "Window",
     dataSources: { invoices: { $query: { collection: "Invoice" } } },
-    root: { id: "table", type: "DataTable", props: { dataSource: "invoices", paginate: false, columns } },
+    root: { id: "table", type: "DataTable", props: { dataSource: "invoices", paginate: false, columns, ...props } },
   } as UIDLDocument;
 }
 
-function tableElement(rowCount: number, columns: Array<Record<string, unknown>> = [{ key: "label", label: "Label" }]) {
+function tableElement(
+  rowCount: number,
+  columns: Array<Record<string, unknown>> = [{ key: "label", label: "Label" }],
+  props?: Record<string, unknown>,
+) {
   const rows = Array.from({ length: rowCount }, (_, i) => ({ id: `R${i}`, label: `row ${i}` }));
   const store = createDocumentState({ $data: { invoices: { rows } } }).getState();
-  return <UIDocumentRenderer document={tableDocument(columns)} stateStore={store} />;
+  return <UIDocumentRenderer document={tableDocument(columns, props)} stateStore={store} />;
 }
 
-function renderTable(rowCount: number, columns?: Array<Record<string, unknown>>) {
-  return render(tableElement(rowCount, columns));
+function renderTable(rowCount: number, columns?: Array<Record<string, unknown>>, props?: Record<string, unknown>) {
+  return render(tableElement(rowCount, columns, props));
 }
 
 /** The numbers of the rows rendered, top to bottom. */
@@ -250,6 +254,23 @@ describe("DataTable windowing", () => {
     stubLayout({ mode: "bounded", scroll: 0 }, 150);
     renderTable(150, [{ key: "label", label: "Label", wrap: true }]);
     expect(rowNumbers()).toHaveLength(150);
+  });
+
+  it("renders every row of a table whose document turns windowing off", () => {
+    stubLayout({ mode: "bounded", scroll: 0 }, 150);
+    const consoleErrors = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = renderTable(150, undefined, { windowing: false });
+    expect(rowNumbers()).toHaveLength(150);
+    expect(document.querySelectorAll("tbody tr[data-row-spacer]")).toHaveLength(0);
+    expect(container.querySelector("table")?.hasAttribute("aria-rowcount")).toBe(false);
+    // The prop is the table's own: it does not reach the DOM, where React would warn of it.
+    expect(consoleErrors).not.toHaveBeenCalled();
+  });
+
+  it("windows a long table whose document sets windowing to true, as it does by default", () => {
+    stubLayout({ mode: "bounded", scroll: 0 }, 150);
+    renderTable(150, undefined, { windowing: true });
+    expect(rowNumbers()).toHaveLength(30);
   });
 });
 
