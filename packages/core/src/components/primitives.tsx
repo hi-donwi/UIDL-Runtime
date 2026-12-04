@@ -772,6 +772,13 @@ export interface DataTableProps extends HTMLAttributes<HTMLDivElement> {
   paginate?: boolean;
   pageSizes?: number[];
   /**
+   * `false` renders every row the table shows. By default a table that shows more than 100
+   * rows renders only the rows near the screen (ADR-0020): find in page finds only those, a row
+   * scrolled far away loses its focus, and a cell taller than its row leaves fewer rows above
+   * the screen than the window means to keep. Only `false` turns windowing off.
+   */
+  windowing?: boolean;
+  /**
    * Fired when a row action button is clicked, with the full row data and which action was
    * clicked (matched by `DataTableAction.event`, the JSON `events` key it maps to — wired by
    * RenderNode.tsx's `resolveEvents`). Not fired for actions with no `event` set.
@@ -999,6 +1006,7 @@ export function DataTable({
   showIndex = true,
   paginate = true,
   pageSizes = [50, 100, 500, -1],
+  windowing,
   onRowAction,
   onRowOpen,
   locale,
@@ -1014,13 +1022,17 @@ export function DataTable({
   const pageStart = (currentPage - 1) * count;
   const visibleRows = paginate ? rows.slice(pageStart, pageStart + count) : rows;
 
-  // A long table renders the rows near the screen (ADR-0020). Wrapping cells make rows of
-  // different heights, so a table with a wrapping column renders whole, and so does a table
-  // rendered to HTML on the server.
+  // A long table renders the rows near the screen (ADR-0020), unless its document turns
+  // windowing off. Wrapping cells make rows of different heights, so a table with a wrapping
+  // column renders whole, and so does a table rendered to HTML on the server.
   const regionRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLTableSectionElement>(null);
   const clientRender = useClientRender();
-  const windowWanted = clientRender && visibleRows.length > ROW_WINDOW_ABOVE && !columns.some((column) => column.wrap);
+  const windowWanted =
+    clientRender &&
+    windowing !== false &&
+    visibleRows.length > ROW_WINDOW_ABOVE &&
+    !columns.some((column) => column.wrap);
   const printing = usePrinting(windowWanted, regionRef);
   const windowed = windowWanted && !printing;
   const rowWindow = useRowWindow(visibleRows.length, windowed, regionRef, bodyRef);

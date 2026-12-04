@@ -137,7 +137,8 @@ All notable changes to this project are documented here. The format follows
   wrapping column, a table of 100 rows or fewer, a table rendered to HTML on the server, and a
   printed page. The scroll height and the printout are as before. A windowed table sets
   `aria-rowcount` and `aria-rowindex`. Find in page finds only the rows rendered, and focus in
-  a row scrolled far away is lost. In jsdom, which lays nothing out, a long table holds its
+  a row scrolled far away is lost; a document that needs every row on the page sets
+  `windowing: false` on the table. In jsdom, which lays nothing out, a long table holds its
   first 40 rows, so a host test that looks for a row further down pages the table or gives it
   a layout.
 - The ES build is one file per module, and `package.json` declares that no module does
