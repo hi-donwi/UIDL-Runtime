@@ -288,6 +288,10 @@ All notable changes to this project are documented here. The format follows
   `name`, else its position, so two rows with the same `id`, or a row with `id` `1` and a row
   without an `id` in position 1, shared a key: React warned, and could keep the state of one
   row for the other or show a row twice. A repeated key now takes a suffix.
+- Patched the transitive audit findings of the development toolchain, both through ESLint:
+  `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m) and `minimatch` 11.0.1 (GHSA-cf2h-pxjq-68xw,
+  GHSA-c859-jr93-m5j4). The overrides now resolve `cross-spawn` 7.1.2 and `minimatch` 11.0.10,
+  and `pnpm audit` reports nothing. The published package uses neither.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
