@@ -189,6 +189,11 @@ All notable changes to this project are documented here. The format follows
   node type the default registry does not hold. It checked the document schema alone, which
   accepts any type, so four of the nine gallery entries shipped with nodes the renderer leaves
   out.
+- A release of this package is tagged `uidl-runtime-v<version>`, from `uidl-runtime-v0.2.0`
+  on. The Flutter package of this repository tags its releases `v<version>` and already has
+  `v0.2.0` and `v0.3.0`; the releases of this package up to 0.1.18 keep their `v<version>`
+  tags. The npm staging workflow runs only for a release tagged `uidl-runtime-v<version>`, so
+  a release of the Flutter package skips it.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -643,8 +648,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.2.0...HEAD
-[0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...v0.2.0
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...HEAD
+[0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...uidl-runtime-v0.2.0
 [0.1.18]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.17...v0.1.18
 [0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...v0.1.15
 [0.1.14]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.13...v0.1.14

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Package version to install from npm
+        description: Package version to install from npm, as 0.2.0, v0.2.0 or uidl-runtime-v0.2.0
         required: true
         type: string
 
@@ -27,7 +27,8 @@ jobs:
           VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
-          package="uidl-runtime@${VERSION#v}"
+          version="${VERSION#uidl-runtime-}"
+          package="uidl-runtime@${version#v}"
           npm init -y >/dev/null
           npm install "${package}" --ignore-scripts
           # The page recipes need nothing else: React is the renderer's optional peer.

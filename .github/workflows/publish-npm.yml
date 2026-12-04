@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Expected package version to stage, with or without a leading v
+        description: Expected package version to stage, as 0.2.0, v0.2.0 or uidl-runtime-v0.2.0
         required: true
         type: string
 
@@ -20,6 +20,12 @@ concurrency:
 
 jobs:
   stage:
+    # A release of this package is tagged uidl-runtime-v<version>; the releases up to 0.1.18
+    # were tagged v<version>. The Flutter package of this repository tags its releases
+    # v<version> too, so a release whose tag lacks this package's prefix skips the job.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.release.tag_name, 'uidl-runtime-v')
     runs-on: ubuntu-latest
 
     steps:
@@ -51,7 +57,8 @@ jobs:
           REQUESTED_VERSION: ${{ github.event_name == 'release' && github.event.release.tag_name || inputs.version }}
         run: |
           version="$(node -p "require('./package.json').version")"
-          requested="${REQUESTED_VERSION#v}"
+          requested="${REQUESTED_VERSION#uidl-runtime-}"
+          requested="${requested#v}"
           if [ "$version" != "$requested" ]; then
             echo "Requested version ${REQUESTED_VERSION} does not match package version ${version}."
             exit 1
