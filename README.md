@@ -67,14 +67,14 @@ export function App() {
 
 The runtime and its reference suite are functional, extensively tested, and automated across multi-platform CI gates. The reference applications are executable blueprints, not certified systems — read the maturity table below before treating any of them as finished.
 
-- **Web / TypeScript**: 143 test files, 1,312 tests, one typecheck, one lint pass
-- **Android Native (Kotlin 2.1 / Java 21)**: 69 tests covering parser, expression evaluator, binding resolver, and Compose widget abstractions
-- **Flutter Native (Dart 3.7 / Flutter 3.29)**: 73 tests covering widget rendering, expression evaluator, and native widget tree
-- **Server Generator & REST API (Java 21 / Quarkus)**: 43 tests across model generators and REST endpoints
-- **Multi-Platform Conformance Suite**: 55 / 55 active fixtures passing across all 4 runtimes (100% pass rate)
+- **Web / TypeScript**: 195 test files, 2,262 tests, one typecheck, one lint pass
+- **Android Native (Kotlin 2.1 / Java 21)**: 98 tests covering parser, expression evaluator, binding resolver, theme resolver, Compose widget abstractions, and the shared conformance cases
+- **Flutter Native (Dart 3.11, Flutter stable)**: 204 tests covering widget rendering, expression evaluator, native widget tree, and the shared conformance cases
+- **Server Generator & REST API (Java 21 / Quarkus)**: 48 tests, 34 across model generators and 14 on the REST endpoints
+- **Multi-Platform Conformance Suite**: the shared cases in `conformance/cases/` pass on the TypeScript, Android and Flutter runtimes in CI; [docs/conformance-matrix.md](docs/conformance-matrix.md) lists the domains and what each runtime asserts
 - **Interactive Conformance Explorer**: In-browser test evaluator and multi-runtime showcase at `/conformance`
 - **Workspace Control Companion**: Real-time bidirectional synchronization with `ws_web.py` for Kanban boards, backlogs, and activity clocks
-- **Benchmarked Compiler Throughput**: >350,000 ops/sec across canonical page recipes with sub-millisecond p50/p95 latency
+- **Benchmarked Compiler Throughput**: 62,000 to 247,000 ops/sec per canonical page recipe on a GitHub-hosted CI runner, with p95 latency under 0.03 ms (`pnpm run bench:compilers`)
 - **Automated Multi-Platform CI Matrix**: GitHub Actions pipeline executing TypeScript, Java/Quarkus, Android Kotlin, and Flutter Dart suites
 - 11 industry reference consoles plus a full double-entry accounting reference
 - Every financial posting satisfies `sum(debit) === sum(credit)`, checked by an audit gate
@@ -87,9 +87,9 @@ UIDL provides native runtimes across web, mobile, and server platforms sharing t
 
 | Platform | Directory | Language / Tooling | Package / Artifact |
 |---|---|---|---|
-| **Web / React** | `packages/core` | TypeScript 5.8, React 18/19 | `npm install uidl-runtime` |
+| **Web / React** | `packages/core` | TypeScript 5.6, React 18/19 | `npm install uidl-runtime` |
 | **Android Native** | `runtime-android/` | Kotlin 2.1, Java 21, Maven | `dev.uidl:uidl-android:1.0.0-SNAPSHOT` |
-| **Flutter Native** | `runtime-flutter/` | Dart 3.7, Flutter 3.29 | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.1.4` on pub.dev |
+| **Flutter Native** | `runtime-flutter/` | Dart 3.11, Flutter stable | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.1.4` on pub.dev |
 | **Server Generator** | `server/uidl-generator/` | Java 21, Jackson, Maven | `dev.uidl:uidl-generator:1.0.0-SNAPSHOT` |
 | **Quarkus Server** | `server/uidl-server/` | Java 21, Quarkus 3.x, RESTEasy | Microservice executable |
 | **Companion App** | `apps/workspace-control/` | React 19, Vite, Tailwind v4 | Live workspace control desk |
@@ -310,12 +310,13 @@ pnpm run dev:workspace-control
 ## Development Setup
 
 The rest of this document is for working on `uidl-runtime` itself — the runtime, the
-reference suite, and the build. If you only want to consume the library, `corepack pnpm install --frozen-lockfile
+reference suite, and the build. If you only want to consume the library, `npm install
 uidl-runtime` above is all you need.
 
 ### Prerequisites
 
-- Node.js LTS (>= 20.11) and npm
+- Node.js 22 (22.23.4 or later), 24 (24.22.1 or later) or 26 (26.12.1 or later), as `engines`
+  in `package.json` says, with Corepack for pnpm
 - Java 21 JDK (for server generator and Quarkus server)
 - Flutter SDK (for mobile runtime development)
 
@@ -509,5 +510,5 @@ MIT — see [LICENSE](LICENSE).
 
 For bounded forms, meaningful sections, wrapping actions, and stable pagination,
 see [Administration layout compositions](docs/administration-layouts.md). These
-helpers are additive in unreleased source after 0.1.8. Validate a host with the
+helpers ship since 0.1.9. Validate a host with the
 matching stylesheet and run `npm run test:layout` for shared geometry regressions.
