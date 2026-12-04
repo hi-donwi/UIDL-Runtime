@@ -62,7 +62,7 @@ export { normalizeNodeResponsive } from "./utils/responsive";
 export { validateResponsiveValue, validateResponsiveStyle } from "./validate/validateResponsive";
 export { validateUidlSemantic } from "./validate/validateSemantic";
 export type { SemanticIssue, SemanticValidationOptions, SemanticValidationResult } from "./validate/validateSemantic";
-export { createDocumentState, getByPath, InvalidStatePathError, setByPath } from "./state/createDocumentState";
+export { createDocumentState, getByPath, InvalidStatePathError, setByPath, withValueAt } from "./state/createDocumentState";
 export type { DocumentStateStore } from "./state/createDocumentState";
 export {
   createInlineArrayResolver,
@@ -102,6 +102,7 @@ export type {
   HttpAdapterOptions,
 } from "./data";
 export { createEventBus, ActionInterpreter } from "./actions";
+export type { ActionContext, ActionHostContext } from "./actions";
 export { ERROR_CODES, ERROR_CODE_VALUES } from "./errors/errors";
 export type { ErrorCode } from "./errors/errors";
 export { Editor } from "./editor";

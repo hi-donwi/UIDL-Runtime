@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Add `ActionInterpreter.updateContext`, which replaces the host's side of an interpreter's
+  context (session, route, data, handlers, data sources and `api` limits) and keeps its event
+  bus, its state store and its count of `api` calls in flight. Export the `ActionContext` and
+  `ActionHostContext` types.
+- Add `withValueAt(state, path, value)`, which returns the state with the value written and
+  leaves the given state as it was. The document state store writes with it.
+
 ### Changed
 - `smoke:package` mounts a document from the packed tarball under the oldest and the newest
   React release of each major in the peer range, through the ESM and CommonJS entries, in
@@ -16,6 +24,30 @@ All notable changes to this project are documented here. The format follows
   `react/jsx-runtime`, so 0.1.18 threw on the first render under React 18 (`Cannot read
   properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
   their subpaths are now left to the consumer.
+- Keep one event bus and one action interpreter for as long as `UIDocumentRenderer` is
+  mounted. Both were made again on every state change, so an action that was still waiting for
+  the host reported to listeners that had already been removed. The `onSuccess` snackbar or
+  dialog of a `mutate`, `command`, `download` or `query` did not appear when the action wrote a
+  `statusPath` or any other state changed in the meantime, and neither did the message of a
+  failure. `apiMaxConcurrentCalls` counted from zero again after every state change.
+- Render a state write that lands while the document is mounting. The renderer subscribed to
+  its state store in a mount effect, which runs after the mount effects of the widgets inside
+  it, so a write or a snackbar from a host component's mount effect was lost, and so was a
+  click that came before that effect ran.
+- Stop calling `onRouteChange` for an action that settles after the document was unmounted.
+  Its state writes still land in the store.
+- Give a document its own state when the host passes no `stateStore`. Without one, `setState`
+  did nothing, a `$query` data source was never fetched and a field bound to `state` could not
+  be typed into, although the README mounts a document exactly that way. `UIDocumentRenderer`
+  now works on a store of its own that starts from `document.state`. It keeps that store while
+  the host passes the same document, as the same object or as an equal copy, and starts a new
+  one for another `id` or other initial `state`. A host that passes a `stateStore` still owns
+  the state.
+- Stop the document state store from changing nested objects in place. A write to
+  `form.customer` changed the `form` object of the state the store was created with, so
+  `resetState()` did not restore nested values, two stores made from one document's `state`
+  shared them, and a state that had been read earlier changed under its reader. A write now
+  replaces the objects and lists along its path and keeps every other value the object it was.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

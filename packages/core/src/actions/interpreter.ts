@@ -252,6 +252,12 @@ export interface ActionContext {
   apiMaxConcurrentCalls?: number;
 }
 
+/**
+ * The part of an `ActionContext` that a host may change while an interpreter lives. The event
+ * bus and the state store are not in it: they belong to the interpreter from its creation.
+ */
+export type ActionHostContext = Omit<ActionContext, "eventBus" | "stateStore">;
+
 /** The stable failure code for a rejected action; only `UNKNOWN_ACTION` is guaranteed by v1. */
 export interface ActionErrorReport {
   code: string;
@@ -276,27 +282,39 @@ function isHostAllowed(host: string, allowlist: string[]): boolean {
 }
 
 export class ActionInterpreter {
-  private stateStore?: DocumentStateStore;
-  private route: Record<string, unknown>;
-  private session: Record<string, unknown>;
-  private data: Record<string, unknown>;
-  private eventBus: ReturnType<typeof createEventBus>;
+  private readonly stateStore?: DocumentStateStore;
+  private readonly eventBus: ReturnType<typeof createEventBus>;
+  private route: Record<string, unknown> = {};
+  private session: Record<string, unknown> = {};
+  private data: Record<string, unknown> = {};
   private mutationHandler?: MutationHandler;
   private commandHandler?: CommandHandler;
   private downloadHandler?: DownloadHandler;
   private dataSources?: Record<string, unknown>;
   private dataAdapter?: DataAdapter;
   private apiAllowlist?: ApiAllowlist;
-  private apiMaxResponseBytes: number;
-  private apiMaxConcurrentCalls: number;
+  private apiMaxResponseBytes = DEFAULT_API_MAX_RESPONSE_BYTES;
+  private apiMaxConcurrentCalls = DEFAULT_API_MAX_CONCURRENT_CALLS;
   private inFlightApiCalls = 0;
 
   constructor(context: ActionContext = {}) {
     this.stateStore = context.stateStore;
+    this.eventBus = context.eventBus ?? createEventBus();
+    this.updateContext(context);
+  }
+
+  /**
+   * Replaces the host's side of the context: session, route, data, handlers, data sources and
+   * `api` limits. A field that is left out goes back to its default, as in the constructor.
+   *
+   * The event bus and the state store stay the ones the interpreter was created with, so an
+   * action that is still running reports to the same listeners and writes its result to the
+   * store it started on. The count of `api` calls in flight is kept as well.
+   */
+  updateContext(context: ActionHostContext): void {
     this.route = context.route ?? {};
     this.session = context.session ?? {};
     this.data = context.data ?? {};
-    this.eventBus = context.eventBus ?? createEventBus();
     this.mutationHandler = context.mutationHandler;
     this.commandHandler = context.commandHandler;
     this.downloadHandler = context.downloadHandler;

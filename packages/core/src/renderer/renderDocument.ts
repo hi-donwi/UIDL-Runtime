@@ -3,10 +3,10 @@ import type { ComponentRegistry, UIDLDocument, Theme, LayoutConfig } from "../ty
 import { renderNode } from "./RenderNode";
 import { getTheme } from "../theme/registry";
 import { themeToCssVariablesMap } from "../theme/tailwind";
-import type { DocumentStateStore } from "../state/createDocumentState";
+import { getByPath, type DocumentStateStore } from "../state/createDocumentState";
 import { isAddressableDataSourceName, isQueryDataSource } from "../state/dataSources";
 import { createEventBus, type EventBus } from "../actions/eventBus";
-import { ActionInterpreter, type ApiAllowlist } from "../actions/interpreter";
+import { ActionInterpreter, type ActionHostContext, type ApiAllowlist } from "../actions/interpreter";
 import { assertSupportedDocumentVersion } from "../version";
 import type { DataAdapter } from "../data/types";
 import type { CommandHandler, DownloadHandler, MutationHandler } from "../types/actions";
@@ -82,17 +82,26 @@ export interface RenderContext {
   interpreter: ActionInterpreter;
 }
 
+/** What one render pass reads: the theme, the `data` scope and the state as it is now. */
+export interface DocumentView {
+  theme: Theme | undefined;
+  data: Record<string, unknown>;
+  stateSnapshot: Record<string, unknown> | undefined;
+  /** The data sources in effect: the host's, or else the document's. */
+  dataSources: Record<string, unknown> | undefined;
+}
+
 /**
- * Builds everything renderNode needs (theme, resolved data sources, an ActionInterpreter wired
- * to a fresh EventBus) without rendering anything. Shared by `renderUIDocument` (a plain,
- * single-pass function — has no way to react to further events after it returns) and
- * `UIDocumentRenderer` (a real component that stays subscribed to the event bus, so `showDialog`/
- * `showSnackbar` actions can actually show something — see UIDocumentRenderer.tsx).
+ * Resolves what a render pass reads. `storeState` is the whole state of the state store when
+ * there is one; without a store the document's own initial `state` is shown.
  */
-export function createRenderContext(document: UIDLDocument, options: RenderOptions = {}): RenderContext {
+export function resolveDocumentView(
+  document: UIDLDocument,
+  options: Pick<RenderOptions, "theme" | "dataSources">,
+  storeState: Record<string, unknown> | undefined,
+): DocumentView {
   assertSupportedDocumentVersion(document.version);
   const theme = options.theme ?? getTheme(document.theme ?? "");
-  const stateStore = options.stateStore;
   const dataSources = options.dataSources ?? document.dataSources;
 
   const data: Record<string, unknown> = {};
@@ -107,13 +116,42 @@ export function createRenderContext(document: UIDLDocument, options: RenderOptio
         // runDataSources/serializeResolvedQueries in state/dataSources.ts) — this only surfaces
         // whatever has already landed in state.$data.<name>.rows, or [] before the first
         // resolution, so widgets bound via props.dataSource never see `undefined`.
-        const resolvedRows = stateStore?.getValue(`$data.${name}.rows`);
+        const resolvedRows = storeState ? getByPath(storeState, `$data.${name}.rows`) : undefined;
         data[name] = Array.isArray(resolvedRows) ? resolvedRows : [];
       }
     }
   }
 
-  const stateSnapshot = (stateStore?.getValue() as Record<string, unknown> | undefined) ?? document.state;
+  return { theme, data, stateSnapshot: storeState ?? document.state, dataSources };
+}
+
+/** The host's side of an action context, as the render options and the view give it now. */
+export function hostActionContext(options: RenderOptions, view: DocumentView): ActionHostContext {
+  return {
+    session: options.session,
+    data: view.data,
+    mutationHandler: options.mutationHandler,
+    commandHandler: options.commandHandler,
+    downloadHandler: options.downloadHandler,
+    dataSources: view.dataSources,
+    dataAdapter: options.dataAdapter,
+    apiAllowlist: options.apiAllowlist,
+    apiMaxResponseBytes: options.apiMaxResponseBytes,
+    apiMaxConcurrentCalls: options.apiMaxConcurrentCalls,
+  };
+}
+
+/**
+ * Builds everything renderNode needs (theme, resolved data sources, an ActionInterpreter wired
+ * to a fresh EventBus) without rendering anything. This is the context of one pass: every call
+ * makes a new event bus and a new interpreter, which is what `renderUIDocument` needs.
+ * `UIDocumentRenderer` keeps one of each for as long as it is mounted instead (see
+ * `useDocumentRuntime`), so that an action still running after a re-render reports to the
+ * listeners the document has then.
+ */
+export function createRenderContext(document: UIDLDocument, options: RenderOptions = {}): RenderContext {
+  const stateStore = options.stateStore;
+  const view = resolveDocumentView(document, options, stateStore?.getValue() as Record<string, unknown> | undefined);
 
   const eventBus = createEventBus();
   if (options.onRouteChange) {
@@ -122,25 +160,12 @@ export function createRenderContext(document: UIDLDocument, options: RenderOptio
     });
   }
 
-  const interpreter = new ActionInterpreter({
-    stateStore,
-    session: options.session,
-    data,
-    eventBus,
-    mutationHandler: options.mutationHandler,
-    commandHandler: options.commandHandler,
-    downloadHandler: options.downloadHandler,
-    dataSources,
-    dataAdapter: options.dataAdapter,
-    apiAllowlist: options.apiAllowlist,
-    apiMaxResponseBytes: options.apiMaxResponseBytes,
-    apiMaxConcurrentCalls: options.apiMaxConcurrentCalls,
-  });
+  const interpreter = new ActionInterpreter({ ...hostActionContext(options, view), stateStore, eventBus });
 
   return {
-    theme,
-    data,
-    stateSnapshot,
+    theme: view.theme,
+    data: view.data,
+    stateSnapshot: view.stateSnapshot,
     session: options.session,
     customComponents: options.customComponents,
     eventBus,

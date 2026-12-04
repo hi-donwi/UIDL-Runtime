@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect } from "vitest";
-import { createDocumentState, getByPath, InvalidStatePathError, setByPath } from "../createDocumentState";
+import { createDocumentState, getByPath, InvalidStatePathError, setByPath, withValueAt } from "../createDocumentState";
 import { ERROR_CODES } from "../../errors/errors";
 
 describe("createDocumentState", () => {
@@ -99,6 +99,134 @@ describe("setByPath", () => {
     setByPath(obj, "user.name", "Bob");
     expect(obj).toEqual({ user: { name: "Bob", age: 30 } });
   });
+});
+
+describe("a write changes no object that the store was given or has handed out", () => {
+  const invoice = () => ({
+    form: { customer: "Andalan", address: { city: "Bandung" } },
+    filters: { status: "open" },
+    lines: [{ item: "Paper", qty: 1 }, { item: "Ink", qty: 2 }],
+  });
+
+  it("leaves the initial state as it was", () => {
+    const initial = invoice();
+    const store = createDocumentState(initial);
+
+    store.getState().setState("form.customer", "Berkah");
+    store.getState().setState("form.address.city", "Medan");
+    store.getState().setState("lines.0.qty", 5);
+
+    expect(initial).toEqual(invoice());
+  });
+
+  it("leaves a state that was read earlier as it was", () => {
+    const store = createDocumentState(invoice());
+    const before = store.getState().getValue() as ReturnType<typeof invoice>;
+
+    store.getState().setState("form.customer", "Berkah");
+
+    expect(before.form.customer).toBe("Andalan");
+    expect(store.getState().getValue("form.customer")).toBe("Berkah");
+  });
+
+  it("replaces the objects along the path and keeps every other value as the same object", () => {
+    const store = createDocumentState(invoice());
+    const before = store.getState().getValue() as ReturnType<typeof invoice>;
+
+    store.getState().setState("form.customer", "Berkah");
+    const after = store.getState().getValue() as ReturnType<typeof invoice>;
+
+    expect(after).not.toBe(before);
+    expect(after.form).not.toBe(before.form);
+    expect(after.form.address).toBe(before.form.address);
+    expect(after.filters).toBe(before.filters);
+    expect(after.lines).toBe(before.lines);
+  });
+
+  it("writes into an element of a list and keeps the list a list", () => {
+    const store = createDocumentState(invoice());
+    const before = store.getState().getValue() as ReturnType<typeof invoice>;
+
+    store.getState().setState("lines.1.qty", 7);
+    const after = store.getState().getValue() as ReturnType<typeof invoice>;
+
+    expect(Array.isArray(after.lines)).toBe(true);
+    expect(after.lines).toEqual([{ item: "Paper", qty: 1 }, { item: "Ink", qty: 7 }]);
+    expect(after.lines[0]).toBe(before.lines[0]);
+    expect(after.lines[1]).not.toBe(before.lines[1]);
+    expect(before.lines[1].qty).toBe(2);
+  });
+
+  it("resetState restores nested values", () => {
+    const store = createDocumentState(invoice());
+
+    store.getState().setState("form.address.city", "Medan");
+    store.getState().setState("lines.0.qty", 5);
+    store.getState().resetState();
+
+    expect(store.getState().getValue()).toEqual(invoice());
+  });
+
+  it("keeps two stores apart that were made from the same object", () => {
+    const initial = invoice();
+    const first = createDocumentState(initial);
+    const second = createDocumentState(initial);
+
+    first.getState().setState("form.customer", "Berkah");
+
+    expect(second.getState().getValue("form.customer")).toBe("Andalan");
+  });
+
+  it("puts an object where the path runs through a value that is not one", () => {
+    const store = createDocumentState({ total: 5 });
+
+    store.getState().setState("total.net", 4);
+
+    expect(store.getState().getValue()).toEqual({ total: { net: 4 } });
+  });
+
+  it("writes through an object that is not plain data without replacing it", () => {
+    class Price {
+      amount = 1;
+      get doubled() {
+        return this.amount * 2;
+      }
+    }
+    const price = new Price();
+    const store = createDocumentState({ price });
+
+    store.getState().setState("price.amount", 5);
+
+    expect(store.getState().getValue("price")).toBe(price);
+    expect(price.doubled).toBe(10);
+  });
+});
+
+describe("withValueAt", () => {
+  it("returns the state with the value and leaves the given one alone", () => {
+    const state = { user: { name: "Alice", age: 30 } };
+
+    const next = withValueAt(state, "user.name", "Bob");
+
+    expect(next).toEqual({ user: { name: "Bob", age: 30 } });
+    expect(state).toEqual({ user: { name: "Alice", age: 30 } });
+  });
+
+  it("makes the objects a new path needs", () => {
+    expect(withValueAt({}, "user.address.city", "Bandung")).toEqual({ user: { address: { city: "Bandung" } } });
+  });
+
+  it.each(["__proto__.polluted", "user.__proto__.polluted", "constructor.prototype.polluted", "user.constructor.polluted"])(
+    "refuses %s",
+    (path) => {
+      const state = { user: { name: "Alice" } };
+
+      expect(() => withValueAt(state, path, "yes")).toThrow(InvalidStatePathError);
+
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+      expect(state).toEqual({ user: { name: "Alice" } });
+    },
+  );
 });
 
 describe("prototype keys in a path", () => {

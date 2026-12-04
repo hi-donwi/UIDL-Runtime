@@ -3,8 +3,19 @@ import { ERROR_CODES } from "../errors/errors";
 
 export interface DocumentStateStore {
   state: Record<string, unknown>;
+  /**
+   * Writes `value` at `path`. The state that was there is not changed: the objects and lists
+   * along the path are replaced by copies that hold the new value, and every other value stays
+   * the object it was.
+   */
   setState: (path: string, value: unknown) => void;
+  /**
+   * The value at `path`, or the whole state without one. What it returns is never changed by a
+   * later write. The whole state is the same object until the next write and another object
+   * after it: `UIDocumentRenderer` compares it to know whether to render again.
+   */
   getValue: (path?: string) => unknown;
+  /** Goes back to the state the store was created with. */
   resetState: () => void;
   /**
    * Subscribe to state changes (fires after every setState/resetState). Returns an
@@ -24,10 +35,7 @@ export function createDocumentState(initialState?: Record<string, unknown>) {
     state: { ...snapshot },
 
     setState: (path, value) => {
-      const current = get().state;
-      const next = { ...current };
-      setByPath(next, path, value);
-      set({ state: next });
+      set({ state: withValueAt(get().state, path, value) });
       listeners.forEach((listener) => listener());
     },
 
@@ -92,6 +100,45 @@ export function getByPath(obj: Record<string, unknown>, path: string): unknown {
   return current;
 }
 
+/**
+ * `state` with `value` at `path`, as a new object. `state` itself is not changed: each object
+ * and list along the path is replaced by a copy that holds the new value, and every other value
+ * is carried over as the object it was. A reader can therefore tell what a write touched by
+ * comparing objects, and a state that was handed out earlier still shows what it showed.
+ *
+ * Only plain objects and lists are copied, which is all that JSON state holds. Any other object
+ * on the path (a class instance that the host put there) cannot be copied without changing what
+ * it is, so the write changes it in place.
+ */
+export function withValueAt(state: Record<string, unknown>, path: string, value: unknown): Record<string, unknown> {
+  const keys = path.split(".");
+  const refused = keys.find(isPrototypeKey);
+  if (refused !== undefined) throw new InvalidStatePathError(path, refused);
+
+  return writeAt(state, keys, 0, value);
+}
+
+function writeAt(container: unknown, keys: string[], depth: number, value: unknown): Record<string, unknown> {
+  const target = writableCopy(container);
+  const key = keys[depth];
+  target[key] = depth === keys.length - 1 ? value : writeAt(target[key], keys, depth + 1, value);
+  return target;
+}
+
+/** What a write may put a key into: a copy of plain data, the object itself otherwise, `{}` for anything else. */
+function writableCopy(container: unknown): Record<string, unknown> {
+  if (Array.isArray(container)) return [...container] as unknown as Record<string, unknown>;
+  if (typeof container !== "object" || container === null) return {};
+
+  const prototype: unknown = Object.getPrototypeOf(container);
+  if (prototype === Object.prototype || prototype === null) return { ...container };
+  return container as Record<string, unknown>;
+}
+
+/**
+ * Writes `value` at `path` into `obj` itself. The state store does not use it: it writes with
+ * `withValueAt`, which leaves the state it was given as it was.
+ */
 export function setByPath(obj: Record<string, unknown>, path: string, value: unknown): void {
   const keys = path.split(".");
   // Checked for the whole path before the first write, so a refusal leaves no half-built branch.
