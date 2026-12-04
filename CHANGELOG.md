@@ -41,6 +41,11 @@ All notable changes to this project are documented here. The format follows
   - The bundle budget check bundles each case with Vite 8, so with Rolldown where it used Rollup,
     and with esbuild 0.28.2, which the repository now names as a dev dependency of its own:
     Vite 8 takes esbuild only as an optional peer.
+  - Types: TypeScript 6.0.3, which checks the code and writes the declarations; the build is
+    byte for byte the one TypeScript 5.6 gave. `tsconfig.json` drops `baseUrl`, which TypeScript
+    6 deprecates; every `paths` entry is relative already. It names `"types": ["node"]`, since
+    TypeScript 6 no longer includes every package under `node_modules/@types` by default; the
+    program it checks is the same 1,193 files either way.
 
 ## [0.2.0] - 2026-12-04
 
