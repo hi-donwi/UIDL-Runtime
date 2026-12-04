@@ -377,6 +377,13 @@ All notable changes to this project are documented here. The format follows
   read "1 K" twice. A default label now keeps the decimals that put it within a tenth of a step
   of its tick ("1.5 K"); a `formatY` from the host is called as before. `prefixFormat` takes
   that step as an optional second argument, and without it rounds as it did.
+- Space the slides of the slide deck example (`slide-deck`). Its root and its slide template
+  are `Column` nodes, which render as a plain block, so their `gap-8` and `gap-6` did nothing
+  and the slides touched. Both now lay out as flex columns.
+- Draw the monthly revenue of the SaaS metrics dashboard in the gallery
+  (`saas-metrics-dashboard`) as an area chart, where it showed the text "Interactive Chart
+  Visualization Active". Its last month is the $124,592 of the revenue card, 18.2% above the
+  month before, as the card's badge says.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document

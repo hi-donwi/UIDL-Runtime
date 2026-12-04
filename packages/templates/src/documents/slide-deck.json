@@ -9,14 +9,14 @@
       "id": "slide-template",
       "type": "Column",
       "props": { "style": { "width": "960px", "height": "540px" } },
-      "style": { "padding": "p-10", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.surface}", "borderWidth": "border", "borderColor": "border-border", "gap": "gap-6" },
+      "style": { "display": "flex", "flexDirection": "column", "padding": "p-10", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.surface}", "borderWidth": "border", "borderColor": "border-border", "gap": "gap-6" },
       "slots": { "content": [] }
     }
   },
   "root": {
     "id": "deck",
     "type": "Column",
-    "style": { "gap": "gap-8", "padding": "p-8", "background": "{primitives.color.background}" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-8", "padding": "p-8", "background": "{primitives.color.background}" },
     "children": [
       {
         "id": "title-slide",
