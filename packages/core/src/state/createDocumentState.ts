@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { ERROR_CODES } from "../errors/errors";
 
 export interface DocumentStateStore {
   state: Record<string, unknown>;
@@ -51,11 +52,36 @@ export function createDocumentState(initialState?: Record<string, unknown>) {
 
 export type DocumentStateHook = ReturnType<typeof createDocumentState>;
 
+/**
+ * A path segment that addresses an object's prototype instead of a value in the model. No path
+ * resolves one: a read gets `undefined` and a write is refused. A document is data from outside
+ * the host, and `__proto__.x` in a write path would otherwise change every object on the page.
+ */
+function isPrototypeKey(key: string): boolean {
+  return key === "__proto__" || key === "constructor" || key === "prototype";
+}
+
+/** The first segment of `path` that names a prototype key, or `undefined` when there is none. */
+export function findPrototypeKey(path: string): string | undefined {
+  return path.split(".").find(isPrototypeKey);
+}
+
+/** Thrown by a write whose path names a prototype key. Carries the spec's `INVALID_STATE` code. */
+export class InvalidStatePathError extends Error {
+  readonly code = ERROR_CODES.INVALID_STATE;
+
+  constructor(path: string, key: string) {
+    super(`State path "${path}" is refused: "${key}" addresses an object's prototype, not a value in the model.`);
+    this.name = "InvalidStatePathError";
+  }
+}
+
 export function getByPath(obj: Record<string, unknown>, path: string): unknown {
   const keys = path.split(".");
   let current: unknown = obj;
 
   for (const key of keys) {
+    if (isPrototypeKey(key)) return undefined;
     if (current && typeof current === "object" && key in (current as Record<string, unknown>)) {
       current = (current as Record<string, unknown>)[key];
     } else {
@@ -68,6 +94,10 @@ export function getByPath(obj: Record<string, unknown>, path: string): unknown {
 
 export function setByPath(obj: Record<string, unknown>, path: string, value: unknown): void {
   const keys = path.split(".");
+  // Checked for the whole path before the first write, so a refusal leaves no half-built branch.
+  const refused = keys.find(isPrototypeKey);
+  if (refused !== undefined) throw new InvalidStatePathError(path, refused);
+
   const lastKey = keys.pop()!;
   let current = obj;
 

@@ -30,3 +30,5 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0010](0010-presentation-presets-are-recipes.md) | Presentation presets are recipes; auth, shell, and landing sit beside the seven | Accepted | 2026-10-12 |
 | [0011](0011-opt-in-administration-layouts.md) | Opt-in administration compositions and stable control geometry | Accepted | 2026-10-15 |
 | [0012](0012-host-integration-for-generated-modules-and-exported-apps.md) | Host integration for generated business modules and exported standalone apps (UX-01 to UX-08) | Proposed | 2026-10-16 |
+| [0013](0013-reserved-path-segments-and-guarded-action-paths.md) | Reserve prototype keys in paths and guard every state path an action writes | Proposed | 2026-12-03 |
+| [0014](0014-props-are-data.md) | Props are data, and the renderer holds back what is not | Proposed | 2026-12-03 |

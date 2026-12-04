@@ -1,6 +1,7 @@
 # Events — turning user input into actions
 
-*Status: **Approved** for spec 1.x. ADR: `docs/adr/0006-events-approved.md`.
+*Status: **Approved** for spec 1.x. ADR: `docs/adr/0006-events-approved.md`. Rule 6 added by
+ADR-0014.
 Model: `packages/core/src/renderer/RenderNode.tsx` event routing, and the component
 registry's per-node-kind `events` declarations
 (`packages/core/src/registry/defaults.ts`).*
@@ -33,6 +34,11 @@ An **event** is an occurrence a node can react to. A document wires an event nam
    at the first failing action and reports it (no silent continuation).
 5. **`event` is not a render value.** See `bindings.md` — `event.*` in a render
    expression is `undefined`.
+6. **Handlers come only from `events`.** A node's `props` are data. A renderer never
+   attaches a value in `props` as a handler, whatever its name, and a binding in `props`
+   that resolves to a function of the host does not become one. What else a renderer
+   holds back from `props` is specific to its platform (`spec/components/README.md`
+   for the web renderer).
 
 ## Vocabulary (spec 1.x)
 

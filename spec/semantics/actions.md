@@ -76,7 +76,10 @@ them today — see `ActionInterpreter.run`.
    reference runtime) — e.g. `event.value` for an input change. Inside a render
    expression the same reference is `undefined` (see `bindings.md`).
 3. **`setState` targets `state` only, never `data`/`route`/`session`** (mutations.md);
-   the path is validated at execution and a bad path reports `INVALID_STATE`.
+   the path is validated at execution and a bad path reports `INVALID_STATE`. The
+   same validation covers every other state path an action names (`statusPath`,
+   `errorPath`, `fieldErrorsPath`, `resultPath`, `api.dataSource`) and runs before the
+   action writes anything or calls the host (mutations.md, rule 5).
 4. **`api`/`mutate`/`command`/`download`/`query` are fail-closed by default.** `api`
    refuses to run without an allowlist; `mutate`, `command`, and `download` refuse
    without a host handler; `query` refuses without a `dataAdapter` (or for a target
@@ -91,7 +94,7 @@ them today — see `ActionInterpreter.run`.
 ## Reference implementation
 
 `ActionInterpreter` (`packages/core/src/actions/interpreter.ts`) dispatches on the
-top-level discriminator key. `execute()` runs actions and only warns in dev;
+top-level discriminator key, which must be the action's own key (ADR-0013). `execute()` runs actions and only warns in dev;
 `run(action)` returns an `ActionReport` with `{ ok, code }` so hosts and conformance
 suites can assert failures deterministically. Validate action nodes against
 `schema/action.schema.json` (mirrors `ActionSchema` in `schemas/actions.ts`).

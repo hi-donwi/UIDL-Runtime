@@ -4,7 +4,7 @@ import type { RenderOptions } from "./renderDocument";
 import { createRenderContext, withThemeCssVariables, withDocumentLayout, withRuntimeMessages } from "./renderDocument";
 import { renderNode } from "./RenderNode";
 import { Dialog, Snackbar } from "../components/primitives";
-import { runDataSources, serializeResolvedQueries, isQueryDataSource } from "../state/dataSources";
+import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
 
 export interface UIDocumentRendererProps extends RenderOptions {
@@ -114,10 +114,9 @@ export function UIDocumentRenderer({
 
     const unsubs: (() => void)[] = [];
 
-    for (const [name, config] of Object.entries(effectiveDataSources)) {
-      if (!isQueryDataSource(config)) continue;
+    for (const [name, config] of queryDataSourceEntries(effectiveDataSources)) {
       try {
-        const queryDesc = (config as { $query: Query }).$query;
+        const queryDesc = config.$query as Query;
         const unsub = dataAdapter.subscribe(
           queryDesc,
           (incoming) => {

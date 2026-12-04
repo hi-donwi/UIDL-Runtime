@@ -15,6 +15,31 @@
 components import the registry). See `docs/architecture/target-state.md` §14 and the
 migration-plan component step for the rationale.
 
+## Reference-runtime component contract: props are data
+
+A node's `props` carry values for the widget. They do not carry markup or behaviour
+(ADR-0014; `semantics/events.md`, rule 6). The web renderer therefore holds back the
+following and, in development, warns with the node and the prop.
+
+From every widget, including a host's own and `custom` components:
+
+- `dangerouslySetInnerHTML`, `ref`, `key` and `__proto__`;
+- under a handler name (`on` followed by an upper-case letter), a function that a binding
+  or an expression resolved to.
+
+From the runtime's own widgets, which pass the props they do not read on to an HTML
+element, compared without regard to case:
+
+- a prop whose name starts with `on`, unless host code wrote a function into the node;
+- `is`;
+- `form`, `formAction`, `formEncType`, `formMethod`, `formNoValidate`, `formTarget`;
+- `popoverTarget`, `popoverTargetAction`, `commandFor`, `command`;
+- `action` on `Form`.
+
+A document still chooses its own `style`, `className`, `id`, `role`, `title`, `tabIndex`,
+`aria-*` and `data-*` values. A host that renders documents it does not trust contains
+them with a content security policy and a bounded container.
+
 ## Reference-runtime component contract: `DataTable.rowActions`
 
 The component model is not yet renderer-neutral, but the reference runtime accepts

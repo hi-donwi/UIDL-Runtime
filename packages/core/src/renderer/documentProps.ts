@@ -1,0 +1,70 @@
+import { Form } from "../components/primitives";
+import { defaultWidgets } from "../registry/defaults";
+
+/**
+ * Which of a node's props reach its widget.
+ *
+ * A node's props are data. Markup and the names the renderer keeps for itself are never data,
+ * and a handler comes from the node's `events`, so none of these reach any widget. The
+ * runtime's own widgets also pass the props they do not read on to an HTML element, so for
+ * them the attributes that change what that element does are held back as well. A host's
+ * widget decides for itself what it forwards.
+ */
+
+/** Whether the node holds the value itself or a binding or expression produced it. */
+export type PropOrigin = "literal" | "resolved";
+
+const RENDERER_OWNED = new Set(["ref", "key", "__proto__"]);
+
+/**
+ * Attributes that redirect a form submission or make a control operate another element of
+ * the page, and `is`, which makes React 18 write every other prop as a raw attribute,
+ * inline event handlers included. In lower case: React writes an attribute it does not know
+ * as it is given, and HTML reads attribute names without regard to case.
+ */
+const ACTING_ATTRIBUTES = new Set([
+  "is",
+  "form",
+  "formaction",
+  "formenctype",
+  "formmethod",
+  "formnovalidate",
+  "formtarget",
+  "popovertarget",
+  "popovertargetaction",
+  "commandfor",
+  "command",
+]);
+
+const HANDLER_REASON = "a handler comes from the node's events";
+
+const builtInComponents = new Set<unknown>(defaultWidgets.map((widget) => widget.component));
+
+/** True for the runtime's own widgets, which pass the props they do not read on to an HTML element. */
+export function isBuiltInComponent(component: unknown): boolean {
+  return builtInComponents.has(component);
+}
+
+/** Why the prop `name` must not reach `component`, or `undefined` when it may. */
+export function refusedPropReason(name: string, value: unknown, origin: PropOrigin, component: unknown): string | undefined {
+  if (name === "dangerouslySetInnerHTML") return "a document supplies data, not markup";
+  if (RENDERER_OWNED.has(name)) return "the renderer owns that name";
+
+  const isFunction = typeof value === "function";
+  if (!isBuiltInComponent(component)) {
+    // A host's widget may use such a name for data. Only a function that the document chose
+    // through a binding would turn it into a handler.
+    return /^on[A-Z]/.test(name) && isFunction && origin === "resolved" ? HANDLER_REASON : undefined;
+  }
+
+  // No built-in widget reads a prop that starts with `on`, so only a function that the host
+  // wrote into the node itself can be meant.
+  if (/^on/i.test(name) && !(isFunction && origin === "literal")) return HANDLER_REASON;
+
+  const attribute = name.toLowerCase();
+  // `Chart` reads `action` as its own prop; only a form submits to one.
+  if (ACTING_ATTRIBUTES.has(attribute) || (attribute === "action" && component === Form)) {
+    return "it would make the element act on the page outside the document";
+  }
+  return undefined;
+}

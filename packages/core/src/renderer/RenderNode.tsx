@@ -5,11 +5,13 @@ import { createThemeEngine } from "../theme/engine";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import { resolveClassName, resolveVisibility as resolveBreakpointVisibility } from "../utils/tailwind";
 import { cn } from "../utils/cn";
+import { hasOwn } from "../utils/hasOwn";
 import { evaluate, type RenderScope as ExprRenderScope } from "../expr/evaluate";
 import { isBindPath, resolvePath } from "../state/bindings";
 import type { ActionInterpreter } from "../actions/interpreter";
 import type { Action } from "../types/actions";
 import { instantiateComponent } from "./instantiateComponent";
+import { refusedPropReason, type PropOrigin } from "./documentProps";
 
 interface RenderScope extends ExprRenderScope {
   theme?: Theme;
@@ -74,7 +76,11 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
     const visibility = resolveVisibility(normalized, scope);
     if (!visibility) return null;
 
-    const mergedProps = resolveProps(normalized.props ?? {}, scope);
+    const mergedProps = resolveProps(normalized.props ?? {}, scope, {
+      nodeId: normalized.id,
+      nodeType: normalized.type,
+      component: CustomComponent,
+    });
     const handlers = resolveEvents(normalized.events ?? {}, scope.actionInterpreter, normalized.type);
 
     if (CustomComponent) {
@@ -190,7 +196,11 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
   const mergedStyle = { ...variant?.style, ...(normalized.style ?? {}) };
   const mergedProps = { ...variant?.props, ...(normalized.props ?? {}) };
 
-  const props = resolveDataSourceProps(resolveProps(mergedProps, scope), scope);
+  const Component = entry.component;
+  const props = resolveDataSourceProps(
+    resolveProps(mergedProps, scope, { nodeId: normalized.id, nodeType: normalized.type, component: Component }),
+    scope,
+  );
   const styleClassName = themeEngine
     ? themeEngine.resolveStyleIntent(mergedStyle as never)
     : resolveClassName(mergedStyle);
@@ -208,8 +218,6 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
 
   const propsStyle = typeof props.style === "object" && props.style !== null ? props.style : undefined;
   const finalStyle = { ...inlineStyle, ...propsStyle };
-
-  const Component = entry.component;
 
   return (
     <Component
@@ -239,21 +247,42 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
   );
 }
 
+/** The node a set of props belongs to, and the component that will receive them. */
+interface PropTarget {
+  nodeId: string;
+  nodeType: string;
+  component: unknown;
+}
+
+/** Resolves the bindings and expressions in `props` and leaves out what must not reach the widget. */
 function resolveProps(
   props: Record<string, unknown>,
   scope: RenderScope,
+  target: PropTarget,
 ): Record<string, unknown> {
   const resolved: Record<string, unknown> = {};
 
   for (const [key, value] of Object.entries(props)) {
-    if (value && typeof value === "object" && "$bind" in value) {
-      const bindPath = (value as { $bind: string }).$bind;
-      resolved[key] = resolveBinding(bindPath, scope);
-    } else if (value && typeof value === "object" && "$expr" in value) {
-      resolved[key] = evaluate((value as { $expr: unknown }).$expr, scope);
-    } else {
-      resolved[key] = value;
+    let resolvedValue = value;
+    let origin: PropOrigin = "literal";
+    if (value && typeof value === "object" && hasOwn(value, "$bind")) {
+      resolvedValue = resolveBinding((value as { $bind: string }).$bind, scope);
+      origin = "resolved";
+    } else if (value && typeof value === "object" && hasOwn(value, "$expr")) {
+      resolvedValue = evaluate((value as { $expr: unknown }).$expr, scope);
+      origin = "resolved";
     }
+
+    const reason = refusedPropReason(key, resolvedValue, origin, target.component);
+    if (reason !== undefined) {
+      if (process.env.NODE_ENV !== "production") {
+        console.warn(
+          `[uidl-runtime] Node "${target.nodeId}" (${target.nodeType}): prop "${key}" is not passed on, because ${reason}.`,
+        );
+      }
+      continue;
+    }
+    resolved[key] = resolvedValue;
   }
 
   return resolved;

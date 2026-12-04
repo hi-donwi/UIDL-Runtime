@@ -17,6 +17,31 @@ All notable changes to this project are documented here. The format follows
   properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
   their subpaths are now left to the consumer.
 
+### Security
+- Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
+  action such as `setState` with the path `__proto__.x` wrote to `Object.prototype` and changed
+  every object on the host page. A write to such a path now throws the exported
+  `InvalidStatePathError` (code `INVALID_STATE`) and changes nothing, a read resolves to
+  `undefined`, and a data source with such a name is not fetched, subscribed to or exposed.
+- Check every state path an action names, not only `setState.path`: `statusPath`, `errorPath`,
+  `fieldErrorsPath` and `resultPath` of `mutate`, `command` and `download`, and
+  `api.dataSource`. These fields could overwrite the runtime-owned `state.$data` envelope. A
+  path into `$data`, through a prototype key, or one that is empty or not a string is now
+  reported as `INVALID_STATE` before the action writes anything or reaches the host handler.
+- Select action kinds, expression operators and the `$bind`, `$expr` and `$query` markers by
+  the keys a document itself holds. A key that other code on the page left on
+  `Object.prototype`, such as `sequence`, used to turn every action into that kind.
+- Hold back the props a document must not hand to a widget. The built-in widgets pass the
+  props they do not read on to an HTML element, so a document could inject HTML through
+  `dangerouslySetInnerHTML`, have a host function called by binding it to a name such as
+  `onClick`, write an inline event handler under React 18 with `is` and a lower-case `on…`
+  prop, and point a button at a form or dialog of the host page with `form`, `formAction`,
+  `popoverTarget` or `commandFor`. No widget receives `dangerouslySetInnerHTML`, `ref`, `key`
+  or a handler that a binding resolved to. The built-in widgets also receive no `on…` prop
+  other than a function written into the node, no `is`, no form or invoker attribute, and no
+  `action` on `Form`. Handlers come from `events`. In development the renderer warns with the
+  node and the prop it held back. A host's own widget receives its other props unchanged.
+
 ## [0.1.18] - 2026-11-29
 
 ### Added

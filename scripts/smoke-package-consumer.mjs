@@ -32,6 +32,21 @@ const smokeDocument = {
   },
 };
 
+// A node's props are data. Under React 18 an `is` prop makes React write every other prop as a
+// raw attribute, so this document would arrive with an inline event handler if the renderer
+// passed its props on untouched. Only this script renders under React 18.
+const hostilePropsDocument = {
+  version: "1.0",
+  id: "package-consumer-hostile-props",
+  name: "Package consumer hostile props",
+  root: {
+    id: "probe",
+    type: "Container",
+    testId: "probe",
+    props: { is: "x-probe", onmouseover: "globalThis.inlineHandlerRan = true" },
+  },
+};
+
 function run(command, args, options = {}) {
   execFileSync(command, args, {
     cwd: options.cwd ?? projectRoot,
@@ -68,6 +83,7 @@ function reactPeerSpecs() {
 // instead of using `act`, which React does not ship in production builds, and both builds run.
 const mountCheck = (format, loadRuntime) => `${loadRuntime}
 const uidl = ${JSON.stringify(smokeDocument)};
+const hostileProps = ${JSON.stringify(hostilePropsDocument)};
 const reported = [];
 let label = "React (not loaded), ${format}";
 
@@ -113,6 +129,17 @@ async function settle(ready, failure) {
   window.document.querySelector('[data-testid="save"]').click();
   await settle(() => text().includes("Saved"), "the click did not run its action and re-render");
   root.unmount();
+
+  // The runtime says in development which props it held back; that is not what this checks.
+  console.warn = () => {};
+  const probeRoot = createRoot(window.document.getElementById("root"));
+  probeRoot.render(React.createElement(UIDocumentRenderer, { document: hostileProps }));
+  const probe = () => window.document.querySelector('[data-testid="probe"]');
+  await settle(() => probe() !== null, "the document with hostile props did not mount");
+  for (const attribute of ["onmouseover", "is"]) {
+    if (probe().hasAttribute(attribute)) throw new Error("a document prop reached the DOM as the attribute " + attribute);
+  }
+  probeRoot.unmount();
   if (reported.length > 0) throw new Error("the render logged errors");
   console.log("[PASS] " + label);
 })().catch(fail);

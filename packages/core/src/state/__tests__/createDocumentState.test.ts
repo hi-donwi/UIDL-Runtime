@@ -1,5 +1,6 @@
-import { describe, it, expect } from "vitest";
-import { createDocumentState, getByPath, setByPath } from "../createDocumentState";
+import { afterEach, describe, it, expect } from "vitest";
+import { createDocumentState, getByPath, InvalidStatePathError, setByPath } from "../createDocumentState";
+import { ERROR_CODES } from "../../errors/errors";
 
 describe("createDocumentState", () => {
   it("initializes with empty state by default", () => {
@@ -97,5 +98,78 @@ describe("setByPath", () => {
     const obj: Record<string, unknown> = { user: { name: "Alice", age: 30 } };
     setByPath(obj, "user.name", "Bob");
     expect(obj).toEqual({ user: { name: "Bob", age: 30 } });
+  });
+});
+
+describe("prototype keys in a path", () => {
+  const objectPrototype = Object.prototype as Record<string, unknown>;
+  const inherited = () => ({} as Record<string, unknown>).polluted;
+
+  afterEach(() => {
+    delete objectPrototype.polluted;
+  });
+
+  it.each([
+    "__proto__.polluted",
+    "user.__proto__.polluted",
+    "constructor.prototype.polluted",
+    "user.constructor.polluted",
+    "prototype.polluted",
+  ])("setByPath refuses %s and writes nothing", (path) => {
+    const obj: Record<string, unknown> = { user: { name: "Alice" } };
+
+    expect(() => setByPath(obj, path, "yes")).toThrow(InvalidStatePathError);
+
+    expect(inherited()).toBeUndefined();
+    expect(obj).toEqual({ user: { name: "Alice" } });
+  });
+
+  it("reports the refusal as INVALID_STATE and names the path", () => {
+    let caught: unknown;
+    try {
+      setByPath({}, "user.__proto__.polluted", "yes");
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBeInstanceOf(InvalidStatePathError);
+    expect(caught).toMatchObject({ code: ERROR_CODES.INVALID_STATE });
+    expect((caught as Error).message).toContain('"user.__proto__.polluted"');
+  });
+
+  it("setState refuses the path, keeps the state and notifies nobody", () => {
+    const store = createDocumentState({ count: 1 });
+    const before = store.getState().state;
+    let notified = 0;
+    store.getState().subscribe(() => {
+      notified += 1;
+    });
+
+    expect(() => store.getState().setState("__proto__.polluted", "yes")).toThrow(InvalidStatePathError);
+
+    expect(inherited()).toBeUndefined();
+    expect(store.getState().state).toBe(before);
+    expect(notified).toBe(0);
+  });
+
+  it.each(["__proto__", "constructor", "user.__proto__", "user.constructor", "items.constructor", "prototype.x"])(
+    "getByPath resolves %s to undefined",
+    (path) => {
+      const obj = { user: { name: "Alice" }, items: [1], prototype: { x: 1 } };
+
+      expect(getByPath(obj, path)).toBeUndefined();
+    },
+  );
+
+  it("getByPath does not read a key that a JSON document declared under a prototype name", () => {
+    const parsed = JSON.parse('{"__proto__": {"polluted": "yes"}}') as Record<string, unknown>;
+
+    expect(getByPath(parsed, "__proto__.polluted")).toBeUndefined();
+  });
+
+  it("getValue cannot hand out the prototype for a later write to go through", () => {
+    const store = createDocumentState({});
+
+    expect(store.getState().getValue("__proto__")).toBeUndefined();
   });
 });

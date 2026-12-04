@@ -1,5 +1,6 @@
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
 import { ActionSchema } from "../schemas/actions";
+import { hasOwn } from "../utils/hasOwn";
 import type { UIDLDocument, UIDLNode } from "../types";
 
 export interface SemanticIssue {
@@ -91,7 +92,7 @@ export function validateUidlSemantic(
     }
 
     const obj = value as Record<string, unknown>;
-    if ("$bind" in obj) {
+    if (hasOwn(obj, "$bind")) {
       const bindTarget = obj.$bind;
       if (typeof bindTarget !== "string" || bindTarget.trim() === "") {
         issues.push({

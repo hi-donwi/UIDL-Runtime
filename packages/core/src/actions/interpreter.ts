@@ -17,10 +17,11 @@ import type {
   QueryResponse,
 } from "../types/actions";
 import type { DocumentStateStore } from "../state/createDocumentState";
-import { getByPath } from "../state/createDocumentState";
-import { isQueryDataSource, runDataSources } from "../state/dataSources";
+import { findPrototypeKey, getByPath } from "../state/createDocumentState";
+import { isAddressableDataSourceName, isQueryDataSource, runDataSources } from "../state/dataSources";
 import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
+import { hasOwn } from "../utils/hasOwn";
 import { createEventBus } from "./eventBus";
 
 /**
@@ -40,6 +41,21 @@ function resolveEventBind(bindPath: string, eventValue: unknown): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+/** The key that names an action's kind, e.g. `setState`. */
+type ActionKind = KeysOfUnion<Action>;
+
+/** True when `action` itself holds `kind`. An inherited key never selects a handler. */
+function isActionOfKind<Kind extends ActionKind>(action: Action, kind: Kind): action is Extract<Action, Record<Kind, unknown>> {
+  return hasOwn(action, kind);
+}
+
+/** True when `value` is an object that itself holds `marker` (`$bind` or `$expr`). */
+function hasMarker(value: unknown, marker: "$bind" | "$expr"): value is object {
+  return typeof value === "object" && value !== null && hasOwn(value, marker);
 }
 
 function describeAction(action: unknown): string {
@@ -69,32 +85,66 @@ class UnknownActionError extends Error {
 }
 
 /**
- * Raised when a document `setState` targets the runtime-owned `$data` envelope.
+ * Raised when an action names a state path a document may not write: the runtime-owned `$data`
+ * envelope, a path through an object's prototype, or a value that is not a path at all.
  * The query runner still writes that envelope through `DocumentStateStore.setState`.
  */
 class InvalidStateError extends Error {
   readonly code = ERROR_CODES.INVALID_STATE;
 
-  constructor(path: string) {
-    super(
-      `Action execution failed: setState path "${path}" targets the reserved $data envelope. Documents may read state.$data.* but must not write it.`,
-    );
+  constructor(detail: string) {
+    super(`Action execution failed: ${detail}`);
     this.name = "InvalidStateError";
   }
 }
 
-/** True when a document `setState` path names the reserved query envelope. */
+/** True when a state path written by a document names the reserved query envelope. */
 export function isReservedDataEnvelopePath(path: string): boolean {
   const normalized = path.startsWith("state.") ? path.slice("state.".length) : path;
   return normalized === "$data" || normalized.startsWith("$data.");
 }
 
+/** Throws `INVALID_STATE` unless `path` is a state path a document may write. `field` names it in the report. */
+function assertDocumentWritablePath(field: string, path: unknown): asserts path is string {
+  if (typeof path !== "string" || path.length === 0) {
+    throw new InvalidStateError(`${field} must be a non-empty state path.`);
+  }
+  if (isReservedDataEnvelopePath(path)) {
+    throw new InvalidStateError(
+      `${field} "${path}" targets the reserved $data envelope. Documents may read state.$data.* but must not write it.`,
+    );
+  }
+  const prototypeKey = findPrototypeKey(path);
+  if (prototypeKey !== undefined) {
+    throw new InvalidStateError(
+      `${field} "${path}" names "${prototypeKey}", which addresses an object's prototype, not a value in the model.`,
+    );
+  }
+}
+
+/**
+ * Checks the optional path fields of an action. Called before the action writes anything or
+ * reaches the host, so a refused path is reported by `run` and leaves no business write behind
+ * it. An absent field is one the action does not write.
+ */
+function assertWritablePathFields<Config extends object>(
+  kind: string,
+  config: Config,
+  fields: ReadonlyArray<keyof Config & string>,
+): void {
+  for (const field of fields) {
+    const path: unknown = config[field];
+    if (path === undefined || path === null || path === "") continue;
+    assertDocumentWritablePath(`${kind}.${field}`, path);
+  }
+}
+
 function isBoundActionValue(value: unknown): value is { $bind: string } {
-  return isRecord(value) && typeof value.$bind === "string";
+  return isRecord(value) && hasOwn(value, "$bind") && typeof value.$bind === "string";
 }
 
 function isExprActionValue(value: unknown): value is { $expr: unknown } {
-  return isRecord(value) && "$expr" in value;
+  return isRecord(value) && hasOwn(value, "$expr");
 }
 
 function resolveActionValue(value: unknown, eventValue: unknown, scope: RenderScope): unknown {
@@ -292,14 +342,14 @@ export class ActionInterpreter {
   }
 
   private executeAction(action: Action, eventValue?: unknown): void {
-    if ("sequence" in action) {
+    if (isActionOfKind(action, "sequence")) {
       for (const seqAction of action.sequence) {
         this.executeAction(seqAction, eventValue);
       }
       return;
     }
 
-    if ("if" in action) {
+    if (isActionOfKind(action, "if")) {
       const { condition, then: thenAction, else: elseAction } = action.if;
       const scope = this.buildScope();
       const result = Boolean(evaluate(condition, scope));
@@ -311,15 +361,13 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("setState" in action) {
+    if (isActionOfKind(action, "setState")) {
       const { path, value } = action.setState;
-      if (isReservedDataEnvelopePath(path)) {
-        throw new InvalidStateError(path);
-      }
+      assertDocumentWritablePath("setState.path", path);
       const scope = this.buildScope();
       let resolvedValue: unknown;
 
-      if (typeof value === "object" && value !== null && "$bind" in value) {
+      if (hasMarker(value, "$bind")) {
         resolvedValue = resolveEventBind((value as { $bind: string }).$bind, eventValue);
       } else if (value === null && eventValue !== undefined) {
         // The documented convention for form-widget onChange (README's "Two-way form binding"):
@@ -328,7 +376,7 @@ export class ActionInterpreter {
         // win over eventValue instead of being silently discarded — eventValue is only an
         // implicit fallback for the null-placeholder convention, not a blanket override.
         resolvedValue = eventValue;
-      } else if (typeof value === "object" && value !== null && "$expr" in value) {
+      } else if (hasMarker(value, "$expr")) {
         resolvedValue = evaluate((value as { $expr: unknown }).$expr, scope);
       } else {
         resolvedValue = value;
@@ -338,14 +386,14 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("navigate" in action) {
+    if (isActionOfKind(action, "navigate")) {
       const { route: routeValue } = action.navigate;
       let resolvedRoute: unknown;
-      if (typeof routeValue === "object" && routeValue !== null && "$bind" in routeValue) {
+      if (hasMarker(routeValue, "$bind")) {
         resolvedRoute = resolveEventBind((routeValue as { $bind: string }).$bind, eventValue);
       } else {
         const scope = this.buildScope();
-        resolvedRoute = typeof routeValue === "object" && routeValue !== null && "$expr" in routeValue
+        resolvedRoute = hasMarker(routeValue, "$expr")
           ? evaluate((routeValue as { $expr: unknown }).$expr, scope)
           : routeValue;
       }
@@ -357,43 +405,43 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("api" in action) {
+    if (isActionOfKind(action, "api")) {
       this.executeApi(action.api);
       return;
     }
 
-    if ("mutate" in action) {
+    if (isActionOfKind(action, "mutate")) {
       this.executeMutation(action.mutate, eventValue);
       return;
     }
 
-    if ("command" in action) {
+    if (isActionOfKind(action, "command")) {
       this.executeCommand(action.command, eventValue);
       return;
     }
 
-    if ("download" in action) {
+    if (isActionOfKind(action, "download")) {
       this.executeDownload(action.download, eventValue);
       return;
     }
 
-    if ("query" in action) {
+    if (isActionOfKind(action, "query")) {
       this.executeQuery(action.query, eventValue);
       return;
     }
 
-    if ("showSnackbar" in action) {
+    if (isActionOfKind(action, "showSnackbar")) {
       const { message, duration } = action.showSnackbar;
       this.eventBus.emit("snackbar", { message, duration: duration ?? 3000 });
       return;
     }
 
-    if ("showDialog" in action) {
+    if (isActionOfKind(action, "showDialog")) {
       this.eventBus.emit("dialog", action.showDialog);
       return;
     }
 
-    if ("validate" in action) {
+    if (isActionOfKind(action, "validate")) {
       this.eventBus.emit("validate", action.validate);
       return;
     }
@@ -402,6 +450,7 @@ export class ActionInterpreter {
   }
 
   private executeMutation(config: MutationActionConfig, eventValue?: unknown): void {
+    assertWritablePathFields("mutate", config, ["statusPath", "errorPath", "fieldErrorsPath", "resultPath"]);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     if (config.fieldErrorsPath) this.stateStore?.setState(config.fieldErrorsPath, {});
@@ -489,6 +538,7 @@ export class ActionInterpreter {
   }
 
   private executeCommand(config: CommandActionConfig, eventValue?: unknown): void {
+    assertWritablePathFields("command", config, ["statusPath", "errorPath", "resultPath"]);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     void this.runCommand(config, eventValue);
@@ -548,6 +598,7 @@ export class ActionInterpreter {
   }
 
   private executeDownload(config: DownloadActionConfig, eventValue?: unknown): void {
+    assertWritablePathFields("download", config, ["statusPath", "errorPath", "resultPath"]);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     void this.runDownload(config, eventValue);
@@ -636,7 +687,7 @@ export class ActionInterpreter {
       if (!this.stateStore) {
         throw new Error('"query" action requires a state store to write results into');
       }
-      if (!this.dataSources || !isQueryDataSource(this.dataSources[target])) {
+      if (!this.dataSources || !isAddressableDataSourceName(target) || !isQueryDataSource(this.dataSources[target])) {
         throw new Error(`"query" action target "${target}" is not a declared $query data source`);
       }
       if (!this.dataAdapter) {
@@ -666,6 +717,7 @@ export class ActionInterpreter {
   }
 
   private executeApi(config: { url: string; method: string; body?: Record<string, unknown>; dataSource?: string }): void {
+    assertWritablePathFields("api", config, ["dataSource"]);
     void this.fetchApi(config);
   }
 

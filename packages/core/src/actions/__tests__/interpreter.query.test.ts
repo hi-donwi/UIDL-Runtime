@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { ActionInterpreter } from "../interpreter";
 import { createEventBus } from "../eventBus";
 import { createDocumentState } from "../../state/createDocumentState";
@@ -116,6 +116,28 @@ describe("ActionInterpreter - query", () => {
     const response = await responsePromise;
     expect(response.success).toBe(false);
     expect(response.error).toContain('"inline"');
+  });
+
+  it("rejects a target named after a prototype key without reaching the adapter", async () => {
+    const store = createDocumentState({});
+    const bus = createEventBus();
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    const query = vi.spyOn(adapter, "query");
+    const interpreter = new ActionInterpreter({
+      stateStore: store.getState(),
+      eventBus: bus,
+      // JSON.parse is how a document arrives, and it keeps "__proto__" as an ordinary own key.
+      dataSources: JSON.parse('{"__proto__": {"$query": {"collection": "SalesInvoice"}}}') as Record<string, unknown>,
+      dataAdapter: adapter,
+    });
+
+    const responsePromise = waitForQueryResponse(bus);
+    interpreter.execute({ query: { target: "__proto__" } });
+
+    const response = await responsePromise;
+    expect(response.success).toBe(false);
+    expect(response.error).toContain("is not a declared $query data source");
+    expect(query).not.toHaveBeenCalled();
   });
 
   it("chains onSuccess after the target resolves", async () => {
