@@ -314,6 +314,11 @@ All notable changes to this project are documented here. The format follows
   `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m) and `minimatch` 11.0.1 (GHSA-cf2h-pxjq-68xw,
   GHSA-c859-jr93-m5j4). The overrides now resolve `cross-spawn` 7.1.2 and `minimatch` 11.0.10,
   and `pnpm audit` reports nothing. The published package uses neither.
+- Report the version of the package as `UIDL_RUNTIME_VERSION`, and so as
+  `REGISTRY_VERSION.version`. Both said `1.1.0`, a version the package never had. A test now
+  holds the constant to `package.json`, so a release that changes the one changes the other. A
+  host that stored or compared the old value sees the version go down, from `1.1.0` to the
+  `0.x` of the package.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
