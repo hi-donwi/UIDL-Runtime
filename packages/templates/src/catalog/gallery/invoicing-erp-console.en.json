@@ -89,19 +89,23 @@
       }
     ]
   },
+  "state": {
+    "invoiceFilter": ""
+  },
   "definitions": {
-    "metricCardTpl": {
+    "metricCard": {
       "id": "tpl-metric-card",
-      "type": "Card",
+      "type": "Column",
       "style": {
+        "display": "flex",
+        "flexDirection": "column",
+        "alignItems": "start",
+        "gap": "gap-2",
         "padding": "p-5",
-        "backgroundColor": "{colors.surface.card}",
-        "borderRadius": "rounded-xl",
+        "borderRadius": "rounded-lg",
         "borderWidth": "border",
-        "borderColor": "{colors.border.subtle}"
-      },
-      "slots": {
-        "content": []
+        "borderColor": "{primitives.color.border}",
+        "background": "{primitives.color.surface}"
       }
     }
   },
@@ -109,6 +113,8 @@
     "id": "invoicing-root",
     "type": "Column",
     "style": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "gap-6",
       "padding": "p-6",
       "maxWidth": "max-w-7xl",
@@ -119,34 +125,47 @@
         "id": "inv-header",
         "type": "Row",
         "style": {
+          "display": "flex",
+          "flexDirection": "row",
           "justifyContent": "space-between",
           "alignItems": "center",
+          "gap": "gap-4",
           "padding": "p-4",
           "borderWidth": "border-b",
-          "borderColor": "{colors.border.subtle}"
+          "borderColor": "{primitives.color.border}"
         },
         "children": [
           {
             "id": "header-title-box",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-1"
             },
             "children": [
               {
                 "id": "app-title",
-                "type": "Heading",
+                "type": "Text",
                 "props": {
-                  "level": 1,
-                  "text": "Billing & Invoicing Console"
+                  "value": "Billing & Invoicing Console",
+                  "heading": 1
+                },
+                "style": {
+                  "fontSize": "text-2xl",
+                  "fontWeight": 700,
+                  "color": "{primitives.color.text-primary}"
                 }
               },
               {
                 "id": "app-subtitle",
                 "type": "Text",
                 "props": {
-                  "text": "Kerangka Declarative State Engine & UIDL Multi-Stack Operations",
-                  "variant": "subtle"
+                  "value": "Kerangka Declarative State Engine & UIDL Multi-Stack Operations"
+                },
+                "style": {
+                  "fontSize": "text-sm",
+                  "color": "{primitives.color.text-secondary}"
                 }
               }
             ]
@@ -155,6 +174,8 @@
             "id": "header-actions",
             "type": "Row",
             "style": {
+              "display": "flex",
+              "flexDirection": "row",
               "gap": "gap-3"
             },
             "children": [
@@ -164,13 +185,14 @@
                 "props": {
                   "label": "Create Invoice",
                   "variant": "primary",
-                  "icon": "plus"
+                  "iconName": "plus"
                 },
                 "events": {
                   "onClick": [
                     {
-                      "action": "openModal",
-                      "target": "modal-new-invoice"
+                      "command": {
+                        "name": "invoice.create"
+                      }
                     }
                   ]
                 }
@@ -181,14 +203,19 @@
                 "props": {
                   "label": "Sync Ledger",
                   "variant": "secondary",
-                  "icon": "refresh-cw"
+                  "iconName": "refresh"
                 },
                 "events": {
                   "onClick": [
                     {
-                      "action": "callApi",
-                      "endpoint": "/api/invoices/sync",
-                      "method": "POST"
+                      "command": {
+                        "name": "ledger.sync",
+                        "onSuccess": {
+                          "showSnackbar": {
+                            "message": "Ledger synced"
+                          }
+                        }
+                      }
                     }
                   ]
                 }
@@ -199,154 +226,200 @@
       },
       {
         "id": "metrics-grid",
-        "type": "Grid",
+        "type": "GridView",
+        "props": {
+          "style": {
+            "display": "grid",
+            "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))"
+          }
+        },
         "style": {
-          "columns": 3,
           "gap": "gap-4"
         },
         "children": [
           {
             "id": "metric-total",
-            "type": "Card",
-            "componentId": "metricCardTpl",
-            "slots": {
-              "content": [
-                {
-                  "id": "m1-title",
-                  "type": "Text",
-                  "props": {
-                    "text": "Total Invoiced",
-                    "variant": "subtle"
-                  }
+            "type": "Column",
+            "componentId": "metricCard",
+            "children": [
+              {
+                "id": "m1-title",
+                "type": "Text",
+                "props": {
+                  "value": "Total Invoiced"
                 },
-                {
-                  "id": "m1-val",
-                  "type": "Heading",
-                  "props": {
-                    "level": 2,
-                    "text": "$237,700.00"
-                  }
-                },
-                {
-                  "id": "m1-delta",
-                  "type": "Badge",
-                  "props": {
-                    "text": "+18.4% vs last mo",
-                    "variant": "success"
-                  }
+                "style": {
+                  "fontSize": "text-sm",
+                  "color": "{primitives.color.text-secondary}"
                 }
-              ]
-            }
+              },
+              {
+                "id": "m1-val",
+                "type": "Text",
+                "props": {
+                  "value": "$237,700.00",
+                  "heading": 2
+                },
+                "style": {
+                  "fontSize": "text-2xl",
+                  "fontWeight": 700,
+                  "color": "{primitives.color.text-primary}"
+                }
+              },
+              {
+                "id": "m1-delta",
+                "type": "Badge",
+                "props": {
+                  "label": "+18.4% vs last mo",
+                  "color": "green"
+                }
+              }
+            ]
           },
           {
             "id": "metric-pending",
-            "type": "Card",
-            "componentId": "metricCardTpl",
-            "slots": {
-              "content": [
-                {
-                  "id": "m2-title",
-                  "type": "Text",
-                  "props": {
-                    "text": "Awaiting Settlement",
-                    "variant": "subtle"
-                  }
+            "type": "Column",
+            "componentId": "metricCard",
+            "children": [
+              {
+                "id": "m2-title",
+                "type": "Text",
+                "props": {
+                  "value": "Awaiting Settlement"
                 },
-                {
-                  "id": "m2-val",
-                  "type": "Heading",
-                  "props": {
-                    "level": 2,
-                    "text": "$192,700.00"
-                  }
-                },
-                {
-                  "id": "m2-delta",
-                  "type": "Badge",
-                  "props": {
-                    "text": "2 invoices pending",
-                    "variant": "warning"
-                  }
+                "style": {
+                  "fontSize": "text-sm",
+                  "color": "{primitives.color.text-secondary}"
                 }
-              ]
-            }
+              },
+              {
+                "id": "m2-val",
+                "type": "Text",
+                "props": {
+                  "value": "$192,700.00",
+                  "heading": 2
+                },
+                "style": {
+                  "fontSize": "text-2xl",
+                  "fontWeight": 700,
+                  "color": "{primitives.color.text-primary}"
+                }
+              },
+              {
+                "id": "m2-delta",
+                "type": "Badge",
+                "props": {
+                  "label": "2 invoices pending",
+                  "color": "yellow"
+                }
+              }
+            ]
           },
           {
             "id": "metric-realized",
-            "type": "Card",
-            "componentId": "metricCardTpl",
-            "slots": {
-              "content": [
-                {
-                  "id": "m3-title",
-                  "type": "Text",
-                  "props": {
-                    "text": "Realized Revenue",
-                    "variant": "subtle"
-                  }
+            "type": "Column",
+            "componentId": "metricCard",
+            "children": [
+              {
+                "id": "m3-title",
+                "type": "Text",
+                "props": {
+                  "value": "Realized Revenue"
                 },
-                {
-                  "id": "m3-val",
-                  "type": "Heading",
-                  "props": {
-                    "level": 2,
-                    "text": "$45,000.00"
-                  }
-                },
-                {
-                  "id": "m3-delta",
-                  "type": "Badge",
-                  "props": {
-                    "text": "100% on-time paid",
-                    "variant": "info"
-                  }
+                "style": {
+                  "fontSize": "text-sm",
+                  "color": "{primitives.color.text-secondary}"
                 }
-              ]
-            }
+              },
+              {
+                "id": "m3-val",
+                "type": "Text",
+                "props": {
+                  "value": "$45,000.00",
+                  "heading": 2
+                },
+                "style": {
+                  "fontSize": "text-2xl",
+                  "fontWeight": 700,
+                  "color": "{primitives.color.text-primary}"
+                }
+              },
+              {
+                "id": "m3-delta",
+                "type": "Badge",
+                "props": {
+                  "label": "100% on-time paid",
+                  "color": "blue"
+                }
+              }
+            ]
           }
         ]
       },
       {
         "id": "table-card",
-        "type": "Card",
+        "type": "Column",
         "style": {
+          "display": "flex",
+          "flexDirection": "column",
+          "gap": "gap-4",
           "padding": "p-5",
-          "backgroundColor": "{colors.surface.card}",
-          "borderRadius": "rounded-xl",
+          "borderRadius": "rounded-lg",
           "borderWidth": "border",
-          "borderColor": "{colors.border.subtle}"
+          "borderColor": "{primitives.color.border}",
+          "background": "{primitives.color.surface}"
         },
         "children": [
           {
             "id": "table-header-row",
             "type": "Row",
             "style": {
+              "display": "flex",
+              "flexDirection": "row",
               "justifyContent": "space-between",
               "alignItems": "center",
-              "marginBottom": "mb-4"
+              "gap": "gap-4"
             },
             "children": [
               {
                 "id": "table-heading",
-                "type": "Heading",
+                "type": "Text",
                 "props": {
-                  "level": 3,
-                  "text": "Active Accounts & Invoices"
+                  "value": "Active Accounts & Invoices",
+                  "heading": 3
+                },
+                "style": {
+                  "fontSize": "text-lg",
+                  "fontWeight": 600,
+                  "color": "{primitives.color.text-primary}"
                 }
               },
               {
                 "id": "table-filter",
-                "type": "Input",
+                "type": "TextField",
                 "props": {
+                  "aria-label": "Filter by invoice or customer",
                   "placeholder": "Filter by invoice or customer...",
-                  "icon": "search"
+                  "value": {
+                    "$bind": "state.invoiceFilter"
+                  }
+                },
+                "events": {
+                  "onChange": [
+                    {
+                      "setState": {
+                        "path": "invoiceFilter",
+                        "value": null
+                      }
+                    }
+                  ]
                 }
               }
             ]
           },
           {
             "id": "invoices-table",
-            "type": "Table",
+            "type": "DataTable",
             "props": {
               "dataSource": "invoices",
               "columns": [

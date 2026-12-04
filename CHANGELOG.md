@@ -326,6 +326,10 @@ All notable changes to this project are documented here. The format follows
   same texts and data.
 - Render the hospital console in the gallery (`hospital-medika-console`, English and
   Indonesian), which was written the same way and showed only its two buttons as well.
+- Render the invoicing console in the gallery (`invoicing-erp-console`). It used node types
+  (`Heading`, `Grid`, `Card`, `Input`, `Table`) and actions (`openModal`, `callApi`) the runtime
+  does not have, so only its two buttons showed. The buttons now run the host commands
+  `invoice.create` and `ledger.sync`, and the filter field writes to state.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
