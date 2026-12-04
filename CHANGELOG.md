@@ -183,6 +183,10 @@ All notable changes to this project are documented here. The format follows
   `uidl-runtime/recipes` with nothing else installed, and mount a document on the oldest and
   the newest release of React 18 and of React 19. Only the release workflow ran it before, so
   a package that failed it was caught only when a release was staged.
+- The catalog build refuses a document that the strict semantic validator reports, such as a
+  node type the default registry does not hold. It checked the document schema alone, which
+  accepts any type, so four of the nine gallery entries shipped with nodes the renderer leaves
+  out.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -319,6 +323,26 @@ All notable changes to this project are documented here. The format follows
   holds the constant to `package.json`, so a release that changes the one changes the other. A
   host that stored or compared the old value sees the version go down, from `1.1.0` to the
   `0.x` of the package.
+- Render the help desk console in the gallery (`helpdesk-console`, English and Indonesian). It
+  was written with a `Card` type, a `text` prop on `Text` and colour names the runtime does not
+  have, so the page showed only its two buttons and reported each card as an unknown node. It
+  now uses `Column`, `GridView`, `Chart` and `DataTable` and the theme's colour tokens, with the
+  same texts and data.
+- Render the hospital console in the gallery (`hospital-medika-console`, English and
+  Indonesian), which was written the same way and showed only its two buttons as well.
+- Render the invoicing console in the gallery (`invoicing-erp-console`). It used node types
+  (`Heading`, `Grid`, `Card`, `Input`, `Table`) and actions (`openModal`, `callApi`) the runtime
+  does not have, so only its two buttons showed. The buttons now run the host commands
+  `invoice.create` and `ledger.sync`, and the filter field writes to state.
+- Show the deal board of the English CRM pipeline in the gallery (`crm-pipeline-console`). It
+  was a `Kanban` node, a type the runtime does not have; it is now a `KanbanBoard`, as in the
+  Indonesian document.
+- Make the customer onboarding form in the gallery (`customer-onboarding-form`) a working form.
+  Its fields wrote nowhere, its terms were a `Switch`, which shows no label and does not change
+  on a click, and its button did nothing. Its colours came from classes the published
+  stylesheet does not have, so the title and the description were white on a white page. The
+  fields now write to `state.form`, the terms are a `Checkbox`, the button sends the form to the
+  host command `account.create`, and the colours are the theme's.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
