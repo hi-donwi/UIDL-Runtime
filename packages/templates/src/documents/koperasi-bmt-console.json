@@ -218,9 +218,13 @@
       {
         "id": "kpi-grid",
         "type": "GridView",
+        "props": {
+          "style": {
+            "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))"
+          }
+        },
         "style": {
           "display": "grid",
-          "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))",
           "gap": "gap-4"
         },
         "children": [
@@ -231,7 +235,7 @@
             "children": [
               { "id": "kpi-lbl-1", "type": "Text", "props": { "value": "Total Dana Simpanan Anggota" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}", "fontWeight": 600 } },
               { "id": "kpi-val-1", "type": "Text", "props": { "value": "Rp 4.820.000.000" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
-              { "id": "kpi-sub-1", "type": "Text", "props": { "value": "1.240 Anggota Aktif" }, "style": { "fontSize": "text-xs", "color": "#10b981" } }
+              { "id": "kpi-sub-1", "type": "Text", "props": { "value": "1.240 Anggota Aktif" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
@@ -250,8 +254,8 @@
             "componentId": "kpiCard",
             "children": [
               { "id": "kpi-lbl-3", "type": "Text", "props": { "value": "Kolektibilitas / NPF Gross" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}", "fontWeight": 600 } },
-              { "id": "kpi-val-3", "type": "Text", "props": { "value": "1.42%" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "#10b981" } },
-              { "id": "kpi-sub-3", "type": "Text", "props": { "value": "Kategori: Sangat Sehat (<5%)" }, "style": { "fontSize": "text-xs", "color": "#10b981" } }
+              { "id": "kpi-val-3", "type": "Text", "props": { "value": "1.42%" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "kpi-sub-3", "type": "Text", "props": { "value": "Kategori: Sangat Sehat (<5%)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
@@ -269,9 +273,13 @@
       {
         "id": "middle-grid",
         "type": "GridView",
+        "props": {
+          "style": {
+            "gridTemplateColumns": "1fr 1.4fr"
+          }
+        },
         "style": {
           "display": "grid",
-          "gridTemplateColumns": "1fr 1.4fr",
           "gap": "gap-6"
         },
         "children": [

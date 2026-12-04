@@ -71,7 +71,8 @@
       {
         "id": "food-kpis",
         "type": "GridView",
-        "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" },
+        "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } },
+        "style": { "display": "grid", "gap": "gap-3" },
         "children": [
           { "id": "kpi-1", "type": "Text", "props": { "value": "Daily Roast Output\n420 kg" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
           { "id": "kpi-2", "type": "Text", "props": { "value": "Batch QC Pass Rate\n98.2%" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },

@@ -8,15 +8,13 @@
  * comments left out. A class that only the second build has is one the runtime writes and the
  * package does not ship.
  */
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildClasses, scratchDirectory, stylesheetSource } from "../test/shippedStylesheet";
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const src = path.join(root, "packages/core/src");
+const src = path.dirname(stylesheetSource);
 
 /** The folders whose code writes class names into the DOM or into a document. */
 const SOURCES = ["components", "compiler", "editor", "registry", "renderer"];
@@ -48,34 +46,14 @@ function withoutComments(file: string): string {
   return printer.printFile(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, false, kind));
 }
 
-const ESCAPE = String.raw`\\[0-9a-fA-F]{1,6} ?|\\[^0-9a-fA-F]`;
-const CLASS = new RegExp(String.raw`\.((?:${ESCAPE}|-?[A-Za-z_])(?:${ESCAPE}|[\w-])*)`, "g");
-
-/** The class selectors of a stylesheet, unescaped (`hover\:bg-gray-100` is `hover:bg-gray-100`). */
-function classesOf(css: string): Set<string> {
-  const classes = new Set<string>();
-  for (const [, name] of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(CLASS)) {
-    classes.add(name.replace(/\\([0-9a-fA-F]{1,6}) ?|\\(.)/g, (_, hex: string | undefined, char: string | undefined) => (hex ? String.fromCodePoint(parseInt(hex, 16)) : char!)));
-  }
-  return classes;
-}
-
-function build(input: string): Set<string> {
-  const output = `${input}.out`;
-  execFileSync(path.join(root, "node_modules/.bin/tailwindcss"), ["-i", input, "-o", output], { cwd: root, stdio: "pipe" });
-  return classesOf(readFileSync(output, "utf8"));
-}
-
 describe("the shipped stylesheet", () => {
   let work = "";
   let shipped = new Set<string>();
   let scanned = new Set<string>();
 
   beforeAll(() => {
-    // Inside the repository, so that `@import "tailwindcss"` resolves from its node_modules.
-    mkdirSync(path.join(root, "node_modules/.cache"), { recursive: true });
-    work = mkdtempSync(path.join(root, "node_modules/.cache/style-safelist-"));
-    const stylesheet = readFileSync(path.join(src, "style.css"), "utf8");
+    work = scratchDirectory("style-safelist-");
+    const stylesheet = readFileSync(stylesheetSource, "utf8");
     for (const [, file] of stylesheet.matchAll(/@import "\.\/([^"]+)"/g)) {
       writeFileSync(path.join(work, file), readFileSync(path.join(src, file), "utf8"));
     }
@@ -88,8 +66,8 @@ describe("the shipped stylesheet", () => {
     }
     writeFileSync(path.join(work, "shipped.css"), stylesheet);
     writeFileSync(path.join(work, "scanned.css"), `${stylesheet}\n@source "./sources";\n`);
-    shipped = build(path.join(work, "shipped.css"));
-    scanned = build(path.join(work, "scanned.css"));
+    shipped = buildClasses(path.join(work, "shipped.css"), path.join(work, "shipped.out.css"));
+    scanned = buildClasses(path.join(work, "scanned.css"), path.join(work, "scanned.out.css"));
   }, 180_000);
 
   afterAll(() => {

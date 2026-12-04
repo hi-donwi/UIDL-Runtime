@@ -36,7 +36,7 @@
   },
   "root": { "id": "school-console", "type": "Column", "style": { "gap": "gap-4", "padding": "p-4" }, "children": [
     { "id": "school-header", "type": "Navbar", "componentId": "pageHeader", "slots": { "title": [{ "id": "school-title", "type": "Text", "props": { "value": "Sekolah ABC" }, "style": { "fontSize": "text-2xl", "fontWeight": 700 } }], "actions": [{ "id": "collect-fee", "type": "Button", "props": { "label": "Collect Fee" } }, { "id": "payroll-run", "type": "Button", "props": { "label": "Run Payroll" } }] } },
-    { "id": "school-kpis", "type": "GridView", "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" }, "children": [
+    { "id": "school-kpis", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } }, "style": { "display": "grid", "gap": "gap-3" }, "children": [
       { "id": "school-kpi-fee", "type": "Text", "props": { "value": "Fees Collected\nRp 438.000.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
       { "id": "school-kpi-ar", "type": "Text", "props": { "value": "Student Receivables\nRp 218.450.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
       { "id": "school-kpi-payroll", "type": "Text", "props": { "value": "Payroll Payable\nRp 167.800.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },

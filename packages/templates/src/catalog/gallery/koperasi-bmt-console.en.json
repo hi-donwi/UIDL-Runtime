@@ -256,9 +256,13 @@
       {
         "id": "kpi-grid",
         "type": "GridView",
+        "props": {
+          "style": {
+            "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))"
+          }
+        },
         "style": {
           "display": "grid",
-          "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))",
           "gap": "gap-4"
         },
         "children": [
@@ -299,7 +303,7 @@
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "color": "#10b981"
+                  "color": "{primitives.color.success}"
                 }
               }
             ]
@@ -372,7 +376,7 @@
                 "style": {
                   "fontSize": "text-xl",
                   "fontWeight": 700,
-                  "color": "#10b981"
+                  "color": "{primitives.color.success}"
                 }
               },
               {
@@ -383,7 +387,7 @@
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "color": "#10b981"
+                  "color": "{primitives.color.success}"
                 }
               }
             ]
@@ -435,9 +439,13 @@
       {
         "id": "middle-grid",
         "type": "GridView",
+        "props": {
+          "style": {
+            "gridTemplateColumns": "1fr 1.4fr"
+          }
+        },
         "style": {
           "display": "grid",
-          "gridTemplateColumns": "1fr 1.4fr",
           "gap": "gap-6"
         },
         "children": [

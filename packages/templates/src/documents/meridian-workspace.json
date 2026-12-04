@@ -86,7 +86,8 @@
     "posLayout": {
       "id": "pos-layout-template",
       "type": "GridView",
-      "style": { "display": "grid", "gap": "gap-4", "gridTemplateColumns": "repeat(auto-fit, minmax(280px, 1fr))" },
+      "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(280px, 1fr))" } },
+      "style": { "display": "grid", "gap": "gap-4" },
       "slots": { "catalog": [], "cart": [], "payment": [] }
     }
   },
@@ -128,7 +129,8 @@
             {
               "id": "ledger-summary",
               "type": "GridView",
-              "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(160px, 1fr))" },
+              "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(160px, 1fr))" } },
+              "style": { "display": "grid", "gap": "gap-3" },
               "children": [
                 { "id": "summary-debit", "type": "Text", "props": { "value": "Total Debit: $3,950" }, "style": { "padding": "p-3", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
                 { "id": "summary-credit", "type": "Text", "props": { "value": "Total Credit: $4,200" }, "style": { "padding": "p-3", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } }
@@ -165,7 +167,8 @@
             {
               "id": "invoice-fields",
               "type": "GridView",
-              "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" },
+              "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } },
+              "style": { "display": "grid", "gap": "gap-3" },
               "children": [
                 { "id": "customer-field", "type": "Text", "props": { "value": "Customer: Acme Studio" }, "style": { "padding": "p-3", "borderWidth": "border", "borderRadius": "rounded-lg" } },
                 { "id": "date-field", "type": "Text", "props": { "value": "Posting Date: 2026-08-20" }, "style": { "padding": "p-3", "borderWidth": "border", "borderRadius": "rounded-lg" } },
@@ -174,7 +177,7 @@
             }
           ],
           "lineItems": [{ "id": "invoice-line-items", "type": "DataTable", "componentId": "lineItemTable", "props": { "dataSource": "invoiceLines" } }],
-          "totals": [{ "id": "invoice-total", "type": "Text", "props": { "value": "Grand Total: $4,500" }, "style": { "fontSize": "text-lg", "fontWeight": 700, "textAlign": "text-right" } }],
+          "totals": [{ "id": "invoice-total", "type": "Text", "props": { "value": "Grand Total: $4,500", "style": { "textAlign": "right" } }, "style": { "fontSize": "text-lg", "fontWeight": 700 } }],
           "actions": [
             { "id": "invoice-actions", "type": "Toolbar", "componentId": "actionToolbar", "slots": { "actions": [
               { "id": "invoice-save", "type": "Button", "props": { "label": "Save Draft" } },

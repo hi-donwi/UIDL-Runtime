@@ -8,7 +8,7 @@
     "workbookShell": {
       "id": "workbook-shell-template",
       "type": "Column",
-      "style": { "minHeight": "min-h-screen", "backgroundColor": "bg-white", "gap": "gap-4", "padding": "p-6" },
+      "style": { "minHeight": "min-h-screen", "background": "{primitives.color.surface}", "gap": "gap-4", "padding": "p-6" },
       "slots": { "toolbar": [], "sheets": [], "summary": [] }
     }
   },
@@ -20,7 +20,7 @@
       "toolbar": [
         { "id": "sheet-toolbar", "type": "Toolbar", "children": [
           { "id": "workbook-title", "type": "Text", "props": { "value": "FY2027 Budget Workbook" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-bold" } },
-          { "id": "sheet-badge", "type": "Badge", "style": { "padding": "px-3 py-1", "borderRadius": "rounded-full", "backgroundColor": "bg-accent-subtle" }, "children": [{ "id": "sheet-badge-text", "type": "Text", "props": { "value": "Spreadsheet-like UIDL" } }] }
+          { "id": "sheet-badge", "type": "Badge", "style": { "padding": "px-3 py-1", "borderRadius": "rounded-full", "background": "{primitives.color.accent-subtle}" }, "children": [{ "id": "sheet-badge-text", "type": "Text", "props": { "value": "Spreadsheet-like UIDL" } }] }
         ] }
       ],
       "sheets": [
