@@ -30,12 +30,13 @@
       "type": "Navbar",
       "style": { "justifyContent": "space-between", "padding": "p-4", "borderWidth": "border-b", "borderColor": "{primitives.color.border}" },
       "slots": { "title": [], "actions": [] }
-    }
+    },
+    "kpiCard": { "id": "kpi-card-template", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "gap": "gap-1", "padding": "p-4", "borderRadius": "rounded-lg", "borderWidth": "border", "borderColor": "{primitives.color.border}", "background": "{primitives.color.surface}" } }
   },
   "root": {
     "id": "omni-console",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       {
         "id": "omni-header",
@@ -43,137 +44,103 @@
         "componentId": "pageHeader",
         "slots": {
           "title": [
-            {
-              "id": "omni-title",
-              "type": "Text",
-              "props": { "text": "Nusantara Omnichannel Distribution — Marketplace & Fulfillment Hub" },
-              "style": { "fontSize": "text-lg", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" }
-            }
+            { "id": "omni-title", "type": "Text", "props": { "value": "Nusantara Omnichannel Distribution — Marketplace & Fulfillment Hub" }, "style": { "fontSize": "text-lg", "fontWeight": 700, "color": "{primitives.color.text-primary}" } }
           ],
           "actions": [
             {
-              "id": "btn-sync-channel",
-              "type": "Button",
-              "props": { "label": "Sync Marketplace (Live)", "variant": "primary", "iconName": "refresh" }
-            },
-            {
-              "id": "btn-wave-pick",
-              "type": "Button",
-              "props": { "label": "Buat Batch Wave Picking", "variant": "outline" }
+              "id": "omni-header-actions",
+              "type": "Row",
+              "style": { "display": "flex", "flexDirection": "row", "gap": "gap-2" },
+              "children": [
+                { "id": "btn-sync-channel", "type": "Button", "props": { "label": "Sync Marketplace (Live)", "variant": "primary", "iconName": "refresh" } },
+                { "id": "btn-wave-pick", "type": "Button", "props": { "label": "Buat Batch Wave Picking", "variant": "secondary" } }
+              ]
             }
           ]
         }
       },
       {
         "id": "omni-kpis",
-        "type": "Row",
-        "style": { "gap": "gap-4", "flexWrap": "flex-wrap" },
+        "type": "GridView",
+        "props": { "style": { "display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))" } },
+        "style": { "gap": "gap-4" },
         "children": [
           {
             "id": "kpi-orders-today",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-1", "type": "Text", "props": { "text": "Total Pesanan Masuk (Hari Ini)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-1", "type": "Text", "props": { "text": "4.470 Pesanan" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-1", "type": "Text", "props": { "text": "+18.4% vs Hari Kemarin" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-1", "type": "Text", "props": { "value": "Total Pesanan Masuk (Hari Ini)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-1", "type": "Text", "props": { "value": "4.470 Pesanan" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-1", "type": "Text", "props": { "value": "+18.4% vs Hari Kemarin" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-fulfillment-sla",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-2", "type": "Text", "props": { "text": "Same-Day Dispatch SLA" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-2", "type": "Text", "props": { "text": "99.2%" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "#059669" } },
-              { "id": "s-kpi-2", "type": "Text", "props": { "text": "Rata-rata Pick & Pack 18 Menit" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } }
+              { "id": "t-kpi-2", "type": "Text", "props": { "value": "Same-Day Dispatch SLA" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-2", "type": "Text", "props": { "value": "99.2%" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "s-kpi-2", "type": "Text", "props": { "value": "Rata-rata Pick & Pack 18 Menit" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } }
             ]
           },
           {
             "id": "kpi-gmv-today",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-3", "type": "Text", "props": { "text": "Gross Merchandise Value (GMV)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-3", "type": "Text", "props": { "text": "Rp 842.600.000" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-3", "type": "Text", "props": { "text": "5 Channel Terintegrasi" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-3", "type": "Text", "props": { "value": "Gross Merchandise Value (GMV)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-3", "type": "Text", "props": { "value": "Rp 842.600.000" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-3", "type": "Text", "props": { "value": "5 Channel Terintegrasi" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-rma-rate",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-4", "type": "Text", "props": { "text": "Tingkat Retur (RMA Rate)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-4", "type": "Text", "props": { "text": "0.34%" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "#059669" } },
-              { "id": "s-kpi-4", "type": "Text", "props": { "text": "Di Bawah Ambang Batas 1.0%" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-4", "type": "Text", "props": { "value": "Tingkat Retur (RMA Rate)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-4", "type": "Text", "props": { "value": "0.34%" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "s-kpi-4", "type": "Text", "props": { "value": "Di Bawah Ambang Batas 1.0%" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           }
         ]
       },
+      { "id": "chart-omni", "type": "Chart", "props": { "title": "Distribusi Volume Pesanan per Marketplace Channel", "chartType": "bar", "dataSource": "channelSales", "xKey": "label", "yKey": "value" } },
       {
-        "id": "omni-chart-section",
-        "type": "Row",
-        "style": { "gap": "gap-4" },
-        "children": [
-          {
-            "id": "card-channel-chart",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-            "children": [
-              { "id": "t-chart-omni", "type": "Text", "props": { "text": "Distribusi Volume Pesanan per Marketplace Channel" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "chart-omni", "type": "Chart", "props": { "type": "bar", "data": "$data.channelSales" } }
-            ]
-          }
-        ]
+        "id": "grid-orders",
+        "type": "DataTable",
+        "props": {
+          "title": "Antrean Pesanan Masuk (Unified Marketplace Order Queue)",
+          "dataSource": "orderQueue",
+          "columns": [
+            { "key": "noPesanan", "label": "No. Pesanan" },
+            { "key": "channel", "label": "Sales Channel" },
+            { "key": "pembeli", "label": "Nama Pembeli" },
+            { "key": "total", "label": "Total Transaksi" },
+            { "key": "kurir", "label": "Logistik / Ekspedisi" },
+            { "key": "gudang", "label": "Fulfillment Hub" },
+            { "key": "status", "label": "Status Pemenuhan" }
+          ]
+        }
       },
       {
-        "id": "table-orders-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-orders", "type": "Text", "props": { "text": "Antrean Pesanan Masuk (Unified Marketplace Order Queue)" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-orders",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.orderQueue",
-              "columns": [
-                { "key": "noPesanan", "label": "No. Pesanan" },
-                { "key": "channel", "label": "Sales Channel" },
-                { "key": "pembeli", "label": "Nama Pembeli" },
-                { "key": "total", "label": "Total Transaksi" },
-                { "key": "kurir", "label": "Logistik / Ekspedisi" },
-                { "key": "gudang", "label": "Fulfillment Hub" },
-                { "key": "status", "label": "Status Pemenuhan" }
-              ]
-            }
-          }
-        ]
-      },
-      {
-        "id": "table-stock-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-stock", "type": "Text", "props": { "text": "Keseimbangan Stok Multigudang & Safety Stock Buffers" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-stock",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.warehouseStock",
-              "columns": [
-                { "key": "sku", "label": "Kode SKU" },
-                { "key": "namaProduk", "label": "Nama Produk" },
-                { "key": "hubJkt", "label": "Hub Jakarta" },
-                { "key": "hubSby", "label": "Hub Surabaya" },
-                { "key": "hubMdn", "label": "Hub Medan" },
-                { "key": "totalBuffer", "label": "Total Buffer Stock" },
-                { "key": "statusReorder", "label": "Status Reorder" }
-              ]
-            }
-          }
-        ]
+        "id": "grid-stock",
+        "type": "DataTable",
+        "props": {
+          "title": "Keseimbangan Stok Multigudang & Safety Stock Buffers",
+          "dataSource": "warehouseStock",
+          "columns": [
+            { "key": "sku", "label": "Kode SKU" },
+            { "key": "namaProduk", "label": "Nama Produk" },
+            { "key": "hubJkt", "label": "Hub Jakarta" },
+            { "key": "hubSby", "label": "Hub Surabaya" },
+            { "key": "hubMdn", "label": "Hub Medan" },
+            { "key": "totalBuffer", "label": "Total Buffer Stock" },
+            { "key": "statusReorder", "label": "Status Reorder" }
+          ]
+        }
       }
     ]
   }
