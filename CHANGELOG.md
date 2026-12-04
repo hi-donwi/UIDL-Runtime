@@ -118,6 +118,26 @@ All notable changes to this project are documented here. The format follows
   rendered until they render again for another reason, such as another `registry` object: a
   host registers its widgets before it mounts a document. A custom component still renders on
   every write. `renderUIDocument` is unchanged.
+- A row of `DataTable` renders again only when its row object, its position, or what every row
+  reads (the columns, the actions, the locale, the currency, the messages, the handlers)
+  changes. A write that changes one row rendered every row of the table, formatting every cell
+  again; it now renders that row. Such a write in a table of 500 rows is about 11 times as
+  fast in jsdom and about 4.6 times in headless Chrome, where layout takes part of the time
+  (medians of five alternating pairs), and a mount takes as long as before.
+- A `DataTable` that shows more than 100 rows renders only the rows near the screen, and a
+  spacer row above and below them for the rest (ADR-0020). It rendered every row it showed: a
+  page of 500 rows, the page size "All", `paginate: false`, or a compiled list that asks for
+  every row. A table of 5,000 rows now mounts in about 5 ms instead of about 375 ms and keeps
+  30 rows in the DOM. A write that changes one of its rows takes under 1 ms instead of 13 to
+  18 ms. Scrolling through it holds 60 frames a second with the right rows in every frame
+  (headless Chrome, five alternating rounds). The window follows a scroll of the table's region
+  or of the page, a resize, and a change of size. Every row still renders in a table with a
+  wrapping column, a table of 100 rows or fewer, a table rendered to HTML on the server, and a
+  printed page. The scroll height and the printout are as before. A windowed table sets
+  `aria-rowcount` and `aria-rowindex`. Find in page finds only the rows rendered, and focus in
+  a row scrolled far away is lost. In jsdom, which lays nothing out, a long table holds its
+  first 40 rows, so a host test that looks for a row further down pages the table or gives it
+  a layout.
 
 ### Fixed
 - Render under React 18 again. The published bundle carried its own copy of React 19's
@@ -241,6 +261,10 @@ All notable changes to this project are documented here. The format follows
   input of any other `expression` or `condition` case. `condition-operands-not-a-list` is
   marked. `condition-not` wrote its operand under `value`, which `not` does not read, so the
   case negated a missing operand; it now writes `v`, as the grammar does.
+- Give every row of a `DataTable` a key of its own. A row was keyed by its `id`, else its
+  `name`, else its position, so two rows with the same `id`, or a row with `id` `1` and a row
+  without an `id` in position 1, shared a key: React warned, and could keep the state of one
+  row for the other or show a row twice. A repeated key now takes a suffix.
 
 ### Security
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
