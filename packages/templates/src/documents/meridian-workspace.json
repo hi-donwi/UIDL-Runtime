@@ -46,19 +46,19 @@
     "reportLayout": {
       "id": "report-layout-template",
       "type": "Column",
-      "style": { "gap": "gap-4", "padding": "p-4" },
+      "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
       "slots": { "header": [], "filters": [], "summary": [], "table": [] }
     },
     "formLayout": {
       "id": "form-layout-template",
       "type": "Column",
-      "style": { "gap": "gap-4", "padding": "p-4", "borderColor": "{primitives.color.border}", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface-elevated}" },
+      "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4", "borderColor": "{primitives.color.border}", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface-elevated}" },
       "slots": { "header": [], "fields": [], "lines": [], "summary": [], "actions": [] }
     },
     "invoiceLayout": {
       "id": "invoice-layout-template",
       "type": "Column",
-      "style": { "gap": "gap-4", "padding": "p-4", "borderColor": "{primitives.color.border}", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface-elevated}" },
+      "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4", "borderColor": "{primitives.color.border}", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface-elevated}" },
       "slots": { "header": [], "party": [], "lineItems": [], "totals": [], "actions": [] }
     },
     "tableCard": {
@@ -94,7 +94,7 @@
   "root": {
     "id": "workspace-page",
     "type": "Column",
-    "style": { "gap": "gap-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4" },
     "children": [
       {
         "id": "workspace-header",
@@ -206,7 +206,7 @@
             { "id": "pos-payment", "type": "Column", "componentId": "formLayout", "slots": {
               "header": [{ "id": "payment-title", "type": "Text", "props": { "value": "Payment" }, "style": { "fontSize": "text-xl", "fontWeight": 700 } }],
               "fields": [{ "id": "payment-method", "type": "Text", "props": { "value": "Method: Cash" } }, { "id": "payment-total", "type": "Text", "props": { "value": "Total: $28" }, "style": { "fontWeight": 700 } }],
-              "actions": [{ "id": "pay-button", "type": "Button", "props": { "label": "Pay Now" } }]
+              "actions": [{ "id": "pay-button", "type": "Button", "props": { "label": "Pay Now", "style": { "alignSelf": "flex-start" } } }]
             } }
           ]
         }

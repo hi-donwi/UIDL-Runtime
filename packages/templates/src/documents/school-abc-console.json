@@ -34,7 +34,7 @@
     "tableCard": { "id": "table-card-template", "type": "DataTable", "props": { "emptyMessage": "No records" }, "style": { "width": "w-full" } },
     "chartCard": { "id": "chart-card-template", "type": "Chart", "props": { "chartType": "bar", "xKey": "label", "yKey": "value" }, "style": { "width": "w-full" } }
   },
-  "root": { "id": "school-console", "type": "Column", "style": { "gap": "gap-4", "padding": "p-4" }, "children": [
+  "root": { "id": "school-console", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" }, "children": [
     { "id": "school-header", "type": "Navbar", "componentId": "pageHeader", "slots": { "title": [{ "id": "school-title", "type": "Text", "props": { "value": "Sekolah ABC" }, "style": { "fontSize": "text-2xl", "fontWeight": 700 } }], "actions": [{ "id": "collect-fee", "type": "Button", "props": { "label": "Collect Fee" } }, { "id": "payroll-run", "type": "Button", "props": { "label": "Run Payroll" } }] } },
     { "id": "school-kpis", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } }, "style": { "display": "grid", "gap": "gap-3" }, "children": [
       { "id": "school-kpi-fee", "type": "Text", "props": { "value": "Fees Collected\nRp 438.000.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },

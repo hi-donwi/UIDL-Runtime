@@ -5,17 +5,17 @@
   "name": "Knowledge Pack Suite",
   "route": "/examples/suites/knowledge-pack",
   "definitions": {
-    "panel": { "id": "panel-template", "type": "Column", "style": { "padding": "p-6", "borderRadius": "{primitives.radius.2xl}", "borderWidth": "border", "borderColor": "border-border", "background": "{primitives.color.surface}", "gap": "gap-4" }, "slots": { "content": [] } }
+    "panel": { "id": "panel-template", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "padding": "p-6", "borderRadius": "{primitives.radius.2xl}", "borderWidth": "border", "borderColor": "border-border", "background": "{primitives.color.surface}", "gap": "gap-4" }, "slots": { "content": [] } }
   },
   "root": {
     "id": "knowledge-root",
     "type": "Column",
-    "style": { "gap": "gap-6", "padding": "p-8", "background": "{primitives.color.background}" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-6", "padding": "p-8", "background": "{primitives.color.background}" },
     "children": [
       { "id": "landing", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "landing-title", "type": "Text", "props": { "value": "Knowledge Pack Suite" }, "style": { "fontSize": "text-4xl", "fontWeight": "font-bold" } },
         { "id": "landing-subtitle", "type": "Text", "props": { "value": "Generate a resource landing page, learning guide, workshop deck, and exercise sheet from structured notes." } },
-        { "id": "landing-cta", "type": "Button", "props": { "label": "Start Workshop" }, "events": { "onClick": [{ "navigate": { "route": "/workshop" } }] } }
+        { "id": "landing-cta", "type": "Button", "props": { "label": "Start Workshop", "style": { "alignSelf": "flex-start" } }, "events": { "onClick": [{ "navigate": { "route": "/workshop" } }] } }
       ] } },
       { "id": "guide", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "guide-title", "type": "Text", "props": { "value": "Learning Guide" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },

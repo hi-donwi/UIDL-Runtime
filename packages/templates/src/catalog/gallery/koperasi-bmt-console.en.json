@@ -173,6 +173,8 @@
       "id": "kpi-card-template",
       "type": "Column",
       "style": {
+        "display": "flex",
+        "flexDirection": "column",
         "padding": "p-4",
         "borderRadius": "rounded-lg",
         "borderWidth": "border",
@@ -186,6 +188,8 @@
     "id": "koperasi-page",
     "type": "Column",
     "style": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "gap-6",
       "padding": "p-6",
       "background": "{primitives.color.background}",

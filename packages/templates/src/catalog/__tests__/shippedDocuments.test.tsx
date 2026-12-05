@@ -110,6 +110,35 @@ function unappliedStyle(document: UIDLDocument, shippedClasses: Set<string>): st
   return found;
 }
 
+/** The displays under which `gap` spaces an element's children. */
+const GAP_DISPLAYS = /^(flex|inline-flex|grid|inline-grid)$/;
+
+/**
+ * Row and Column render as a plain element, so a document gives them their layout. One that sets
+ * a gap and no flex or grid display lays out as a block: the gap spaces nothing, and a Row stacks
+ * its children one under another.
+ */
+function gapsWithoutLayout(document: UIDLDocument): string[] {
+  const found: string[] = [];
+  const definitions = Object.values(document.definitions ?? {}) as UIDLNode[];
+  const visit = (node: UIDLNode) => {
+    if (node.type === "Row" || node.type === "Column") {
+      const classes = [themeEngine.resolveStyleIntent((node.style ?? {}) as never), node.props?.className]
+        .filter((value): value is string => typeof value === "string")
+        .flatMap((value) => value.split(/\s+/));
+      const inline = (node.props?.style ?? {}) as Record<string, unknown>;
+      const gap = classes.some((name) => name.startsWith("gap-")) || inline.gap !== undefined;
+      const laidOut = classes.some((name) => GAP_DISPLAYS.test(name)) || GAP_DISPLAYS.test(String(inline.display ?? ""));
+      if (gap && !laidOut) found.push(`${node.id}: a ${node.type} with a gap and no flex or grid display`);
+    }
+    node.children?.forEach(visit);
+    for (const slotNodes of Object.values(node.slots ?? {})) slotNodes.forEach(visit);
+  };
+  visit(document.root);
+  definitions.forEach(visit);
+  return found;
+}
+
 let work = "";
 let shippedClasses = new Set<string>();
 
@@ -136,6 +165,10 @@ describe.each([...shipped])("%s", (_name, path) => {
 
   it("uses only style that the runtime applies", () => {
     expect(unappliedStyle(document, shippedClasses)).toEqual([]);
+  });
+
+  it("lays out each Row and Column that sets a gap as flex or grid", () => {
+    expect(gapsWithoutLayout(document)).toEqual([]);
   });
 
   it("renders every node and reports nothing to onError", () => {

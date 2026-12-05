@@ -85,7 +85,7 @@
             {
               "id": "dashboard-content",
               "type": "Column",
-              "style": { "gap": "gap-4", "padding": "p-4" },
+              "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
               "children": [
                 { "id": "cashflow-chart", "type": "Chart", "componentId": "chartCard", "props": { "title": "Cashflow", "chartType": "line", "dataSource": "cashflow" } },
                 {

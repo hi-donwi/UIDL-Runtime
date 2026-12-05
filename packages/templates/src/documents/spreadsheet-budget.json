@@ -8,7 +8,7 @@
     "workbookShell": {
       "id": "workbook-shell-template",
       "type": "Column",
-      "style": { "minHeight": "min-h-screen", "background": "{primitives.color.surface}", "gap": "gap-4", "padding": "p-6" },
+      "style": { "display": "flex", "flexDirection": "column", "minHeight": "min-h-screen", "background": "{primitives.color.surface}", "gap": "gap-4", "padding": "p-6" },
       "slots": { "toolbar": [], "sheets": [], "summary": [] }
     }
   },
