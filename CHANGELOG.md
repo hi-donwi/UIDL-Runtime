@@ -47,6 +47,12 @@ All notable changes to this project are documented here. The format follows
     TypeScript 6 no longer includes every package under `node_modules/@types` by default; the
     program it checks is the same 1,193 files either way.
 
+### Fixed
+
+- The SaaS metrics dashboard of the catalog shows the conversion and churn rates its state
+  holds, 4.8% and 0.8%, where its cards said 4.82% and 0.84%, and its audit list names a
+  made-up organisation instead of a real one.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
@@ -701,7 +707,9 @@ Initial public release.
 [Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...HEAD
 [0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...uidl-runtime-v0.2.0
 [0.1.18]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.17...v0.1.18
-[0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...v0.1.15
+[0.1.17]: https://github.com/hi-donwi/UIDL-Runtime/compare/f664e007f97826119868ad83d60ab91f52c3f2e9...v0.1.17
+[0.1.16]: https://github.com/hi-donwi/UIDL-Runtime/compare/73ac45a305e22fe86b2b4a19b435a5d973550bbe...f664e007f97826119868ad83d60ab91f52c3f2e9
+[0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...73ac45a305e22fe86b2b4a19b435a5d973550bbe
 [0.1.14]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.11...v0.1.12

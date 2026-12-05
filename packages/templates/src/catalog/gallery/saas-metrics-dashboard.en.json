@@ -301,7 +301,7 @@
                 "id": "val_conv",
                 "type": "Text",
                 "props": {
-                  "value": "4.82%"
+                  "value": "4.8%"
                 },
                 "style": {
                   "fontSize": "text-3xl",
@@ -353,7 +353,7 @@
                 "id": "val_churn",
                 "type": "Text",
                 "props": {
-                  "value": "0.84%"
+                  "value": "0.8%"
                 },
                 "style": {
                   "fontSize": "text-3xl",
@@ -512,7 +512,7 @@
                         "id": "t2_text",
                         "type": "Text",
                         "props": {
-                          "value": "KYC Verified (PT Telkom)"
+                          "value": "KYC Verified (Acme Logistics)"
                         },
                         "style": {
                           "fontSize": "text-xs",
