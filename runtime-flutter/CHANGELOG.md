@@ -1,3 +1,13 @@
+## Unreleased
+
+* **Card and Chip**: `Card` renders a Material card with a padding and a corner radius of 12 by default, and an ink response when the node handles `onClick`. `Chip` renders an `ActionChip` whose `onClick` carries its `value`, or its label. Both are native to Flutter: the React runtime has no `Card` or `Chip`.
+* **Container**: `width`, `height`, `borderRadius`, `borderColor` and `borderWidth`, and an ink response for `onClick`.
+* **Button**: the `outline`, `text` and `tonal` variants; children in place of the label; `onClick` carries the `payload` or `value` prop.
+* **Panel**: `elevation`, `color` or `backgroundColor`, `margin` and `padding`.
+* **Command Action**: reads the spec's `{"command": {"name": ..., "payload": ...}}` and resolves `$bind` and `$expr` in both against the event. The `command` and `params` keys it read before still work.
+* **Icons**: `place`, `storefront`, `radar`, `sensors`, `qr_code`, `directions`, `navigation`, `discount`.
+* **Current Flutter APIs**: the tests read colour channels through `Color.r`, `g`, `b` and `a`. `RadioListTile` keeps `groupValue` and `onChanged`, which Flutter deprecates, until the runtime moves to `RadioGroup`.
+
 ## 0.3.0
 
 * **Real-Time Streaming Subscriptions**: Added declarative `subscribe` and `unsubscribe` actions supporting continuous SSE and WebSocket event streams.

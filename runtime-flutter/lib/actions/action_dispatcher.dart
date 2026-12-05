@@ -226,14 +226,23 @@ class ActionDispatcher {
         break;
 
       case 'command':
-        if (onCommand != null) {
-          final cmd = actionConfig is String
-              ? actionConfig
-              : (actionConfig is Map ? actionConfig['command']?.toString() ?? '' : '');
-          final params = (actionConfig is Map && actionConfig['params'] is Map)
-              ? Map<String, dynamic>.from(actionConfig['params'] as Map)
-              : <String, dynamic>{};
-          await onCommand!(cmd, params);
+        // The spec's shape: {"command": {"name": <resolvable>, "payload"?: <resolvable>}}.
+        // `command` and `params` are the keys this runtime read before; they still work.
+        if (actionConfig is Map && onCommand != null) {
+          final name = ExpressionEvaluator.evaluate(
+                actionConfig['name'] ?? actionConfig['command'],
+                effectiveScope,
+              )?.toString() ??
+              '';
+          final rawPayload = actionConfig['payload'] ?? actionConfig['params'];
+          final payload = rawPayload is Map &&
+                  (rawPayload.containsKey(r'$bind') || rawPayload.containsKey(r'$expr'))
+              ? ExpressionEvaluator.evaluate(rawPayload, effectiveScope)
+              : rawPayload;
+          await onCommand!(
+            name,
+            payload is Map ? Map<String, dynamic>.from(payload) : <String, dynamic>{},
+          );
         }
         break;
 
