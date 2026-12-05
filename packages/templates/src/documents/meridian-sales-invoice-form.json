@@ -319,7 +319,10 @@
               "id": "cancel-btn",
               "type": "Button",
               "props": {
-                "label": "Cancel"
+                "label": "Cancel",
+                "style": {
+                  "alignSelf": "flex-start"
+                }
               },
               "events": {
                 "onClick": [
@@ -342,7 +345,10 @@
               "id": "save-btn",
               "type": "Button",
               "props": {
-                "label": "Save"
+                "label": "Save",
+                "style": {
+                  "alignSelf": "flex-start"
+                }
               },
               "events": {
                 "onClick": [

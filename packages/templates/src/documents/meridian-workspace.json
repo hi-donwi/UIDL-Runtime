@@ -206,7 +206,7 @@
             { "id": "pos-payment", "type": "Column", "componentId": "formLayout", "slots": {
               "header": [{ "id": "payment-title", "type": "Text", "props": { "value": "Payment" }, "style": { "fontSize": "text-xl", "fontWeight": 700 } }],
               "fields": [{ "id": "payment-method", "type": "Text", "props": { "value": "Method: Cash" } }, { "id": "payment-total", "type": "Text", "props": { "value": "Total: $28" }, "style": { "fontWeight": 700 } }],
-              "actions": [{ "id": "pay-button", "type": "Button", "props": { "label": "Pay Now" } }]
+              "actions": [{ "id": "pay-button", "type": "Button", "props": { "label": "Pay Now", "style": { "alignSelf": "flex-start" } } }]
             } }
           ]
         }

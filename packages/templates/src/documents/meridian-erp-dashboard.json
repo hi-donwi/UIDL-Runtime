@@ -616,7 +616,10 @@
                 "id": "unpaid-sales-view",
                 "type": "Button",
                 "props": {
-                  "label": "View Sales Invoices"
+                  "label": "View Sales Invoices",
+                  "style": {
+                    "alignSelf": "flex-start"
+                  }
                 },
                 "events": {
                   "onClick": [
@@ -726,7 +729,10 @@
                 "id": "unpaid-purchase-view",
                 "type": "Button",
                 "props": {
-                  "label": "View Purchase Invoices"
+                  "label": "View Purchase Invoices",
+                  "style": {
+                    "alignSelf": "flex-start"
+                  }
                 },
                 "events": {
                   "onClick": [

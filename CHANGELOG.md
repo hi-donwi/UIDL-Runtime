@@ -67,7 +67,9 @@ All notable changes to this project are documented here. The format follows
   display. The renderer draws both as a plain element, so they laid out as a block: the gap
   spaced nothing, and the three Rows stacked their children one under another. Each now sets
   `"display": "flex"` and the `flexDirection` of its type, as the slide deck's Columns did
-  already, and `shippedDocuments.test.tsx` holds every shipped document to it.
+  already, and `shippedDocuments.test.tsx` holds every shipped document to it. A flex column
+  stretches its children, so the six Buttons placed directly in those Columns set
+  `alignSelf: flex-start` in their `props.style` and keep the width of their label.
 
 ## [0.2.0] - 2026-12-04
 

@@ -15,7 +15,7 @@
       { "id": "landing", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "landing-title", "type": "Text", "props": { "value": "Knowledge Pack Suite" }, "style": { "fontSize": "text-4xl", "fontWeight": "font-bold" } },
         { "id": "landing-subtitle", "type": "Text", "props": { "value": "Generate a resource landing page, learning guide, workshop deck, and exercise sheet from structured notes." } },
-        { "id": "landing-cta", "type": "Button", "props": { "label": "Start Workshop" }, "events": { "onClick": [{ "navigate": { "route": "/workshop" } }] } }
+        { "id": "landing-cta", "type": "Button", "props": { "label": "Start Workshop", "style": { "alignSelf": "flex-start" } }, "events": { "onClick": [{ "navigate": { "route": "/workshop" } }] } }
       ] } },
       { "id": "guide", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "guide-title", "type": "Text", "props": { "value": "Learning Guide" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
