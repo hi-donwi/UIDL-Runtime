@@ -47,6 +47,12 @@ All notable changes to this project are documented here. The format follows
     TypeScript 6 no longer includes every package under `node_modules/@types` by default; the
     program it checks is the same 1,193 files either way.
 
+### Fixed
+
+- The SaaS metrics dashboard of the catalog shows the conversion and churn rates its state
+  holds, 4.8% and 0.8%, where its cards said 4.82% and 0.84%, and its audit list names a
+  made-up organisation instead of a real one.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
