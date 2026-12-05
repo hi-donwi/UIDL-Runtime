@@ -1,8 +1,8 @@
 // What an app bundles for what it imports from this package. Each case below is a small app
-// that uses a few exports. Vite (Rolldown) and esbuild bundle it against the package as an app's
-// bundler would: through the package's exports and its sideEffects field, React external,
-// minified for production. Each bundle must stay within the case's budget and must not contain
-// the modules the case rules out.
+// that uses a few exports. Vite (Rolldown), Rollup and esbuild bundle it against the package as an
+// app's bundler would: through the package's exports and its sideEffects field, React external,
+// minified for production. Rollup is what Vite 7 and before bundle with. Each bundle must stay
+// within the case's budget and must not contain the modules the case rules out.
 //
 // Usage: node scripts/check-bundle-budget.mjs [packageDir]
 // packageDir defaults to this repository, which then needs a build (`pnpm run build`). The
@@ -17,11 +17,15 @@ import { gzipSync } from "node:zlib";
 const projectRoot = path.resolve(fileURLToPath(new URL("..", import.meta.url)));
 const packageDir = path.resolve(process.argv[2] ?? projectRoot);
 
-// Both bundlers are dev dependencies of this repository. Vite 8 bundles with Rolldown and takes
-// esbuild only as an optional peer, so esbuild is declared, and resolved, on its own.
+// The bundlers are dev dependencies of this repository. Vite 8 bundles with Rolldown and takes
+// esbuild only as an optional peer, so esbuild is declared, and resolved, on its own, and so are
+// Rollup and the plugin through which it resolves packages as Vite 7 did.
 const viteDir = realpathSync(path.join(projectRoot, "node_modules", "vite"));
 const { build: viteBuild } = await import(pathToFileURL(createRequire(path.join(viteDir, "package.json")).resolve("vite")).href);
-const esbuild = createRequire(path.join(projectRoot, "package.json"))("esbuild");
+const requireFromProject = createRequire(path.join(projectRoot, "package.json"));
+const esbuild = requireFromProject("esbuild");
+const { rollup } = requireFromProject("rollup");
+const { nodeResolve } = requireFromProject("@rollup/plugin-node-resolve");
 
 const KB = 1024;
 const isReact = (id) => /^react(-dom)?(\/|$)/.test(id);
@@ -80,6 +84,33 @@ async function withVite(dir, source) {
   return { code, modules: chunks.flatMap((c) => [...rendered(c), ...c.imports]) };
 }
 
+// Vite 7 and before: Rollup resolves through the package's exports with the browser and production
+// conditions, replaces process.env.NODE_ENV before it shakes the tree, and esbuild minifies.
+const productionEnv = {
+  name: "production-env",
+  transform: (code) => (code.includes("process.env.NODE_ENV") ? { code: code.replaceAll("process.env.NODE_ENV", '"production"'), map: null } : null),
+};
+
+async function withRollup(dir, source) {
+  const entry = path.join(dir, "app.js");
+  writeFileSync(entry, source);
+  const bundle = await rollup({
+    input: entry,
+    external: isReact,
+    logLevel: "silent",
+    plugins: [nodeResolve({ browser: true, exportConditions: ["production"] }), productionEnv],
+  });
+  try {
+    const { output } = await bundle.generate({ format: "es", inlineDynamicImports: true });
+    const chunks = output.filter((c) => c.type === "chunk");
+    const minified = await esbuild.transform(chunks.map((c) => c.code).join("\n"), { loader: "js", format: "esm", minify: true, treeShaking: true });
+    const rendered = (chunk) => Object.entries(chunk.modules).filter(([, info]) => info.renderedLength > 0).map(([id]) => id);
+    return { code: minified.code, modules: chunks.flatMap((c) => [...rendered(c), ...c.imports]) };
+  } finally {
+    await bundle.close();
+  }
+}
+
 async function withEsbuild(dir, source) {
   const result = await esbuild.build({
     stdin: { contents: source, resolveDir: dir, sourcefile: "app.js", loader: "js" },
@@ -106,7 +137,7 @@ const dir = consumerDir();
 try {
   for (const testCase of CASES) {
     const source = appSource(testCase);
-    for (const [bundler, bundle] of [["Vite", withVite], ["esbuild", withEsbuild]]) {
+    for (const [bundler, bundle] of [["Vite", withVite], ["Rollup", withRollup], ["esbuild", withEsbuild]]) {
       const { code, modules } = await bundle(dir, source);
       const bytes = Buffer.byteLength(code);
       const problems = [];

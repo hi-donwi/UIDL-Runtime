@@ -38,9 +38,10 @@ All notable changes to this project are documented here. The format follows
     module's top level. The suite passes unchanged.
   - Apps and tests: Vite 8.4.1 and `@vitejs/plugin-react` 6.3.1. The reference and
     workspace-control apps build with them, and Vitest transforms the tests with them.
-  - The bundle budget check bundles each case with Vite 8, so with Rolldown where it used Rollup,
-    and with esbuild 0.28.2, which the repository now names as a dev dependency of its own:
-    Vite 8 takes esbuild only as an optional peer.
+  - The bundle budget check bundles each case three ways: with Vite 8, so with Rolldown; with
+    Rollup 4, which Vite 7 and before bundle with; and with esbuild 0.28.2. The repository names
+    esbuild, Rollup and `@rollup/plugin-node-resolve` as dev dependencies of their own: Vite 8
+    takes esbuild only as an optional peer and does not bundle with Rollup.
   - The Vite and Vitest configurations move to `vite.config.mts` and `vitest.config.mts`. Every
     build and every test run warned that its configuration could not load under
     `configLoader: 'native'`, which Vite plans to make its default: the root package is not
