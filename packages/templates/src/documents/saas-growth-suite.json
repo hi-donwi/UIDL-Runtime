@@ -8,26 +8,26 @@
     "suiteSection": {
       "id": "suite-section-template",
       "type": "Column",
-      "style": { "padding": "p-6", "borderWidth": "border", "borderColor": "border-border", "borderRadius": "rounded-2xl", "backgroundColor": "bg-white", "gap": "gap-4" },
+      "style": { "display": "flex", "flexDirection": "column", "padding": "p-6", "borderWidth": "border", "borderColor": "border-border", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.surface}", "gap": "gap-4" },
       "slots": { "content": [] }
     }
   },
   "root": {
     "id": "suite-root",
     "type": "Column",
-    "style": { "gap": "gap-6", "padding": "p-8", "backgroundColor": "bg-surface" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-6", "padding": "p-8", "background": "{primitives.color.background}" },
     "children": [
       { "id": "hero", "type": "Container", "componentId": "suiteSection", "slots": { "content": [
         { "id": "title", "type": "Text", "props": { "value": "MeridianCRM Launch Suite" }, "style": { "fontSize": "text-4xl", "fontWeight": "font-bold" } },
         { "id": "subtitle", "type": "Text", "props": { "value": "One AI-generated package: marketing website, launch dashboard, campaign brief, board slide, and channel budget." }, "style": { "color": "text-text-secondary" } },
-        { "id": "cta-row", "type": "Row", "style": { "gap": "gap-3" }, "children": [
-          { "id": "cta-primary", "type": "Button", "props": { "label": "Open Launch Plan" }, "style": { "padding": "px-4 py-2", "borderRadius": "rounded-xl", "backgroundColor": "bg-primary", "color": "text-white" }, "events": { "onClick": [{ "navigate": { "route": "/launch" } }] } },
+        { "id": "cta-row", "type": "Row", "style": { "display": "flex", "flexDirection": "row", "gap": "gap-3" }, "children": [
+          { "id": "cta-primary", "type": "Button", "props": { "label": "Open Launch Plan" }, "style": { "padding": "px-4 py-2", "borderRadius": "rounded-xl", "background": "{primitives.color.primary}", "color": "text-white" }, "events": { "onClick": [{ "navigate": { "route": "/launch" } }] } },
           { "id": "cta-secondary", "type": "Button", "props": { "label": "View Budget" }, "events": { "onClick": [{ "navigate": { "route": "/budget" } }] } }
         ] }
       ] } },
       { "id": "dashboard", "type": "Container", "componentId": "suiteSection", "slots": { "content": [
         { "id": "dashboard-title", "type": "Text", "props": { "value": "Growth Dashboard" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
-        { "id": "dashboard-grid", "type": "GridView", "style": { "display": "grid", "gridTemplateColumns": "grid-cols-2", "gap": "gap-4" }, "children": [
+        { "id": "dashboard-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(2, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
           { "id": "pipeline-chart", "type": "Chart", "props": { "title": "Qualified Pipeline", "dataSource": "pipeline", "xKey": "week", "yKey": "value", "chartType": "bar" } },
           { "id": "channel-table", "type": "DataTable", "props": { "title": "Channel Performance", "dataSource": "channels", "columns": [{ "key": "channel", "label": "Channel" }, { "key": "leads", "label": "Leads", "align": "right" }, { "key": "cac", "label": "CAC", "align": "right" }] } }
         ] }
@@ -39,7 +39,7 @@
       ] } },
       { "id": "board-slide", "type": "Container", "componentId": "suiteSection", "slots": { "content": [
         { "id": "slide-title", "type": "Text", "props": { "value": "Board Slide" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
-        { "id": "slide-grid", "type": "GridView", "style": { "display": "grid", "gridTemplateColumns": "grid-cols-3", "gap": "gap-4" }, "children": [
+        { "id": "slide-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(3, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
           { "id": "slide-1", "type": "Text", "props": { "value": "Launch ARR target: $1.2M" } },
           { "id": "slide-2", "type": "Text", "props": { "value": "Primary risk: paid CAC drift" } },
           { "id": "slide-3", "type": "Text", "props": { "value": "Ask: approve partner budget" } }

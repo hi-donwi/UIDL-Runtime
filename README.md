@@ -37,11 +37,15 @@ is hand-built page markup.
 npm install uidl-runtime
 ```
 
+The package supports Chrome and Edge 111, Firefox 128 and Safari 16.4 (macOS and iOS), or
+later. An app that supports an older browser must transpile the package itself
+([ADR-0022](docs/adr/0022-the-package-is-built-for-baseline-widely-available.md)).
+
 Flutter (pub.dev):
 
 ```yaml
 dependencies:
-  uidl_flutter: ^0.1.4
+  uidl_flutter: ^0.3.0
 ```
 
 https://pub.dev/packages/uidl_flutter
@@ -67,14 +71,14 @@ export function App() {
 
 The runtime and its reference suite are functional, extensively tested, and automated across multi-platform CI gates. The reference applications are executable blueprints, not certified systems — read the maturity table below before treating any of them as finished.
 
-- **Web / TypeScript**: 143 test files, 1,312 tests, one typecheck, one lint pass
-- **Android Native (Kotlin 2.1 / Java 21)**: 69 tests covering parser, expression evaluator, binding resolver, and Compose widget abstractions
-- **Flutter Native (Dart 3.7 / Flutter 3.29)**: 73 tests covering widget rendering, expression evaluator, and native widget tree
-- **Server Generator & REST API (Java 21 / Quarkus)**: 43 tests across model generators and REST endpoints
-- **Multi-Platform Conformance Suite**: 55 / 55 active fixtures passing across all 4 runtimes (100% pass rate)
+- **Web / TypeScript**: 195 test files, 2,262 tests, one typecheck, one lint pass
+- **Android Native (Kotlin 2.1 / Java 21)**: 98 tests covering parser, expression evaluator, binding resolver, theme resolver, Compose widget abstractions, and the shared conformance cases
+- **Flutter Native (Dart 3.11, Flutter stable)**: 204 tests covering widget rendering, expression evaluator, native widget tree, and the shared conformance cases
+- **Server Generator & REST API (Java 21 / Quarkus)**: 48 tests, 34 across model generators and 14 on the REST endpoints
+- **Multi-Platform Conformance Suite**: the shared cases in `conformance/cases/` pass on the TypeScript, Android and Flutter runtimes in CI; [docs/conformance-matrix.md](docs/conformance-matrix.md) lists the domains and what each runtime asserts
 - **Interactive Conformance Explorer**: In-browser test evaluator and multi-runtime showcase at `/conformance`
 - **Workspace Control Companion**: Real-time bidirectional synchronization with `ws_web.py` for Kanban boards, backlogs, and activity clocks
-- **Benchmarked Compiler Throughput**: >350,000 ops/sec across canonical page recipes with sub-millisecond p50/p95 latency
+- **Benchmarked Compiler Throughput**: 62,000 to 247,000 ops/sec per canonical page recipe on a GitHub-hosted CI runner, with p95 latency under 0.03 ms (`pnpm run bench:compilers`)
 - **Automated Multi-Platform CI Matrix**: GitHub Actions pipeline executing TypeScript, Java/Quarkus, Android Kotlin, and Flutter Dart suites
 - 11 industry reference consoles plus a full double-entry accounting reference
 - Every financial posting satisfies `sum(debit) === sum(credit)`, checked by an audit gate
@@ -87,9 +91,9 @@ UIDL provides native runtimes across web, mobile, and server platforms sharing t
 
 | Platform | Directory | Language / Tooling | Package / Artifact |
 |---|---|---|---|
-| **Web / React** | `packages/core` | TypeScript 5.8, React 18/19 | `npm install uidl-runtime` |
+| **Web / React** | `packages/core` | TypeScript 5.6, React 18/19 | `npm install uidl-runtime` |
 | **Android Native** | `runtime-android/` | Kotlin 2.1, Java 21, Maven | `dev.uidl:uidl-android:1.0.0-SNAPSHOT` |
-| **Flutter Native** | `runtime-flutter/` | Dart 3.7, Flutter 3.29 | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.1.4` on pub.dev |
+| **Flutter Native** | `runtime-flutter/` | Dart 3.11, Flutter stable | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.3.0` on pub.dev |
 | **Server Generator** | `server/uidl-generator/` | Java 21, Jackson, Maven | `dev.uidl:uidl-generator:1.0.0-SNAPSHOT` |
 | **Quarkus Server** | `server/uidl-server/` | Java 21, Quarkus 3.x, RESTEasy | Microservice executable |
 | **Companion App** | `apps/workspace-control/` | React 19, Vite, Tailwind v4 | Live workspace control desk |
@@ -124,6 +128,28 @@ export function App() {
 }
 ```
 
+Without a `stateStore`, the renderer keeps the state of the document in a store of its own,
+which starts from `document.state`. A host that reads or writes that state passes a store of
+its own, made once per document:
+
+```tsx
+import { useMemo } from "react";
+import { createDocumentState, UIDocumentRenderer, type UIDLDocument } from "uidl-runtime";
+
+export function InvoicePage({ document }: { document: UIDLDocument }) {
+  const stateStore = useMemo(() => createDocumentState(document.state ?? {}).getState(), [document]);
+  // stateStore.getValue("form.total"), stateStore.setState("form.status", "draft"),
+  // stateStore.subscribe(() => { /* after every write */ })
+  return <UIDocumentRenderer document={document} stateStore={stateStore} />;
+}
+```
+
+A document that fails while it renders, because a widget throws or because this runtime cannot
+render its version, does not take the page around it down. `errorFallback`, or the runtime's
+own message, takes its place, and `onError` is told with `fatal: true`. `onError` is also told,
+with `fatal: false`, about a node the runtime cannot render and an action that fails when it
+runs ([ADR-0017](docs/adr/0017-a-failing-document-shows-a-fallback.md)).
+
 ### Page recipes without React
 
 The page recipes (`list`, `form`, `report`, `dashboard`, `settings`, `tree`, `wizard`) are
@@ -149,7 +175,8 @@ const page = compilePage({
 ```
 
 `pnpm run smoke:package` loads this entry from the packed tarball in a folder where nothing
-else is installed, so a recipe that started importing React would fail the release check.
+else is installed, so a recipe that started importing React would fail CI and the release
+check.
 
 Three presets sit beside the seven recipes (ADR-0010). `compileAuthPage` builds sign-in,
 sign-up, forgot-password, and reset-password pages that send their values to one host
@@ -235,7 +262,7 @@ val result = ExpressionEvaluator.evaluate(document.root.props["visible"], contex
 
 ```yaml
 dependencies:
-  uidl_flutter: ^0.1.4
+  uidl_flutter: ^0.3.0
 ```
 
 ```dart
@@ -287,12 +314,13 @@ pnpm run dev:workspace-control
 ## Development Setup
 
 The rest of this document is for working on `uidl-runtime` itself — the runtime, the
-reference suite, and the build. If you only want to consume the library, `corepack pnpm install --frozen-lockfile
+reference suite, and the build. If you only want to consume the library, `npm install
 uidl-runtime` above is all you need.
 
 ### Prerequisites
 
-- Node.js LTS (>= 20.11) and npm
+- Node.js 22 (22.23.4 or later), 24 (24.22.1 or later) or 26 (26.12.1 or later), as `engines`
+  in `package.json` says, with Corepack for pnpm
 - Java 21 JDK (for server generator and Quarkus server)
 - Flutter SDK (for mobile runtime development)
 
@@ -338,6 +366,11 @@ npm stage approve <stage-id>
 
 After approval, verify the released version with `npm view uidl-runtime@<version> version`.
 
+Tag a release `uidl-runtime-v<version>`, for example `uidl-runtime-v0.2.0`. The Flutter package
+releases from this repository too, tagged `v<version>`, and the tags `v0.2.0` and `v0.3.0` are
+its own. The staging workflow runs only for a release whose tag starts with `uidl-runtime-v`, so
+a Flutter release skips it. Releases of this package up to 0.1.18 were tagged `v<version>`.
+
 The GitHub release tag records the source version; npm publication is completed only after
 the staged package receives maintainer approval. After approval, run the manual `Verify npm
 package` workflow with the released version.
@@ -362,7 +395,8 @@ package` workflow with the released version.
 | `pnpm run test:reference:visual` | Playwright visual baseline tests |
 | `pnpm run test:reference:update` | Regenerate reviewed visual baselines |
 | `pnpm run test:reference:http` | Playwright acceptance tests over HTTP |
-| `pnpm run smoke:package` | Pack and consume the public npm artifact |
+| `pnpm run smoke:package` | Build and pack the public npm artifact, hold it to the bundle budget, load `uidl-runtime/recipes` with nothing else installed, and mount a document on the oldest and the newest release of React 18 and of React 19. CI runs it on every pull request and every push to `main` |
+| `pnpm run check:bundle-budget` | Bundle each use case of the built package as an app would, and fail when one goes over its budget or bundles a module it rules out (ADR-0021). Needs `pnpm run build` |
 | `pnpm run validate:examples` | Validate the example UIDL documents |
 | `pnpm run validate:spec` | Validate the UIDL specification schemas |
 
@@ -423,7 +457,7 @@ uidl-runtime/
 
 `packages/core`, `packages/templates`, `apps/reference`, and `apps/workspace-control` are npm workspaces. The
 published npm artifact is [`uidl-runtime`](https://www.npmjs.com/package/uidl-runtime) (with `style.css`). The
-Flutter runtime is published separately as [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `0.1.4` on
+Flutter runtime is published separately as [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `0.3.0` on
 pub.dev. Android and Java artifacts remain SNAPSHOT libraries in this repository.
 
 
@@ -485,5 +519,5 @@ MIT — see [LICENSE](LICENSE).
 
 For bounded forms, meaningful sections, wrapping actions, and stable pagination,
 see [Administration layout compositions](docs/administration-layouts.md). These
-helpers are additive in unreleased source after 0.1.8. Validate a host with the
+helpers ship since 0.1.9. Validate a host with the
 matching stylesheet and run `npm run test:layout` for shared geometry regressions.

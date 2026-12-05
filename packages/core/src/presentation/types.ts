@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { ThemePreset } from "../types/theme";
 import { ThemePresetSchema } from "../schemas/theme";
 import type { UIDLDocument } from "../types";

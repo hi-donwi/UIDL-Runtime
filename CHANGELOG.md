@@ -6,6 +6,485 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The package is built for the browsers of Baseline Widely Available on 2026-01-01: Chrome and
+  Edge 111, Firefox 114, Safari and iOS 16.4 (ADR-0022). 0.2.0 was built for Chrome 87, Edge 88,
+  Firefox 78 and Safari 14, yet the stylesheet, which Tailwind CSS 4 builds, keeps 95.5% of its
+  bytes in cascade layers, which none of those browsers has. The package supports Chrome and
+  Edge 111, Firefox 128, the Firefox Tailwind CSS 4 names, and Safari 16.4, or later. An app
+  that supports an older browser must transpile the package itself.
+  - The build no longer lowers class fields, logical assignment and optional chaining: 20 of
+    the 105 JavaScript files no longer parse as ES2020. The four helper modules under
+    `dist/_virtual/` that lowered class fields are gone.
+  - The ES build is 519,186 bytes in place of 529,895, and the CommonJS build 388,930 in place
+    of 395,469. Bundled with Vite, an app that imports only the state store takes 2.0 kB in
+    place of 2.7 kB, and one that renders documents 186.9 kB in place of 189.1 kB. The
+    declarations and the stylesheet do not change.
+- The package is built with Vite 8, which bundles with Rolldown and transforms and minifies with
+  Oxc, where Vite 6 used Rollup and esbuild; `vite-plugin-dts` 5 writes the declarations. What
+  the package exports and its declarations stay as they were:
+  - Built for 0.2.0's browsers, the ES build is 14% smaller, 529,895 bytes in place of 618,597:
+    it keeps fewer comments, and its code is 8% shorter. The change of browsers above takes it
+    to 519,186. `actions/`, `editor/` and `presentation/` each gain the `index.mjs` that
+    re-exports their modules.
+  - In the CommonJS build, the code the two entries share moves from `recipes.js`, which
+    `uidl-runtime.js` required, into a chunk of its own that both require.
+  - The declarations differ only in the quotes of `import('react')`. The entry files
+    `uidl-runtime.mjs`, `recipes.mjs` and `recipes.js` hold only imports and exports, and come
+    without a source map.
+- The development toolchain moves to the next major release of each tool. None of these
+  changes the published package.
+  - Tests: jsdom 31.0.1, which parses CSS and matches selectors with an engine of its own
+    instead of `css-tree`, `@asamuzakjp/dom-selector` and `@asamuzakjp/css-color`. It
+    substitutes `var()` in computed values, as a browser does, where jsdom 30 returned the
+    reference as written; the three tests that read a `var()` from the computed style now read
+    the inline declaration.
+  - Tests: Vitest 5.1.2, with `@testing-library/jest-dom` 8.0.0, the release of jest-dom for
+    Vitest 5. Vitest 5 clears the calls every mock has recorded before each test, fails a test
+    that does not await an asynchronous assertion, and throws for a `vi.mock` call outside a
+    module's top level. The suite passes unchanged.
+  - Apps and tests: Vite 8.4.1 and `@vitejs/plugin-react` 6.3.1. The reference and
+    workspace-control apps build with them, and Vitest transforms the tests with them.
+  - The bundle budget check bundles each case three ways: with Vite 8, so with Rolldown; with
+    Rollup 4, which Vite 7 and before bundle with; and with esbuild 0.28.2. The repository names
+    esbuild, Rollup and `@rollup/plugin-node-resolve` as dev dependencies of their own: Vite 8
+    takes esbuild only as an optional peer and does not bundle with Rollup.
+  - The Vite and Vitest configurations move to `vite.config.mts` and `vitest.config.mts`. Every
+    build and every test run warned that its configuration could not load under
+    `configLoader: 'native'`, which Vite plans to make its default: the root package is not
+    `"type": "module"`, so Node reads a `.ts` file of it as CommonJS. An `.mts` file is an ES
+    module either way, and the Vite configuration no longer reads `__dirname`, which an ES module
+    does not have.
+  - CI: the workflow pins `actions/setup-java`, `subosito/flutter-action` and
+    `actions/upload-artifact` to a commit, as it pinned its other actions already. Each is the
+    commit its tag, `v4`, `v2` and `v4`, names today, of releases v4.9.1, v2.23.0 and v4.6.2,
+    so CI runs what it ran; a tag that moves no longer changes that.
+  - Types: TypeScript 6.0.3, which checks the code and writes the declarations; the build is
+    byte for byte the one TypeScript 5.6 gave. `tsconfig.json` drops `baseUrl`, which TypeScript
+    6 deprecates; every `paths` entry is relative already. It names `"types": ["node"]`, since
+    TypeScript 6 no longer includes every package under `node_modules/@types` by default; the
+    program it checks is the same 1,193 files either way.
+
+### Fixed
+
+- The SaaS metrics dashboard of the catalog shows the conversion and churn rates its state
+  holds, 4.8% and 0.8%, where its cards said 4.82% and 0.84%, and its audit list names a
+  made-up organisation instead of a real one.
+- 59 `Row` and `Column` nodes, in 23 of the 33 documents the package ships, set a gap and no
+  display. The renderer draws both as a plain element, so they laid out as a block: the gap
+  spaced nothing, and the three Rows stacked their children one under another. Each now sets
+  `"display": "flex"` and the `flexDirection` of its type, as the slide deck's Columns did
+  already, and `shippedDocuments.test.tsx` holds every shipped document to it. A flex column
+  stretches its children, so the six Buttons placed directly in those Columns set
+  `alignSelf: flex-start` in their `props.style` and keep the width of their label.
+
+## [0.2.0] - 2026-12-04
+
+### Added
+- Add `ActionInterpreter.updateContext`, which replaces the host's side of an interpreter's
+  context (session, route, data, handlers, data sources and `api` limits) and keeps its event
+  bus, its state store and its count of `api` calls in flight. Export the `ActionContext` and
+  `ActionHostContext` types.
+- Add `withValueAt(state, path, value)`, which returns the state with the value written and
+  leaves the given state as it was. The document state store writes with it.
+- `validateUidlSemantic`, and with it `validateAndSanitizeUidl`, reports an expression the
+  grammar does not define, under the new issue code `MALFORMED_EXPRESSION`: an operator the
+  grammar does not have, operands that are not a list of the right length, a canonical `op`
+  without one of its operands, an aggregate without a known reducer, a collection or a field,
+  and nesting deeper than 64 levels. It reads the visibility condition of a node, every
+  `$expr`, the condition of an `if` action wherever the action is nested, and the
+  `visibleWhen` of a `DataTable` row action. A `path`, or the `over` of an aggregate, that
+  names no render scope is reported as `INVALID_BINDING_SCOPE`. The evaluator resolves such
+  an expression to `undefined`, so its condition was never met and nothing said why. A
+  document that holds one no longer passes validation.
+- `validateUidlSemantic` reports a state path an action may not write, under the new issue
+  code `INVALID_STATE_PATH`: `setState.path`, the `statusPath`, `errorPath`,
+  `fieldErrorsPath` and `resultPath` of `mutate`, `command` and `download`, and
+  `api.dataSource`, wherever the action is nested. It reports what `ActionInterpreter`
+  refuses with `INVALID_STATE` when the action runs, in the same words: a path into `$data`,
+  a path through `__proto__`, `constructor` or `prototype`, and a `setState.path` that is
+  empty or not a string. A document that names one no longer passes validation.
+- `validateUidlSemantic` reports `__proto__`, `constructor` and `prototype` as a segment of a
+  binding path (a `$bind`, the `path` of an expression, the `over` of an aggregate) and in
+  the name of a data source, under the new issue code `RESERVED_PATH_SEGMENT`. No path
+  resolves such a segment: the binding reads `undefined` whatever the model holds, and the
+  data source is not fetched. Until now nothing said so.
+- `validateUidlSemantic` reports a prop the renderer does not pass on to the widget, under the
+  new issue code `HELD_BACK_PROP` (ADR-0014): `dangerouslySetInnerHTML`, `ref`, `key` and
+  `__proto__` on any node, and on the runtime's own widgets a prop whose name starts with
+  `on`, the attributes that make an element act on the host page, and `action` on a `Form`.
+  Until now only a development build said so, in the console, while it rendered. A document
+  that names one no longer passes validation. The validator knows a widget by the type of the
+  node: a host that has registered its own widget for a built-in type names that type in the
+  new option `hostWidgetTypes`, and the widget's props are then held to the rule for a host's
+  widget.
+- `UIDocumentRenderer` keeps a document that fails while it renders from the page around it
+  (ADR-0017). An error boundary around the document stops what a widget, a custom component
+  or the version guard throws. A fallback with `role="alert"` takes the place of the document,
+  and the new `onError` prop is told with a `DocumentErrorReport`: a `code` of the error
+  taxonomy (`RUNTIME` unless the error carries one), a `message`, the `source`, `fatal: true`
+  and the thrown value as `cause`. The new `errorFallback` prop replaces the fallback with a node, or with a
+  function of the report and of `retry`. The text of the fallback is the new runtime message
+  `documentError`, in `en` and `id`. Until now such an error went up through the tree of the
+  host, and React unmounted the page: a `Button` whose label is bound to an object was
+  enough.
+- `UIDocumentRenderer` tells `onError` about a node it cannot render while the rest of the
+  document is shown (ADR-0017). The report says `fatal: false` and carries the `nodeId`. Its
+  code is `UNSUPPORTED_COMPONENT` for a type the registry does not hold, for a `componentId`
+  without a definition and for a custom component the host has not registered, and
+  `DOCUMENT_VALIDATION` for definitions that refer to each other in a circle. The host is
+  told after the commit, once per node for as long as it passes a document with the same
+  `id`. Until now only a development build named such a node, in the console, and a
+  production build left it out without a word.
+- `ActionInterpreter.execute` reports an action that fails on the event bus, as `action-error`
+  with the `ActionReport` of the failure, and `UIDocumentRenderer` tells `onError` (ADR-0017).
+  The report says `source: "action"` and `fatal: false`, and carries the `action` the event
+  ran. Its code is the one of the failure when the error taxonomy holds it (`UNKNOWN_ACTION`,
+  `INVALID_STATE`), and `RUNTIME` otherwise. Every failure is told. Until now only a
+  development build said so, in the console. What the host's handler rejects in a `mutate`,
+  `command`, `download`, `query` or `api` is answered as before and is not told to `onError`.
+
+### Changed
+- A host with an error boundary of its own around `UIDocumentRenderer` no longer receives
+  what the document throws while it renders. It sees the fallback of the runtime instead, and
+  hands the error on to its boundary by throwing `report.cause` from `errorFallback`.
+  `renderUIDocument` still throws to its caller.
+- An `INVALID_BINDING_SCOPE` or `MALFORMED_BINDING` issue names the node it was found in
+  (`nodeId`), as the other semantic issues do.
+- A change of `session` fetches again only the `$query` data sources whose query reads it
+  (ADR-0018). Every source used to be fetched again for every new `session` object. A host
+  whose data depends on the session in a way no query shows, such as the headers of its
+  adapter, passes another adapter or a new `dataRefreshToken` when the session changes.
+- `smoke:package` mounts a document from the packed tarball under the oldest and the newest
+  React release of each major in the peer range, through the ESM and CommonJS entries, in
+  development and production builds. It used to bundle a consumer without rendering it.
+- Without the capabilities of the host, `parseListQueryParams` sorts a list only by one of its
+  columns or by its default sort field. A link that sorts by another field opens the list in
+  its default order; a host that allows more names them in the `sortableFields` of the
+  collection and passes `{ hostCapabilities }`.
+- `binding.schema.json` rejects `__proto__`, `constructor` and `prototype` as a segment of a
+  path (ADR-0013), as `validateUidlSemantic` does with `RESERVED_PATH_SEGMENT`. It admitted
+  them, so a consumer that checked a binding or an expression with the schemas alone accepted
+  `state.__proto__.x`. Only the whole segment is reserved: `state.constructorName` stays
+  valid.
+- `formatCellValue`, and with it every money and date cell of `DataTable` and a `Text` with a
+  `format`, keeps the `Intl` formatter it builds, one per locale and currency (per locale for
+  dates), at most 32 of each kind. It built a new one for every cell: a page of 500 rows with
+  a money and a date column built 1,000 formatters on every render. Formatting the cells of
+  such a table is about 48 times as fast, and rendering it to a string about 3 times. A kept
+  formatter stays in the time zone it was built in.
+- The renderer builds the engine of a theme once per theme object and keeps it. It built one
+  for every node on every render, each listing every token of the theme. A state write in a
+  form of 100 fields with the default light theme renders about 2.5 times as fast. A theme is
+  read once: a host changes it by passing another theme object, not by changing the one it
+  passed. `createThemeEngine` still builds a new engine on every call.
+- `UIDocumentRenderer` renders a node again only when what it shows changes (ADR-0019). It
+  rendered every node of the document on every state write. Each node is now a component of
+  its own that works out its view when the state changes and renders when a prop it shows is
+  another value, it is shown or hidden, or its `repeat` has another list; a node without a
+  binding, an expression, a condition or a data source does not listen at all. A keystroke in
+  a compiled form of 100 fields renders about 17 times as fast, in one of 300 fields about 23
+  times, and a write that no node reads about 40 times (jsdom, medians of five alternating
+  process pairs on a shared machine). Identity is the contract: a node, a definition,
+  `session`, `dataSources`, `registry`, `customComponents` or `messages` changed in place is
+  not rendered again, and a host that passes new ones on every render renders every node as
+  before. A widget registered after the document mounted is not used by the nodes already
+  rendered until they render again for another reason, such as another `registry` object: a
+  host registers its widgets before it mounts a document. A custom component still renders on
+  every write. `renderUIDocument` is unchanged.
+- A row of `DataTable` renders again only when its row object, its position, or what every row
+  reads (the columns, the actions, the locale, the currency, the messages, the handlers)
+  changes. A write that changes one row rendered every row of the table, formatting every cell
+  again; it now renders that row. Such a write in a table of 500 rows is about 11 times as
+  fast in jsdom and about 4.6 times in headless Chrome, where layout takes part of the time
+  (medians of five alternating pairs), and a mount takes as long as before.
+- A `DataTable` that shows more than 100 rows renders only the rows near the screen, and a
+  spacer row above and below them for the rest (ADR-0020). It rendered every row it showed: a
+  page of 500 rows, the page size "All", `paginate: false`, or a compiled list that asks for
+  every row. A table of 5,000 rows now mounts in about 5 ms instead of about 375 ms and keeps
+  30 rows in the DOM. A write that changes one of its rows takes under 1 ms instead of 13 to
+  18 ms. Scrolling through it holds 60 frames a second with the right rows in every frame
+  (headless Chrome, five alternating rounds). The window follows a scroll of the table's region
+  or of the page, a resize, and a change of size. Every row still renders in a table with a
+  wrapping column, a table of 100 rows or fewer, a table rendered to HTML on the server, and a
+  printed page. The scroll height and the printout are as before. A windowed table sets
+  `aria-rowcount` and `aria-rowindex`. Find in page finds only the rows rendered, and focus in
+  a row scrolled far away is lost; a document that needs every row on the page sets
+  `windowing: false` on the table. In jsdom, which lays nothing out, a long table holds its
+  first 40 rows, so a host test that looks for a row further down pages the table or gives it
+  a layout.
+- The ES build is one file per module, and `package.json` declares that no module does
+  anything on import (`"sideEffects": ["**/*.css"]`, ADR-0021). An app's bundler now keeps
+  only the modules the app uses. In one file, every module's top-level code ran on import and
+  kept the whole runtime. An app that used only `createDocumentState` bundled 277 kB with Vite
+  (290 kB with esbuild) and now bundles 2.2 kB. Other cases shrank as well:
+  - theme tokens, from 276 kB to 7 kB
+  - a recipe from the root entry, from 288 kB to 13 kB, now without React
+  - the document schema, from 275 kB to 95 kB
+  - the renderer, from 305 kB to 192 kB, now without zod
+
+  `scripts/check-bundle-budget.mjs` holds each case to a budget, and the package smoke runs it
+  against the packed package. Node, when it loads the ES entry without a bundler, reads 99
+  files of the package instead of one: about 14 ms more, once per process, on a laptop. The
+  CommonJS build stays one file per entry.
+- zod comes from the app: the build leaves it to the app's bundler, as it leaves React
+  (ADR-0021). npm already installed zod for every app, but the package carried a copy of its
+  own, so an app that uses zod itself bundled two. The runtime imports zod as a namespace,
+  because esbuild keeps all of zod for `import { z } from "zod"`. With the named import, an app
+  that used `DocumentSchema` bundled 448 kB instead of 97 kB. A lint rule refuses the named
+  import in the runtime's source. Without a bundler, Node loads all of zod from the app's
+  `node_modules` with the root entry, unless the app has loaded it already. On a laptop that
+  adds about 13 ms for the ES entry and 18 ms for the CommonJS one, once per process.
+  `uidl-runtime/recipes` does not load zod.
+- The development toolchain is on the latest release of each major version. Of the published
+  package, only `dist/style.css` changes, as listed under CSS.
+  - Lint: ESLint 10.16.0, typescript-eslint 8.74.0, `globals` 17.15.0 and
+    `eslint-plugin-react-refresh` 0.5.8. Lint reports what it reported before.
+  - Tests: React 19.3.1, `@types/react` 19.3.3, `@types/react-dom` 19.3.0,
+    `@testing-library/react` 16.3.3 and `@testing-library/user-event` 14.6.14. The peer range
+    is still React 18 and 19.
+  - Scripts: `tsx` 4.23.15 and `@types/node` 26.6.11.
+  - CSS: Tailwind 4.3.5 (`tailwindcss`, `@tailwindcss/cli` and `@tailwindcss/vite`), with
+    lightningcss 1.33.0. In `dist/style.css`:
+    - Tailwind's fallback for browsers without `@property` no longer applies in the Safari
+      versions that dropped `margin-trim: inline`. Its `@supports` test now checks
+      `margin-trim: block` (tailwindlabs/tailwindcss#20569).
+    - An empty `var()` fallback keeps a space, as in `var(--tw-backdrop-blur, )`
+      (tailwindlabs/tailwindcss#20373).
+    - `rounded-full` is `2147483647px` instead of `3.40282e38px`. A radius is scaled down to
+      fit its box, so the corners are the same.
+- CI runs the package smoke on every pull request and every push to `main`, on the oldest
+  release of each Node line that `engines` admits: 22.23.4, 24.22.1 and 26.12.1. The packed
+  package must bundle each use case within its budget, load `uidl-runtime/recipes` with nothing
+  else installed, and mount a document on the oldest and the newest release of React 18 and of
+  React 19. Only the release workflow ran it before, on Node 24 alone, so a package that failed
+  it was caught only when a release was staged.
+- The catalog build refuses a document that the strict semantic validator reports, such as a
+  node type the default registry does not hold. It checked the document schema alone, which
+  accepts any type, so four of the nine gallery entries shipped with nodes the renderer leaves
+  out.
+- A release of this package is tagged `uidl-runtime-v<version>`, from `uidl-runtime-v0.2.0`
+  on. The Flutter package of this repository tags its releases `v<version>` and already has
+  `v0.2.0` and `v0.3.0`; the releases of this package up to 0.1.18 keep their `v<version>`
+  tags. The npm staging workflow runs only for a release tagged `uidl-runtime-v<version>`, so
+  a release of the Flutter package skips it.
+
+### Fixed
+- Render under React 18 again. The published bundle carried its own copy of React 19's
+  `react/jsx-runtime`, so 0.1.18 threw on the first render under React 18 (`Cannot read
+  properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
+  their subpaths are now left to the consumer.
+- Keep one event bus and one action interpreter for as long as `UIDocumentRenderer` is
+  mounted. Both were made again on every state change, so an action that was still waiting for
+  the host reported to listeners that had already been removed. The `onSuccess` snackbar or
+  dialog of a `mutate`, `command`, `download` or `query` did not appear when the action wrote a
+  `statusPath` or any other state changed in the meantime, and neither did the message of a
+  failure. `apiMaxConcurrentCalls` counted from zero again after every state change.
+- Render a state write that lands while the document is mounting. The renderer subscribed to
+  its state store in a mount effect, which runs after the mount effects of the widgets inside
+  it, so a write or a snackbar from a host component's mount effect was lost, and so was a
+  click that came before that effect ran.
+- Stop calling `onRouteChange` for an action that settles after the document was unmounted.
+  Its state writes still land in the store.
+- Give a document its own state when the host passes no `stateStore`. Without one, `setState`
+  did nothing, a `$query` data source was never fetched and a field bound to `state` could not
+  be typed into, although the README mounts a document exactly that way. `UIDocumentRenderer`
+  now works on a store of its own that starts from `document.state`. It keeps that store while
+  the host passes the same document, as the same object or as an equal copy, and starts a new
+  one for another `id` or other initial `state`. A host that passes a `stateStore` still owns
+  the state.
+- Stop the document state store from changing nested objects in place. A write to
+  `form.customer` changed the `form` object of the state the store was created with, so
+  `resetState()` did not restore nested values, two stores made from one document's `state`
+  shared them, and a state that had been read earlier changed under its reader. A write now
+  replaces the objects and lists along its path and keeps every other value the object it was.
+- Resolve an expression the evaluator cannot read to `undefined` instead of throwing. A
+  condition such as `{ "==": 5 }`, whose operands are not a list, threw `number 5 is not
+  iterable`. In a `visibility` condition or an `$expr` prop that took the whole screen down,
+  and in an `if` action it stopped the action. Such a node now counts as a missing value, as
+  `expressions.md` says for unrecognised input, and a condition that cannot be read is not
+  met. An aggregate that names a reducer other than `sum`, `count` and `avg` resolves to
+  `undefined` as well; it used to be computed as an average. The conformance suite gains the
+  case `condition-operands-not-a-list`.
+- Show a workflow transition in every state it can start from. `compileFormPage` and the Java
+  `FormCompiler` wrote the condition of a transition with more than two `from` states as one
+  `or` over all of them. `or` takes two operands and every runtime reads only those two, so the
+  button was missing in the third and every later state: a deal could not be marked lost from
+  the proposal or the negotiation stage. The condition now nests, `(a or b) or c`.
+- Make the wizard recipe walk through its steps. `compileWizardPage` and the Java
+  `WizardCompiler` wrote the condition of the Next button with a `<` the grammar does not
+  have, so the button was never shown, and wrote the step to go to as the path
+  `state.currentStep + 1` or `- 1`, which resolves to `undefined`: Back emptied the page. A
+  wizard of more than one step could not be finished. Next and Back now use the canonical
+  `lt`, `add` and `subtract`. Back is disabled on the first step and stays there, and the
+  stepper marks the step that is shown instead of always the first.
+- Check component types against the default registry when `validateUidlSemantic` runs with
+  `strictComponents`. The validator kept a list of its own, which had drifted from the
+  registry: it reported sixteen registered types as unknown (`Form`, `Chart`, `ListView`,
+  `GridView`, `PageBar`, `KanbanBoard`, `TreeView`, `Sidebar`, `Navbar`, `Toolbar`, `Panel`,
+  `Popover`, `QRCode`, `Barcode`, `DataMatrix` and `custom`) and accepted thirteen names the
+  registry has no widget for, such as `Card`, `Table` and `Avatar`, which render nothing. A
+  type is now matched as it is written, as the registry finds it: `datatable` is reported, and
+  the message names `DataTable`. A set passed as `knownComponents` may hold the types as they
+  are written; names in lower case without punctuation are still accepted there.
+- Keep the outcome of a `mutate`, `command`, `download` or `query` when the action that
+  follows it fails. A failing `onSuccess` was caught as if the handler had rejected: a write
+  the host had accepted got the status `error`, a second response with `success: false`, an
+  error snackbar and a run of `onError`. A failing `onError` left a rejected promise that
+  nothing handled, and for a `query` its response and its snackbar came twice. A follow-up
+  is now an action of its own: one that fails is reported on the event bus as `action-error`
+  and to the `onError` of `UIDocumentRenderer` (ADR-0017), and the action before it stays
+  what it was.
+- Let only the latest run of a `$query` data source write (ADR-0018). An answer that arrived
+  after a newer run of the same source was written over it, so an older request that answered
+  last put back the older rows; a `query` action and the renderer's own fetch of the source
+  both wrote. A run the renderer aborted was written as a failure unless the adapter rejected
+  it with an `AbortError`: with `HttpAdapter` the source showed the error `HTTP request was
+  aborted` (`network`) after every abort, also when the document was unmounted during a
+  request. A new run of a source now aborts the request of the older run in the same store,
+  whoever started either, and a run that is replaced or cancelled writes nothing more. A
+  `query` action whose run is replaced answers as the newer run ends. An `AbortError` that
+  nobody asked for is written as a failure instead of leaving the source `loading`. A run no
+  longer leaves a listener on the signal its caller passed: `InMemoryAdapter` added one for
+  every query that has a latency and never removed it.
+- Fetch a `$query` data source again only when its own resolved query changes, as
+  `queries.md` says (ADR-0018). When the query of one source changed, `UIDocumentRenderer`
+  aborted the requests of every source and fetched them all again. A new `session` or
+  `dataSources` object fetched every source again even when it held the same, so a host that
+  renders again on every write of the store and passes `session={{ ... }}` fetched without
+  end: every fetch wrote `loading`, the host rendered, and the new object started the next
+  fetch. A test counts 93 requests where 3 are needed. A new adapter, a new store and a new
+  `dataRefreshToken` still fetch every source again.
+- Read from the URL of a list only what the list offers (`parseListQueryParams`). A page or
+  page size written as `0`, `-5`, `2.5`, `1e3` or `Infinity`, and any field as the sort, were
+  taken as written: `page=0&pageSize=0` opened a list of four records with no rows, and
+  `sort=-passwordHash` reached the query of the host. Such a parameter is now left out, and
+  the list's own default stands. A page is a whole number from 1 up, and a page size one from
+  1 up, or -1 for every row, as the page bar offers. The function takes the capabilities of
+  the host as a third argument, `{ hostCapabilities }`: a page size above
+  `limits.maxPageSize` comes down to it, and the `sortableFields` of the list's collection in
+  `queries` are the only fields that sort it. The parser of the demo console reads URLs the
+  same way.
+- Keep every change made in `Editor`. Its store kept a map of the nodes beside the tree of the
+  document, and the map fell out of step with the tree: adding a sibling after an edit,
+  deleting one, or editing the parent took the edit back. Dragging a node in the layer tree
+  onto a node under it took the node and all it held out of the document. The map is now
+  built from the document after every change, a move into the node's own subtree changes
+  nothing, and a change copies only the nodes on its path. An editor opened without a
+  document adds widgets to its root (its map started empty, so nothing could be added),
+  `addChild` puts the child at the index it is given, and deleting a node forgets what was
+  under it and moves a selection from there to the parent.
+- Make `expression.schema.json` accept the expressions of `spec/semantics/expressions.md`,
+  and only those. It rejected every expression: its root allowed no plain value and no key
+  at all (`additionalProperties: false` with no `properties` beside it), and the legacy
+  shapes `==`, `!=`, `and` and `or` had the same flaw, so a consumer that validated with it
+  could not accept one condition of a shipped document. It let through what the grammar does
+  not define: a canonical `op` without its operands or with a key it does not read, such as
+  `{"op": "not", "value": ...}`, a `path` that names no render scope, and a `sum` or `avg`
+  without a `field`. Each node of the grammar is now one shape with the keys it needs and no
+  other. `validate:spec` checks every visibility condition and `$expr` of the shipped
+  documents, and the input of every `expression` and `condition` conformance case, against
+  it.
+- Mark a conformance case whose input is deliberately outside the grammar with
+  `"malformed": true`, a new optional field of `conformance-case.schema.json`.
+  `validate:spec` fails when `expression.schema.json` accepts such an input, or rejects the
+  input of any other `expression` or `condition` case. `condition-operands-not-a-list` is
+  marked. `condition-not` wrote its operand under `value`, which `not` does not read, so the
+  case negated a missing operand; it now writes `v`, as the grammar does.
+- Give every row of a `DataTable` a key of its own. A row was keyed by its `id`, else its
+  `name`, else its position, so two rows with the same `id`, or a row with `id` `1` and a row
+  without an `id` in position 1, shared a key: React warned, and could keep the state of one
+  row for the other or show a row twice. A repeated key now takes a suffix.
+- Patched the transitive audit findings of the development toolchain, both through ESLint:
+  `cross-spawn` 7.0.6 (GHSA-ghv9-86vm-4v8m) and `minimatch` 11.0.1 (GHSA-cf2h-pxjq-68xw,
+  GHSA-c859-jr93-m5j4). The overrides now resolve `cross-spawn` 7.1.2 and `minimatch` 11.0.10,
+  and `pnpm audit` reports nothing. The published package uses neither.
+- Report the version of the package as `UIDL_RUNTIME_VERSION`, and so as
+  `REGISTRY_VERSION.version`. Both said `1.1.0`, a version the package never had. A test now
+  holds the constant to `package.json`, so a release that changes the one changes the other. A
+  host that stored or compared the old value sees the version go down, from `1.1.0` to the
+  `0.x` of the package.
+- Render the help desk console in the gallery (`helpdesk-console`, English and Indonesian). It
+  was written with a `Card` type, a `text` prop on `Text` and colour names the runtime does not
+  have, so the page showed only its two buttons and reported each card as an unknown node. It
+  now uses `Column`, `GridView`, `Chart` and `DataTable` and the theme's colour tokens, with the
+  same texts and data.
+- Render the hospital console in the gallery (`hospital-medika-console`, English and
+  Indonesian), which was written the same way and showed only its two buttons as well.
+- Render the invoicing console in the gallery (`invoicing-erp-console`). It used node types
+  (`Heading`, `Grid`, `Card`, `Input`, `Table`) and actions (`openModal`, `callApi`) the runtime
+  does not have, so only its two buttons showed. The buttons now run the host commands
+  `invoice.create` and `ledger.sync`, and the filter field writes to state.
+- Show the deal board of the English CRM pipeline in the gallery (`crm-pipeline-console`). It
+  was a `Kanban` node, a type the runtime does not have; it is now a `KanbanBoard`, as in the
+  Indonesian document.
+- Make the customer onboarding form in the gallery (`customer-onboarding-form`) a working form.
+  Its fields wrote nowhere, its terms were a `Switch`, which shows no label and does not change
+  on a click, and its button did nothing. Its colours came from classes the published
+  stylesheet does not have, so the title and the description were white on a white page. The
+  fields now write to `state.form`, the terms are a `Checkbox`, the button sends the form to the
+  host command `account.create`, and the colours are the theme's.
+- Ship the 42 classes that the widgets and the recipes use and `uidl-runtime/style.css` did not
+  have. `style.css` generates only the classes it lists, and these were not on the list:
+  `KanbanBoard` lanes stacked at every width, the `DataTable` index column ran into the first
+  column, the row-action menu had no z-index or shadow, the focus rings of the `DataTable` and
+  `Drawer` buttons did not show, and the landing, dashboard, tree, wizard, list and report
+  recipes wrote widths, a grid, corners, a shadow and a heading size that did nothing. A test
+  now builds the stylesheet with the runtime's code as a source and fails on a class that only
+  that build has.
+- Give the focus ring of the `DataTable` row buttons and the row-action trigger a colour.
+  `focus-visible:ring-ring` names a colour the theme does not define, so Tailwind generated
+  nothing for it; it is now `focus-visible:ring-blue-500`, as on the `Drawer` close button.
+- Style the gallery and example documents only with what the runtime applies. 21 of the 33
+  documents the package ships put CSS in `style` keys that `StyleIntent` does not have
+  (`gridTemplateColumns`, `backgroundColor`, `flex`, `textAlign`), which the renderer drops, or
+  wrote hex colours and classes that `uidl-runtime/style.css` does not have; the SaaS metrics
+  dashboard (`saas-metrics-dashboard`) was styled throughout with Tailwind classes the
+  stylesheet does not have. KPI and feature grids were one column, primary buttons and the SaaS
+  dashboard's title and figures were white on a light page, and the slides were not 16:9.
+  Colours and radii are now theme tokens, and CSS that `StyleIntent` has no field for is in
+  `props.style`. A test fails when a shipped document uses a `style` key that `StyleIntent`
+  does not have, or a class that the stylesheet does not have.
+- Label each y tick of the bar and line charts apart from its neighbours. The default labels
+  rounded every tick to a whole number of its unit, so on an axis with a tick every 500, both
+  1500 and 2000 read "2 K", and the order volume axis of the `omnichannel-dist-console` example
+  read "1 K" twice. A default label now keeps the decimals that put it within a tenth of a step
+  of its tick ("1.5 K"); a `formatY` from the host is called as before. `prefixFormat` takes
+  that step as an optional second argument, and without it rounds as it did.
+- Space the slides of the slide deck example (`slide-deck`). Its root and its slide template
+  are `Column` nodes, which render as a plain block, so their `gap-8` and `gap-6` did nothing
+  and the slides touched. Both now lay out as flex columns.
+- Draw the monthly revenue of the SaaS metrics dashboard in the gallery
+  (`saas-metrics-dashboard`) as an area chart, where it showed the text "Interactive Chart
+  Visualization Active". Its last month is the $124,592 of the revenue card, 18.2% above the
+  month before, as the card's badge says.
+
+### Security
+- Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
+  action such as `setState` with the path `__proto__.x` wrote to `Object.prototype` and changed
+  every object on the host page. A write to such a path now throws the exported
+  `InvalidStatePathError` (code `INVALID_STATE`) and changes nothing, a read resolves to
+  `undefined`, and a data source with such a name is not fetched, subscribed to or exposed.
+- Check every state path an action names, not only `setState.path`: `statusPath`, `errorPath`,
+  `fieldErrorsPath` and `resultPath` of `mutate`, `command` and `download`, and
+  `api.dataSource`. These fields could overwrite the runtime-owned `state.$data` envelope. A
+  path into `$data`, through a prototype key, or one that is empty or not a string is now
+  reported as `INVALID_STATE` before the action writes anything or reaches the host handler.
+- Select action kinds, expression operators and the `$bind`, `$expr` and `$query` markers by
+  the keys a document itself holds. A key that other code on the page left on
+  `Object.prototype`, such as `sequence`, used to turn every action into that kind.
+- Hold back the props a document must not hand to a widget. The built-in widgets pass the
+  props they do not read on to an HTML element, so a document could inject HTML through
+  `dangerouslySetInnerHTML`, have a host function called by binding it to a name such as
+  `onClick`, write an inline event handler under React 18 with `is` and a lower-case `on…`
+  prop, and point a button at a form or dialog of the host page with `form`, `formAction`,
+  `popoverTarget` or `commandFor`. No widget receives `dangerouslySetInnerHTML`, `ref`, `key`
+  or a handler that a binding resolved to. The built-in widgets also receive no `on…` prop
+  other than a function written into the node, no `is`, no form or invoker attribute, and no
+  `action` on `Form`. Handlers come from `events`. In development the renderer warns with the
+  node and the prop it held back. A host's own widget receives its other props unchanged.
+
 ## [0.1.18] - 2026-11-29
 
 ### Added
@@ -251,8 +730,12 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.15...HEAD
-[0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...v0.1.15
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...HEAD
+[0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...uidl-runtime-v0.2.0
+[0.1.18]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.17...v0.1.18
+[0.1.17]: https://github.com/hi-donwi/UIDL-Runtime/compare/f664e007f97826119868ad83d60ab91f52c3f2e9...v0.1.17
+[0.1.16]: https://github.com/hi-donwi/UIDL-Runtime/compare/73ac45a305e22fe86b2b4a19b435a5d973550bbe...f664e007f97826119868ad83d60ab91f52c3f2e9
+[0.1.15]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.14...73ac45a305e22fe86b2b4a19b435a5d973550bbe
 [0.1.14]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.13...v0.1.14
 [0.1.13]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.12...v0.1.13
 [0.1.12]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.11...v0.1.12

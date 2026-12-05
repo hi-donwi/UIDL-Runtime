@@ -33,9 +33,9 @@
     "tableCard": { "id": "table-card-template", "type": "DataTable", "props": { "emptyMessage": "No records" }, "style": { "width": "w-full" } },
     "chartCard": { "id": "chart-card-template", "type": "Chart", "props": { "chartType": "donut", "xKey": "label", "yKey": "value" }, "style": { "width": "w-full" } }
   },
-  "root": { "id": "factory-console", "type": "Column", "style": { "gap": "gap-4", "padding": "p-4" }, "children": [
+  "root": { "id": "factory-console", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" }, "children": [
     { "id": "factory-header", "type": "Navbar", "componentId": "pageHeader", "slots": { "title": [{ "id": "factory-title", "type": "Text", "props": { "value": "Pabrik ABC" }, "style": { "fontSize": "text-2xl", "fontWeight": 700 } }], "actions": [{ "id": "new-wo", "type": "Button", "props": { "label": "+ Work Order" } }, { "id": "close-period", "type": "Button", "props": { "label": "Close Period" } }] } },
-    { "id": "factory-kpis", "type": "GridView", "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" }, "children": [
+    { "id": "factory-kpis", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } }, "style": { "display": "grid", "gap": "gap-3" }, "children": [
       { "id": "factory-kpi-wip", "type": "Text", "props": { "value": "WIP Balance\nRp 303.300.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
       { "id": "factory-kpi-raw", "type": "Text", "props": { "value": "Raw Material\nRp 2.14 M" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
       { "id": "factory-kpi-fg", "type": "Text", "props": { "value": "Finished Goods\nRp 1.67 M" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },

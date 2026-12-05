@@ -18,10 +18,12 @@ import type {
 } from "../types/actions";
 import type { DocumentStateStore } from "../state/createDocumentState";
 import { getByPath } from "../state/createDocumentState";
-import { isQueryDataSource, runDataSources } from "../state/dataSources";
+import { isAddressableDataSourceName, isQueryDataSource, settleDataSources } from "../state/dataSources";
 import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
+import { hasOwn } from "../utils/hasOwn";
 import { createEventBus } from "./eventBus";
+import { findRefusedStatePaths, type StateWritingActionKind } from "./statePaths";
 
 /**
  * Resolves `{"$bind": "event"}` (the whole eventValue) or `{"$bind": "event.<path>"}` (a field
@@ -40,6 +42,21 @@ function resolveEventBind(bindPath: string, eventValue: unknown): unknown {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
+
+/** The key that names an action's kind, e.g. `setState`. */
+type ActionKind = KeysOfUnion<Action>;
+
+/** True when `action` itself holds `kind`. An inherited key never selects a handler. */
+function isActionOfKind<Kind extends ActionKind>(action: Action, kind: Kind): action is Extract<Action, Record<Kind, unknown>> {
+  return hasOwn(action, kind);
+}
+
+/** True when `value` is an object that itself holds `marker` (`$bind` or `$expr`). */
+function hasMarker(value: unknown, marker: "$bind" | "$expr"): value is object {
+  return typeof value === "object" && value !== null && hasOwn(value, marker);
 }
 
 function describeAction(action: unknown): string {
@@ -69,32 +86,35 @@ class UnknownActionError extends Error {
 }
 
 /**
- * Raised when a document `setState` targets the runtime-owned `$data` envelope.
+ * Raised when an action names a state path a document may not write: the runtime-owned `$data`
+ * envelope, a path through an object's prototype, or a value that is not a path at all.
  * The query runner still writes that envelope through `DocumentStateStore.setState`.
  */
 class InvalidStateError extends Error {
   readonly code = ERROR_CODES.INVALID_STATE;
 
-  constructor(path: string) {
-    super(
-      `Action execution failed: setState path "${path}" targets the reserved $data envelope. Documents may read state.$data.* but must not write it.`,
-    );
+  constructor(detail: string) {
+    super(`Action execution failed: ${detail}`);
     this.name = "InvalidStateError";
   }
 }
 
-/** True when a document `setState` path names the reserved query envelope. */
-export function isReservedDataEnvelopePath(path: string): boolean {
-  const normalized = path.startsWith("state.") ? path.slice("state.".length) : path;
-  return normalized === "$data" || normalized.startsWith("$data.");
+/**
+ * Throws `INVALID_STATE` when the action names a state path a document may not write. `config`
+ * is what the action holds under its kind. Called before the action writes anything or reaches
+ * the host, so a refused path is reported by `run` and leaves no business write behind it.
+ */
+function assertWritableStatePaths(kind: StateWritingActionKind, config: object): void {
+  const [refused] = findRefusedStatePaths(kind, config);
+  if (refused) throw new InvalidStateError(refused.reason);
 }
 
 function isBoundActionValue(value: unknown): value is { $bind: string } {
-  return isRecord(value) && typeof value.$bind === "string";
+  return isRecord(value) && hasOwn(value, "$bind") && typeof value.$bind === "string";
 }
 
 function isExprActionValue(value: unknown): value is { $expr: unknown } {
-  return isRecord(value) && "$expr" in value;
+  return isRecord(value) && hasOwn(value, "$expr");
 }
 
 function resolveActionValue(value: unknown, eventValue: unknown, scope: RenderScope): unknown {
@@ -202,6 +222,12 @@ export interface ActionContext {
   apiMaxConcurrentCalls?: number;
 }
 
+/**
+ * The part of an `ActionContext` that a host may change while an interpreter lives. The event
+ * bus and the state store are not in it: they belong to the interpreter from its creation.
+ */
+export type ActionHostContext = Omit<ActionContext, "eventBus" | "stateStore">;
+
 /** The stable failure code for a rejected action; only `UNKNOWN_ACTION` is guaranteed by v1. */
 export interface ActionErrorReport {
   code: string;
@@ -226,27 +252,39 @@ function isHostAllowed(host: string, allowlist: string[]): boolean {
 }
 
 export class ActionInterpreter {
-  private stateStore?: DocumentStateStore;
-  private route: Record<string, unknown>;
-  private session: Record<string, unknown>;
-  private data: Record<string, unknown>;
-  private eventBus: ReturnType<typeof createEventBus>;
+  private readonly stateStore?: DocumentStateStore;
+  private readonly eventBus: ReturnType<typeof createEventBus>;
+  private route: Record<string, unknown> = {};
+  private session: Record<string, unknown> = {};
+  private data: Record<string, unknown> = {};
   private mutationHandler?: MutationHandler;
   private commandHandler?: CommandHandler;
   private downloadHandler?: DownloadHandler;
   private dataSources?: Record<string, unknown>;
   private dataAdapter?: DataAdapter;
   private apiAllowlist?: ApiAllowlist;
-  private apiMaxResponseBytes: number;
-  private apiMaxConcurrentCalls: number;
+  private apiMaxResponseBytes = DEFAULT_API_MAX_RESPONSE_BYTES;
+  private apiMaxConcurrentCalls = DEFAULT_API_MAX_CONCURRENT_CALLS;
   private inFlightApiCalls = 0;
 
   constructor(context: ActionContext = {}) {
     this.stateStore = context.stateStore;
+    this.eventBus = context.eventBus ?? createEventBus();
+    this.updateContext(context);
+  }
+
+  /**
+   * Replaces the host's side of the context: session, route, data, handlers, data sources and
+   * `api` limits. A field that is left out goes back to its default, as in the constructor.
+   *
+   * The event bus and the state store stay the ones the interpreter was created with, so an
+   * action that is still running reports to the same listeners and writes its result to the
+   * store it started on. The count of `api` calls in flight is kept as well.
+   */
+  updateContext(context: ActionHostContext): void {
     this.route = context.route ?? {};
     this.session = context.session ?? {};
     this.data = context.data ?? {};
-    this.eventBus = context.eventBus ?? createEventBus();
     this.mutationHandler = context.mutationHandler;
     this.commandHandler = context.commandHandler;
     this.downloadHandler = context.downloadHandler;
@@ -261,19 +299,28 @@ export class ActionInterpreter {
     return this.eventBus;
   }
 
+  /**
+   * Runs an action whose outcome nobody reads: an event of a widget calls this, and so does an
+   * action that has settled, for its `onSuccess` or `onError`. A failure is named in the
+   * console of a development build and reported on the event bus as `action-error`, with the
+   * `ActionReport` that `run` returns for it. A mounted document tells its host from there.
+   */
   execute(action: Action, eventValue?: unknown): void {
     const report = this.run(action, eventValue);
-    if (!report.ok && process.env.NODE_ENV !== "production") {
+    if (report.ok) return;
+
+    if (process.env.NODE_ENV !== "production") {
       console.warn("[uidl-runtime] Action execution failed:", report.error, action);
     }
+    this.eventBus.emit("action-error", report);
   }
 
   /**
-   * Run an action without swallowing the result. Unlike `execute` (which only warns in dev),
-   * `run` returns a report callers — and the conformance harness — can assert on. Failures
-   * raised synchronously carry a stable `code` (`UNKNOWN_ACTION`, or `ACTION_FAILED` for any
-   * other handler error); asynchronous failures (mutate/command/api) still go through their
-   * eventBus responses and are not part of this report.
+   * Run an action without swallowing the result. Unlike `execute` (which reports a failure on
+   * the event bus), `run` returns a report callers — and the conformance harness — can assert
+   * on. Failures raised synchronously carry a stable `code` (`UNKNOWN_ACTION`, or
+   * `ACTION_FAILED` for any other handler error); asynchronous failures (mutate/command/api)
+   * still go through their eventBus responses and are not part of this report.
    */
   run(action: Action, eventValue?: unknown): ActionReport {
     try {
@@ -292,14 +339,14 @@ export class ActionInterpreter {
   }
 
   private executeAction(action: Action, eventValue?: unknown): void {
-    if ("sequence" in action) {
+    if (isActionOfKind(action, "sequence")) {
       for (const seqAction of action.sequence) {
         this.executeAction(seqAction, eventValue);
       }
       return;
     }
 
-    if ("if" in action) {
+    if (isActionOfKind(action, "if")) {
       const { condition, then: thenAction, else: elseAction } = action.if;
       const scope = this.buildScope();
       const result = Boolean(evaluate(condition, scope));
@@ -311,15 +358,13 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("setState" in action) {
+    if (isActionOfKind(action, "setState")) {
       const { path, value } = action.setState;
-      if (isReservedDataEnvelopePath(path)) {
-        throw new InvalidStateError(path);
-      }
+      assertWritableStatePaths("setState", action.setState);
       const scope = this.buildScope();
       let resolvedValue: unknown;
 
-      if (typeof value === "object" && value !== null && "$bind" in value) {
+      if (hasMarker(value, "$bind")) {
         resolvedValue = resolveEventBind((value as { $bind: string }).$bind, eventValue);
       } else if (value === null && eventValue !== undefined) {
         // The documented convention for form-widget onChange (README's "Two-way form binding"):
@@ -328,7 +373,7 @@ export class ActionInterpreter {
         // win over eventValue instead of being silently discarded — eventValue is only an
         // implicit fallback for the null-placeholder convention, not a blanket override.
         resolvedValue = eventValue;
-      } else if (typeof value === "object" && value !== null && "$expr" in value) {
+      } else if (hasMarker(value, "$expr")) {
         resolvedValue = evaluate((value as { $expr: unknown }).$expr, scope);
       } else {
         resolvedValue = value;
@@ -338,14 +383,14 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("navigate" in action) {
+    if (isActionOfKind(action, "navigate")) {
       const { route: routeValue } = action.navigate;
       let resolvedRoute: unknown;
-      if (typeof routeValue === "object" && routeValue !== null && "$bind" in routeValue) {
+      if (hasMarker(routeValue, "$bind")) {
         resolvedRoute = resolveEventBind((routeValue as { $bind: string }).$bind, eventValue);
       } else {
         const scope = this.buildScope();
-        resolvedRoute = typeof routeValue === "object" && routeValue !== null && "$expr" in routeValue
+        resolvedRoute = hasMarker(routeValue, "$expr")
           ? evaluate((routeValue as { $expr: unknown }).$expr, scope)
           : routeValue;
       }
@@ -357,43 +402,43 @@ export class ActionInterpreter {
       return;
     }
 
-    if ("api" in action) {
+    if (isActionOfKind(action, "api")) {
       this.executeApi(action.api);
       return;
     }
 
-    if ("mutate" in action) {
+    if (isActionOfKind(action, "mutate")) {
       this.executeMutation(action.mutate, eventValue);
       return;
     }
 
-    if ("command" in action) {
+    if (isActionOfKind(action, "command")) {
       this.executeCommand(action.command, eventValue);
       return;
     }
 
-    if ("download" in action) {
+    if (isActionOfKind(action, "download")) {
       this.executeDownload(action.download, eventValue);
       return;
     }
 
-    if ("query" in action) {
+    if (isActionOfKind(action, "query")) {
       this.executeQuery(action.query, eventValue);
       return;
     }
 
-    if ("showSnackbar" in action) {
+    if (isActionOfKind(action, "showSnackbar")) {
       const { message, duration } = action.showSnackbar;
       this.eventBus.emit("snackbar", { message, duration: duration ?? 3000 });
       return;
     }
 
-    if ("showDialog" in action) {
+    if (isActionOfKind(action, "showDialog")) {
       this.eventBus.emit("dialog", action.showDialog);
       return;
     }
 
-    if ("validate" in action) {
+    if (isActionOfKind(action, "validate")) {
       this.eventBus.emit("validate", action.validate);
       return;
     }
@@ -401,7 +446,18 @@ export class ActionInterpreter {
     throw new UnknownActionError(action);
   }
 
+  /**
+   * Runs the `onSuccess` or the `onError` of an action that has settled. It is an action of
+   * its own: when it fails it is reported like any other (`execute`), and the outcome of the
+   * action before it stays what it was. A write the host has accepted is not turned into a
+   * failure by the action that follows it.
+   */
+  private followUp(action: Action | undefined, eventValue: unknown): void {
+    if (action) this.execute(action, eventValue);
+  }
+
   private executeMutation(config: MutationActionConfig, eventValue?: unknown): void {
+    assertWritableStatePaths("mutate", config);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     if (config.fieldErrorsPath) this.stateStore?.setState(config.fieldErrorsPath, {});
@@ -426,9 +482,7 @@ export class ActionInterpreter {
 
       const response: MutationResponse = { success: true, request, data };
       this.eventBus.emit("mutation-response", response);
-      if (config.onSuccess) {
-        this.executeAction(config.onSuccess, data);
-      }
+      this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
       if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
@@ -444,9 +498,7 @@ export class ActionInterpreter {
       };
       this.eventBus.emit("mutation-response", response);
       this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
-      if (config.onError) {
-        this.executeAction(config.onError, response);
-      }
+      this.followUp(config.onError, response);
     }
   }
 
@@ -489,6 +541,7 @@ export class ActionInterpreter {
   }
 
   private executeCommand(config: CommandActionConfig, eventValue?: unknown): void {
+    assertWritableStatePaths("command", config);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     void this.runCommand(config, eventValue);
@@ -511,9 +564,7 @@ export class ActionInterpreter {
 
       const response: CommandResponse = { success: true, request, data };
       this.eventBus.emit("command-response", response);
-      if (config.onSuccess) {
-        this.executeAction(config.onSuccess, data);
-      }
+      this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
       if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
@@ -528,9 +579,7 @@ export class ActionInterpreter {
       };
       this.eventBus.emit("command-response", response);
       this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
-      if (config.onError) {
-        this.executeAction(config.onError, response);
-      }
+      this.followUp(config.onError, response);
     }
   }
 
@@ -548,6 +597,7 @@ export class ActionInterpreter {
   }
 
   private executeDownload(config: DownloadActionConfig, eventValue?: unknown): void {
+    assertWritableStatePaths("download", config);
     if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
     if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
     void this.runDownload(config, eventValue);
@@ -570,9 +620,7 @@ export class ActionInterpreter {
 
       const response: DownloadResponse = { success: true, request, data };
       this.eventBus.emit("download-response", response);
-      if (config.onSuccess) {
-        this.executeAction(config.onSuccess, data);
-      }
+      this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
       if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
@@ -587,9 +635,7 @@ export class ActionInterpreter {
       };
       this.eventBus.emit("download-response", response);
       this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
-      if (config.onError) {
-        this.executeAction(config.onError, response);
-      }
+      this.followUp(config.onError, response);
     }
   }
 
@@ -616,7 +662,8 @@ export class ActionInterpreter {
    * `runDataSources` runner — the same shape as the renderer's mount/refresh loop, so a widget
    * bound to `$data.<target>.rows` sees no difference between a mount fetch, a params-change
    * refetch, and an explicit `query` action. Fail-closed: no adapter, no store, or a target that
-   * is not a declared `$query` source is a reported failure, never a silent no-op.
+   * is not a declared `$query` source is a reported failure, never a silent no-op. When a newer
+   * run of the source replaces the run of the action, the action answers as that run ends.
    */
   private async runQuery(config: QueryActionConfig, eventValue?: unknown): Promise<void> {
     const respond = (response: QueryResponse) => {
@@ -636,36 +683,43 @@ export class ActionInterpreter {
       if (!this.stateStore) {
         throw new Error('"query" action requires a state store to write results into');
       }
-      if (!this.dataSources || !isQueryDataSource(this.dataSources[target])) {
+      if (!this.dataSources || !isAddressableDataSourceName(target) || !isQueryDataSource(this.dataSources[target])) {
         throw new Error(`"query" action target "${target}" is not a declared $query data source`);
       }
       if (!this.dataAdapter) {
         throw new Error('"query" actions are disabled by default - pass dataAdapter to ActionInterpreter/renderUIDocument/UIDocumentRenderer to re-run $query sources');
       }
 
-      await runDataSources(this.dataSources, { adapter: this.dataAdapter, stateStore: this.stateStore, session: this.session }, [target]);
+      const outcomes = await settleDataSources(
+        this.dataSources,
+        { adapter: this.dataAdapter, stateStore: this.stateStore, session: this.session },
+        [target],
+      );
+      // Cancelled, and no newer run of the source replaced it, as when the document goes away.
+      // A cancelled run is not a failure, so the action answers nothing.
+      if (outcomes[target] === "aborted") return;
 
-      const status = this.stateStore.getValue(`$data.${target}.status`);
-      if (status === "success") {
+      if (outcomes[target] === "success") {
         const rows = this.stateStore.getValue(`$data.${target}.rows`);
         respond({ success: true, target });
-        if (config.onSuccess) this.executeAction(config.onSuccess, rows);
+        this.followUp(config.onSuccess, rows);
       } else {
         const error = this.stateStore.getValue(`$data.${target}.error`);
         const message = error && typeof error === "object" && "message" in error
           ? String((error as { message: unknown }).message)
           : `"query" action target "${target}" failed`;
         respond({ success: false, target, error: message });
-        if (config.onError) this.executeAction(config.onError, { target, error: message });
+        this.followUp(config.onError, { target, error: message });
       }
     } catch (error) {
       const normalized = normalizeMutationError(error);
       respond({ success: false, target: config.target, ...(normalized.code ? { code: normalized.code } : {}), error: normalized.message });
-      if (config.onError) this.executeAction(config.onError, normalized);
+      this.followUp(config.onError, normalized);
     }
   }
 
   private executeApi(config: { url: string; method: string; body?: Record<string, unknown>; dataSource?: string }): void {
+    assertWritableStatePaths("api", config);
     void this.fetchApi(config);
   }
 

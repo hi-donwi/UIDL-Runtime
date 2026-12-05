@@ -35,12 +35,13 @@
       "type": "Navbar",
       "style": { "justifyContent": "space-between", "padding": "p-4", "borderWidth": "border-b", "borderColor": "{primitives.color.border}" },
       "slots": { "title": [], "actions": [] }
-    }
+    },
+    "kpiCard": { "id": "kpi-card-template", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "gap": "gap-1", "padding": "p-4", "borderRadius": "rounded-lg", "borderWidth": "border", "borderColor": "{primitives.color.border}", "background": "{primitives.color.surface}" } }
   },
   "root": {
     "id": "hospital-console",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       {
         "id": "hospital-header",
@@ -48,160 +49,119 @@
         "componentId": "pageHeader",
         "slots": {
           "title": [
-            {
-              "id": "hospital-title",
-              "type": "Text",
-              "props": { "text": "RS Medika Nusantara — Sistem Informasi Rumah Sakit & EMR" },
-              "style": { "fontSize": "text-lg", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" }
-            }
+            { "id": "hospital-title", "type": "Text", "props": { "value": "RS Medika Nusantara — Sistem Informasi Rumah Sakit & EMR" }, "style": { "fontSize": "text-lg", "fontWeight": 700, "color": "{primitives.color.text-primary}" } }
           ],
           "actions": [
             {
-              "id": "btn-pendaftaran",
-              "type": "Button",
-              "props": { "label": "+ Daftar Pasien Baru", "variant": "primary" }
-            },
-            {
-              "id": "btn-bpjs",
-              "type": "Button",
-              "props": { "label": "Integrasi BPJS V-Claim", "variant": "outline" }
+              "id": "hospital-header-actions",
+              "type": "Row",
+              "style": { "display": "flex", "flexDirection": "row", "gap": "gap-2" },
+              "children": [
+                { "id": "btn-pendaftaran", "type": "Button", "props": { "label": "+ Daftar Pasien Baru", "variant": "primary" } },
+                { "id": "btn-bpjs", "type": "Button", "props": { "label": "Integrasi BPJS V-Claim", "variant": "secondary" } }
+              ]
             }
           ]
         }
       },
       {
         "id": "hospital-kpis",
-        "type": "Row",
-        "style": { "gap": "gap-4", "flexWrap": "flex-wrap" },
+        "type": "GridView",
+        "props": { "style": { "display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))" } },
+        "style": { "gap": "gap-4" },
         "children": [
           {
             "id": "kpi-rawat-jalan",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-1", "type": "Text", "props": { "text": "Pasien Rawat Jalan Hari Ini" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-1", "type": "Text", "props": { "text": "401 Pasien" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-1", "type": "Text", "props": { "text": "5 Poliklinik Aktif" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-1", "type": "Text", "props": { "value": "Pasien Rawat Jalan Hari Ini" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-1", "type": "Text", "props": { "value": "401 Pasien" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-1", "type": "Text", "props": { "value": "5 Poliklinik Aktif" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-bed-occupancy",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-2", "type": "Text", "props": { "text": "Bed Occupancy Rate (BOR)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-2", "type": "Text", "props": { "text": "82.4%" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-2", "type": "Text", "props": { "text": "165 / 200 Tempat Tidur" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } }
+              { "id": "t-kpi-2", "type": "Text", "props": { "value": "Bed Occupancy Rate (BOR)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-2", "type": "Text", "props": { "value": "82.4%" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-2", "type": "Text", "props": { "value": "165 / 200 Tempat Tidur" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } }
             ]
           },
           {
             "id": "kpi-farmasi-resep",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-3", "type": "Text", "props": { "text": "Resep Farmasi Terlayani" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-3", "type": "Text", "props": { "text": "318 R/ Resep" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-3", "type": "Text", "props": { "text": "Rata-rata Waktu Tunggu 12 Menit" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-3", "type": "Text", "props": { "value": "Resep Farmasi Terlayani" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-3", "type": "Text", "props": { "value": "318 R/ Resep" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-3", "type": "Text", "props": { "value": "Rata-rata Waktu Tunggu 12 Menit" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-bpjs-verified",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-4", "type": "Text", "props": { "text": "Klaim BPJS Terverifikasi" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-4", "type": "Text", "props": { "text": "Rp 1.482.500.000" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-4", "type": "Text", "props": { "text": "Bulan Berjalan (98.2% Lolos Verifikasi)" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-4", "type": "Text", "props": { "value": "Klaim BPJS Terverifikasi" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-4", "type": "Text", "props": { "value": "Rp 1.482.500.000" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-4", "type": "Text", "props": { "value": "Bulan Berjalan (98.2% Lolos Verifikasi)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           }
         ]
       },
+      { "id": "c-chart-1", "type": "Chart", "props": { "title": "Distribusi Kunjungan Pasien Rawat Jalan per Poliklinik", "chartType": "bar", "dataSource": "clinicVisits", "xKey": "label", "yKey": "value" } },
       {
-        "id": "hospital-analytics-section",
-        "type": "Row",
-        "style": { "gap": "gap-4" },
-        "children": [
-          {
-            "id": "chart-clinic-card",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-            "children": [
-              { "id": "c-title-1", "type": "Text", "props": { "text": "Distribusi Kunjungan Pasien Rawat Jalan per Poliklinik" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "c-chart-1", "type": "Chart", "props": { "type": "bar", "data": "$data.clinicVisits" } }
-            ]
-          }
-        ]
+        "id": "grid-queue",
+        "type": "DataTable",
+        "props": {
+          "title": "Antrean Pasien Poliklinik & Rekam Medis (EMR ICD-10)",
+          "dataSource": "patientQueue",
+          "columns": [
+            { "key": "noAntrean", "label": "No. Antrean" },
+            { "key": "norm", "label": "No. RM" },
+            { "key": "nama", "label": "Nama Pasien" },
+            { "key": "poli", "label": "Poliklinik Tujuan" },
+            { "key": "dokter", "label": "Dokter Penanggung Jawab" },
+            { "key": "jaminan", "label": "Penjamin / Asuransi" },
+            { "key": "status", "label": "Status Pelayanan" }
+          ]
+        }
       },
       {
-        "id": "table-patient-queue-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-queue", "type": "Text", "props": { "text": "Antrean Pasien Poliklinik & Rekam Medis (EMR ICD-10)" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-queue",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.patientQueue",
-              "columns": [
-                { "key": "noAntrean", "label": "No. Antrean" },
-                { "key": "norm", "label": "No. RM" },
-                { "key": "nama", "label": "Nama Pasien" },
-                { "key": "poli", "label": "Poliklinik Tujuan" },
-                { "key": "dokter", "label": "Dokter Penanggung Jawab" },
-                { "key": "jaminan", "label": "Penjamin / Asuransi" },
-                { "key": "status", "label": "Status Pelayanan" }
-              ]
-            }
-          }
-        ]
+        "id": "grid-pharm",
+        "type": "DataTable",
+        "props": {
+          "title": "Farmasi & Kontrol Kedaluwarsa Obat (FEFO — First Expired First Out)",
+          "dataSource": "pharmacyFefo",
+          "columns": [
+            { "key": "kodeObat", "label": "Kode Obat" },
+            { "key": "namaObat", "label": "Nama Obat & Kekuatan" },
+            { "key": "noBatch", "label": "No. Batch" },
+            { "key": "tglKedaluwarsa", "label": "Tanggal Kedaluwarsa (ED)" },
+            { "key": "stok", "label": "Sisa Stok Fisik" },
+            { "key": "aturanPakai", "label": "Aturan Dispensing" },
+            { "key": "status", "label": "Status Keamanan" }
+          ]
+        }
       },
       {
-        "id": "table-pharmacy-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-pharm", "type": "Text", "props": { "text": "Farmasi & Kontrol Kedaluwarsa Obat (FEFO — First Expired First Out)" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-pharm",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.pharmacyFefo",
-              "columns": [
-                { "key": "kodeObat", "label": "Kode Obat" },
-                { "key": "namaObat", "label": "Nama Obat & Kekuatan" },
-                { "key": "noBatch", "label": "No. Batch" },
-                { "key": "tglKedaluwarsa", "label": "Tanggal Kedaluwarsa (ED)" },
-                { "key": "stok", "label": "Sisa Stok Fisik" },
-                { "key": "aturanPakai", "label": "Aturan Dispensing" },
-                { "key": "status", "label": "Status Keamanan" }
-              ]
-            }
-          }
-        ]
-      },
-      {
-        "id": "table-bpjs-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-bpjs", "type": "Text", "props": { "text": "Klaim BPJS Kesehatan & INA-CBGs" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-bpjs",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.bpjsClaims",
-              "columns": [
-                { "key": "noSep", "label": "No. SEP BPJS" },
-                { "key": "pasien", "label": "Nama Pasien" },
-                { "key": "diagnosa", "label": "Diagnosa ICD-10" },
-                { "key": "tarifInacbg", "label": "Tarif INA-CBG" },
-                { "key": "statusVerifikasi", "label": "Status Verifikasi" },
-                { "key": "tglPengajuan", "label": "Tanggal Pelayanan" }
-              ]
-            }
-          }
-        ]
+        "id": "grid-bpjs",
+        "type": "DataTable",
+        "props": {
+          "title": "Klaim BPJS Kesehatan & INA-CBGs",
+          "dataSource": "bpjsClaims",
+          "columns": [
+            { "key": "noSep", "label": "No. SEP BPJS" },
+            { "key": "pasien", "label": "Nama Pasien" },
+            { "key": "diagnosa", "label": "Diagnosa ICD-10" },
+            { "key": "tarifInacbg", "label": "Tarif INA-CBG" },
+            { "key": "statusVerifikasi", "label": "Status Verifikasi" },
+            { "key": "tglPengajuan", "label": "Tanggal Pelayanan" }
+          ]
+        }
       }
     ]
   }

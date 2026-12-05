@@ -70,7 +70,7 @@
   "root": {
     "id": "epc-console",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       {
         "id": "epc-nav",
@@ -94,7 +94,8 @@
       {
         "id": "epc-kpis",
         "type": "GridView",
-        "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" },
+        "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } },
+        "style": { "display": "grid", "gap": "gap-3" },
         "children": [
           { "id": "k-1", "type": "Text", "props": { "value": "Contract Value\nRp 120.00 M" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
           { "id": "k-2", "type": "Text", "props": { "value": "Certified PoC\n68.0%" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },

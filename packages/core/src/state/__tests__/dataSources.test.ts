@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDocumentState } from "../createDocumentState";
 import { isQueryDataSource, resolveQueryDescriptor, runDataSources, serializeResolvedQueries } from "../dataSources";
+import { createHttpAdapter } from "../../data/adapters/http";
 import { createInMemoryAdapter } from "../../data/adapters/inMemory";
 import { DataError } from "../../data/errors";
+import type { DataAdapter, Query, QueryResult } from "../../data/types";
 
 function seedInvoices() {
   return {
@@ -96,16 +98,26 @@ describe("runDataSources", () => {
     expect((store.getValue("$data.invoices.error") as { code: string }).code).toBe("server");
   });
 
-  it("treats an AbortError as superseded, not a failure — leaves status untouched", async () => {
+  it("skips a source named after a prototype key instead of writing through it", async () => {
     const adapter = createInMemoryAdapter({ seed: seedInvoices() });
-    vi.spyOn(adapter, "query").mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+    const query = vi.spyOn(adapter, "query");
     const store = createDocumentState({}).getState();
+    // JSON.parse is how a document arrives, and it keeps "__proto__" as an ordinary own key.
+    const dataSources = JSON.parse(
+      '{"__proto__": {"$query": {"collection": "SalesInvoice"}}, "invoices": {"$query": {"collection": "SalesInvoice"}}}',
+    ) as Record<string, unknown>;
+    const objectPrototype = Object.prototype as Record<string, unknown>;
 
-    await runDataSources({ invoices: { $query: { collection: "SalesInvoice" } } }, { adapter, stateStore: store });
+    try {
+      await runDataSources(dataSources, { adapter, stateStore: store });
 
-    // Only "loading" was ever written for this entry — the abort path writes nothing further.
-    expect(store.getValue("$data.invoices.status")).toBe("loading");
-    expect(store.getValue("$data.invoices.error")).toBeUndefined();
+      expect(({} as Record<string, unknown>).status).toBeUndefined();
+    } finally {
+      for (const key of ["status", "rows", "total", "error"]) delete objectPrototype[key];
+    }
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(store.getValue("$data.invoices.status")).toBe("success");
   });
 
   it("does nothing when there are no $query entries", async () => {
@@ -143,6 +155,144 @@ describe("runDataSources", () => {
     await runDataSources({ invoices: { $query: { collection: "SalesInvoice" } } }, { adapter, stateStore: store });
 
     expect(store.getValue("$data.invoices.error")).toEqual({ code: "forbidden", message: "nope" });
+  });
+});
+
+/**
+ * One source, one writer at a time: a newer run of a source replaces the run before it, and a
+ * run its caller aborts is not a failure. The runs of a source are matched by the store they
+ * write into, whoever starts them.
+ */
+describe("runDataSources · the latest run of a source", () => {
+  const invoices = { invoices: { $query: { collection: "SalesInvoice" } } };
+
+  interface Asked {
+    query: Query;
+    signal?: AbortSignal;
+    answer(rows: Array<Record<string, unknown>>): void;
+  }
+
+  /** Answers each query when the test says so, in any order, and whether it was aborted or not. */
+  function adapterAnsweredByHand() {
+    const asked: Asked[] = [];
+    const query = vi.fn(
+      (sent: Query, signal?: AbortSignal) =>
+        new Promise<QueryResult>((resolve) => {
+          asked.push({ query: sent, signal, answer: (rows) => resolve({ rows, total: rows.length, page: 1, pageSize: 50 }) });
+        }),
+    );
+    return { adapter: { query } as unknown as DataAdapter, query, asked };
+  }
+
+  /** A fetch that answers only when the request is aborted, the way a browser does. */
+  const fetchThatWaits = ((_url: unknown, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")));
+    })) as typeof fetch;
+
+  it("writes the answer of the newer run when the run it replaced answers last", async () => {
+    const { adapter, asked } = adapterAnsweredByHand();
+    const store = createDocumentState({}).getState();
+
+    const first = runDataSources(invoices, { adapter, stateStore: store });
+    const second = runDataSources(invoices, { adapter, stateStore: store });
+    asked[1].answer([{ id: "SINV-new" }]);
+    await second;
+    asked[0].answer([{ id: "SINV-old" }]);
+    await first;
+
+    expect(store.getValue("$data.invoices.status")).toBe("success");
+    expect(store.getValue("$data.invoices.rows")).toEqual([{ id: "SINV-new" }]);
+  });
+
+  it("aborts the request of the run it replaces", () => {
+    const { adapter, asked } = adapterAnsweredByHand();
+    const store = createDocumentState({}).getState();
+
+    void runDataSources(invoices, { adapter, stateStore: store });
+    void runDataSources(invoices, { adapter, stateStore: store });
+
+    expect(asked).toHaveLength(2);
+    expect(asked[0].signal?.aborted).toBe(true);
+    expect(asked[1].signal?.aborted).toBe(false);
+  });
+
+  it("leaves alone a run of another source, and a run of the same source in another store", async () => {
+    const { adapter, asked } = adapterAnsweredByHand();
+    const store = createDocumentState({}).getState();
+    const otherStore = createDocumentState({}).getState();
+    const both = { ...invoices, customers: { $query: { collection: "Customer" } } };
+
+    const runs = [
+      runDataSources(both, { adapter, stateStore: store }, ["invoices"]),
+      runDataSources(both, { adapter, stateStore: store }, ["customers"]),
+      runDataSources(both, { adapter, stateStore: otherStore }, ["invoices"]),
+    ];
+
+    expect(asked.map((one) => one.signal?.aborted ?? false)).toEqual([false, false, false]);
+    asked[0].answer([{ id: "SINV-001" }]);
+    asked[1].answer([{ id: "CUST-001" }]);
+    asked[2].answer([{ id: "SINV-002" }]);
+    await Promise.all(runs);
+    expect(store.getValue("$data.invoices.rows")).toEqual([{ id: "SINV-001" }]);
+    expect(store.getValue("$data.customers.rows")).toEqual([{ id: "CUST-001" }]);
+    expect(otherStore.getValue("$data.invoices.rows")).toEqual([{ id: "SINV-002" }]);
+  });
+
+  it.each([
+    ["HttpAdapter, which rejects it with a DataError", () => createHttpAdapter({ baseUrl: "http://adapter.invalid/api", fetchImpl: fetchThatWaits, timeoutMs: 50 })],
+    ["InMemoryAdapter, which rejects it with an AbortError", () => createInMemoryAdapter({ seed: seedInvoices(), latencyMs: 50 })],
+  ])("writes nothing more for a run its caller aborts: %s", async (_adapterName, adapterOf) => {
+    const store = createDocumentState({}).getState();
+    const statuses: unknown[] = [];
+    store.subscribe(() => statuses.push(store.getValue("$data.invoices.status")));
+    const caller = new AbortController();
+
+    const run = runDataSources(invoices, { adapter: adapterOf(), stateStore: store, signal: caller.signal });
+    caller.abort();
+    await run;
+
+    expect(statuses).toEqual(["loading"]);
+    expect(store.getValue("$data.invoices.error")).toBeUndefined();
+  });
+
+  it("writes an AbortError nobody asked for as a failure, so the source does not load forever", async () => {
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    vi.spyOn(adapter, "query").mockRejectedValueOnce(new DOMException("Aborted", "AbortError"));
+    const store = createDocumentState({}).getState();
+
+    await runDataSources(invoices, { adapter, stateStore: store });
+
+    expect(store.getValue("$data.invoices.status")).toBe("error");
+    expect(store.getValue("$data.invoices.error")).toMatchObject({ code: "server" });
+  });
+
+  it("runs nothing for a caller that has already aborted, and leaves the running run alone", async () => {
+    const { adapter, query, asked } = adapterAnsweredByHand();
+    const store = createDocumentState({}).getState();
+    const gone = new AbortController();
+    gone.abort();
+
+    const running = runDataSources(invoices, { adapter, stateStore: store });
+    const skipped = runDataSources(invoices, { adapter, stateStore: store, signal: gone.signal });
+
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(asked[0].signal?.aborted ?? false).toBe(false);
+    asked[0].answer([{ id: "SINV-001" }]);
+    await Promise.all([running, skipped]);
+    expect(store.getValue("$data.invoices.rows")).toEqual([{ id: "SINV-001" }]);
+  });
+
+  it("keeps no listener on the signal of its caller once the run has ended", async () => {
+    const store = createDocumentState({}).getState();
+    const caller = new AbortController();
+    const added = vi.spyOn(caller.signal, "addEventListener");
+    const removed = vi.spyOn(caller.signal, "removeEventListener");
+
+    await runDataSources(invoices, { adapter: createInMemoryAdapter({ seed: seedInvoices(), latencyMs: 1 }), stateStore: store, signal: caller.signal });
+
+    expect(store.getValue("$data.invoices.status")).toBe("success");
+    expect(removed).toHaveBeenCalledTimes(added.mock.calls.length);
   });
 });
 

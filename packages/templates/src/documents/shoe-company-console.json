@@ -32,10 +32,10 @@
   "root": {
     "id": "shoe-console",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       { "id": "shoe-header", "type": "Navbar", "componentId": "pageHeader", "slots": { "title": [{ "id": "shoe-title", "type": "Text", "props": { "value": "Toko Sepatu Nusantara" }, "style": { "fontSize": "text-2xl", "fontWeight": 700 } }], "actions": [{ "id": "close-pos", "type": "Button", "props": { "label": "Close POS Shift" } }, { "id": "new-invoice", "type": "Button", "props": { "label": "+ Sales Invoice" } }] } },
-      { "id": "shoe-kpis", "type": "GridView", "style": { "display": "grid", "gap": "gap-3", "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" }, "children": [
+      { "id": "shoe-kpis", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } }, "style": { "display": "grid", "gap": "gap-3" }, "children": [
         { "id": "shoe-kpi-sales", "type": "Text", "props": { "value": "Net Sales Today\nRp 126.800.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
         { "id": "shoe-kpi-ar", "type": "Text", "props": { "value": "Open AR\nRp 89.300.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },
         { "id": "shoe-kpi-ap", "type": "Text", "props": { "value": "Open AP\nRp 142.600.000" }, "style": { "padding": "p-4", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" } },

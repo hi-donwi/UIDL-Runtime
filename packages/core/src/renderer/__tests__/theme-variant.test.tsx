@@ -28,9 +28,10 @@ describe("theme variants (ComponentVariant.style/.props)", () => {
     // variant.style's literal Tailwind classes (padding) applied via className.
     expect(button.className).toContain("px-4");
     // variant.style's token-referenced values (background/color) resolved to CSS vars, not classes.
+    // The inline declaration holds the var(); the computed value substitutes it, as a browser does.
     expect(button.className).not.toContain("{primitives");
-    expect(button).toHaveStyle({ backgroundColor: "var(--color-primary)" });
-    expect(button).toHaveStyle({ color: "var(--color-text-inverse)" });
+    expect(button.style.backgroundColor).toBe("var(--color-primary)");
+    expect(button.style.color).toBe("var(--color-text-inverse)");
     expect(button).toHaveStyle({ fontWeight: "500" });
   });
 
@@ -51,7 +52,7 @@ describe("theme variants (ComponentVariant.style/.props)", () => {
     const { getByText } = render(<>{renderUIDocument(doc, { theme: defaultLightTheme })}</>);
     const button = getByText("Save");
 
-    expect(button).toHaveStyle({ backgroundColor: "var(--color-error)" });
+    expect(button.style.backgroundColor).toBe("var(--color-error)");
   });
 });
 

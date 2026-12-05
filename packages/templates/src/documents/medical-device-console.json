@@ -22,7 +22,8 @@
           { "id": "part-chamber", "label": "Drip Chamber Flexible PVC DEHP-Free (20 drops/ml)", "badge": "Component", "value": "Batch: PVC-2027-09" },
           { "id": "part-roller", "label": "Precision Roller Clamp & Luer Lock Connector", "badge": "Component", "value": "Batch: POM-2027-04" },
           { "id": "proc-eo", "label": "Ethylene Oxide (EtO) Sterilization Cycle (54°C, 4.5h)", "badge": "Sterilization Gate", "value": "Validated ISO 11135" }
-        ]
+        ],
+        "defaultExpanded": true
       }
     ],
     "dhrRecords": [
@@ -42,12 +43,13 @@
       "type": "Navbar",
       "style": { "justifyContent": "space-between", "padding": "p-4", "borderWidth": "border-b", "borderColor": "{primitives.color.border}" },
       "slots": { "title": [], "actions": [] }
-    }
+    },
+    "kpiCard": { "id": "kpi-card-template", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "gap": "gap-1", "padding": "p-4", "borderRadius": "rounded-lg", "borderWidth": "border", "borderColor": "{primitives.color.border}", "background": "{primitives.color.surface}" } }
   },
   "root": {
     "id": "medtech-console",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       {
         "id": "medtech-header",
@@ -55,145 +57,111 @@
         "componentId": "pageHeader",
         "slots": {
           "title": [
-            {
-              "id": "medtech-title",
-              "type": "Text",
-              "props": { "text": "PT Medtech Precision Indonesia — High-Compliance Medical Device Console" },
-              "style": { "fontSize": "text-lg", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" }
-            }
+            { "id": "medtech-title", "type": "Text", "props": { "value": "PT Medtech Precision Indonesia — High-Compliance Medical Device Console" }, "style": { "fontSize": "text-lg", "fontWeight": 700, "color": "{primitives.color.text-primary}" } }
           ],
           "actions": [
             {
-              "id": "btn-dhr-new",
-              "type": "Button",
-              "props": { "label": "+ Rilis DHR Batch Baru", "variant": "primary" }
-            },
-            {
-              "id": "btn-audit-iso",
-              "type": "Button",
-              "props": { "label": "Laporan ISO 13485 & UDI", "variant": "outline" }
+              "id": "medtech-header-actions",
+              "type": "Row",
+              "style": { "display": "flex", "flexDirection": "row", "gap": "gap-2" },
+              "children": [
+                { "id": "btn-dhr-new", "type": "Button", "props": { "label": "+ Rilis DHR Batch Baru", "variant": "primary" } },
+                { "id": "btn-audit-iso", "type": "Button", "props": { "label": "Laporan ISO 13485 & UDI", "variant": "secondary" } }
+              ]
             }
           ]
         }
       },
       {
         "id": "medtech-kpis",
-        "type": "Row",
-        "style": { "gap": "gap-4", "flexWrap": "flex-wrap" },
+        "type": "GridView",
+        "props": { "style": { "display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))" } },
+        "style": { "gap": "gap-4" },
         "children": [
           {
             "id": "kpi-batch-steril",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-1", "type": "Text", "props": { "text": "Batch Steril Dirilis (Bulan Ini)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-1", "type": "Text", "props": { "text": "45.000 Pcs" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-1", "type": "Text", "props": { "text": "Tingkat Lolos QC 99.8%" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-1", "type": "Text", "props": { "value": "Batch Steril Dirilis (Bulan Ini)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-1", "type": "Text", "props": { "value": "45.000 Pcs" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-1", "type": "Text", "props": { "value": "Tingkat Lolos QC 99.8%" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-cleanroom-status",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-2", "type": "Text", "props": { "text": "Status Ruang Bersih (Cleanroom)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-2", "type": "Text", "props": { "text": "ISO 7 / Class 10k" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "#059669" } },
-              { "id": "s-kpi-2", "type": "Text", "props": { "text": "Partikel & Tekanan Terpantau Normal" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } }
+              { "id": "t-kpi-2", "type": "Text", "props": { "value": "Status Ruang Bersih (Cleanroom)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-2", "type": "Text", "props": { "value": "ISO 7 / Class 10k" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "s-kpi-2", "type": "Text", "props": { "value": "Partikel & Tekanan Terpantau Normal" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } }
             ]
           },
           {
             "id": "kpi-udi-tracked",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-3", "type": "Text", "props": { "text": "Total SKU Terdaftar GS1 UDI" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-3", "type": "Text", "props": { "text": "28 SKU Alkes" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-3", "type": "Text", "props": { "text": "Kemenkes RI AKD Terakreditasi" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-3", "type": "Text", "props": { "value": "Total SKU Terdaftar GS1 UDI" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-3", "type": "Text", "props": { "value": "28 SKU Alkes" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-3", "type": "Text", "props": { "value": "Kemenkes RI AKD Terakreditasi" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-capa-open",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-4", "type": "Text", "props": { "text": "Insiden CAPA / NCR Terbuka" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-4", "type": "Text", "props": { "text": "0 Kasus" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "#059669" } },
-              { "id": "s-kpi-4", "type": "Text", "props": { "text": "Zero Recall Incident 2027" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-4", "type": "Text", "props": { "value": "Insiden CAPA / NCR Terbuka" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-4", "type": "Text", "props": { "value": "0 Kasus" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "s-kpi-4", "type": "Text", "props": { "value": "Zero Recall Incident 2027" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           }
         ]
       },
       {
         "id": "medtech-tree-and-chart-section",
-        "type": "Row",
-        "style": { "gap": "gap-4", "flexWrap": "flex-wrap" },
+        "type": "GridView",
+        "props": { "style": { "display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(360px, 1fr))" } },
+        "style": { "gap": "gap-4" },
         "children": [
-          {
-            "id": "card-dmr-tree",
-            "type": "Card",
-            "style": { "flex": "1", "minWidth": "320px", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-            "children": [
-              { "id": "t-dmr", "type": "Text", "props": { "text": "Pohon Struktur Device Master Record (DMR) & BOM" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "tree-dmr", "type": "TreeView", "props": { "nodes": "$data.dmrHierarchy", "defaultExpanded": true } }
-            ]
-          },
-          {
-            "id": "card-device-chart",
-            "type": "Card",
-            "style": { "flex": "1", "minWidth": "320px", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-            "children": [
-              { "id": "t-chart", "type": "Text", "props": { "text": "Volume Output Produksi Alkes per Kategori (Pcs)" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "chart-device", "type": "Chart", "props": { "type": "bar", "data": "$data.deviceOutput" } }
-            ]
-          }
+          { "id": "tree-dmr", "type": "TreeView", "props": { "title": "Pohon Struktur Device Master Record (DMR) & BOM", "dataSource": "dmrHierarchy" } },
+          { "id": "chart-device", "type": "Chart", "props": { "title": "Volume Output Produksi Alkes per Kategori (Pcs)", "chartType": "bar", "dataSource": "deviceOutput", "xKey": "label", "yKey": "value" } }
         ]
       },
       {
-        "id": "table-dhr-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-dhr", "type": "Text", "props": { "text": "Device History Record (DHR) & Riwayat Sterilisasi Batch" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-dhr",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.dhrRecords",
-              "columns": [
-                { "key": "noDhr", "label": "No. DHR" },
-                { "key": "produk", "label": "Nama Produk Alkes" },
-                { "key": "batchSteril", "label": "Lot / Batch Steril" },
-                { "key": "qtyProduksi", "label": "Jumlah Produksi" },
-                { "key": "cleanroom", "label": "Ruang Bersih" },
-                { "key": "ujiBioburden", "label": "Uji Bioburden" },
-                { "key": "statusQc", "label": "Status Rilis QA" }
-              ]
-            }
-          }
-        ]
+        "id": "grid-dhr",
+        "type": "DataTable",
+        "props": {
+          "title": "Device History Record (DHR) & Riwayat Sterilisasi Batch",
+          "dataSource": "dhrRecords",
+          "columns": [
+            { "key": "noDhr", "label": "No. DHR" },
+            { "key": "produk", "label": "Nama Produk Alkes" },
+            { "key": "batchSteril", "label": "Lot / Batch Steril" },
+            { "key": "qtyProduksi", "label": "Jumlah Produksi" },
+            { "key": "cleanroom", "label": "Ruang Bersih" },
+            { "key": "ujiBioburden", "label": "Uji Bioburden" },
+            { "key": "statusQc", "label": "Status Rilis QA" }
+          ]
+        }
       },
       {
-        "id": "table-cleanroom-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-cleanroom", "type": "Text", "props": { "text": "Log Pemantauan Lingkungan Ruang Bersih (Cleanroom ISO 14644)" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-cleanroom",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.cleanroomLogs",
-              "columns": [
-                { "key": "zona", "label": "Zona / Ruangan" },
-                { "key": "partikel05", "label": "Partikel ≥0.5µm / m³" },
-                { "key": "suhu", "label": "Suhu (°C)" },
-                { "key": "kelembaban", "label": "Kelembaban (%RH)" },
-                { "key": "tekananRuang", "label": "Tekanan Ruang Positif" },
-                { "key": "status", "label": "Kepatuhan Mutu" }
-              ]
-            }
-          }
-        ]
+        "id": "grid-cleanroom",
+        "type": "DataTable",
+        "props": {
+          "title": "Log Pemantauan Lingkungan Ruang Bersih (Cleanroom ISO 14644)",
+          "dataSource": "cleanroomLogs",
+          "columns": [
+            { "key": "zona", "label": "Zona / Ruangan" },
+            { "key": "partikel05", "label": "Partikel ≥0.5µm / m³" },
+            { "key": "suhu", "label": "Suhu (°C)" },
+            { "key": "kelembaban", "label": "Kelembaban (%RH)" },
+            { "key": "tekananRuang", "label": "Tekanan Ruang Positif" },
+            { "key": "status", "label": "Kepatuhan Mutu" }
+          ]
+        }
       }
     ]
   }

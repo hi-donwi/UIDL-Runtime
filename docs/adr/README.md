@@ -3,7 +3,8 @@
 One file per decision, numbered sequentially, never deleted. A superseded ADR stays and
 points at its replacement — the reasoning is what makes the history useful.
 
-Template: [.agents/templates/adr.md](https://github.com/anomalyco/opencode/blob/main/.agents/templates/adr.md)
+Template: the sections of the latest ADR. A header with its status and date, then Context,
+Decision, Alternatives and Consequences.
 
 ## When to write one
 
@@ -30,3 +31,13 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0010](0010-presentation-presets-are-recipes.md) | Presentation presets are recipes; auth, shell, and landing sit beside the seven | Accepted | 2026-10-12 |
 | [0011](0011-opt-in-administration-layouts.md) | Opt-in administration compositions and stable control geometry | Accepted | 2026-10-15 |
 | [0012](0012-host-integration-for-generated-modules-and-exported-apps.md) | Host integration for generated business modules and exported standalone apps (UX-01 to UX-08) | Proposed | 2026-10-16 |
+| [0013](0013-reserved-path-segments-and-guarded-action-paths.md) | Reserve prototype keys in paths and guard every state path an action writes | Accepted | 2026-12-04 |
+| [0014](0014-props-are-data.md) | Props are data, and the renderer holds back what is not | Accepted | 2026-12-04 |
+| [0015](0015-one-runtime-per-mounted-document.md) | A mounted document keeps one event bus, one interpreter and its own state | Accepted | 2026-12-04 |
+| [0016](0016-state-writes-copy-along-the-path.md) | A state write copies along its path and changes nothing in place | Accepted | 2026-12-04 |
+| [0017](0017-a-failing-document-shows-a-fallback.md) | A document that fails shows a fallback and tells its host | Accepted | 2026-12-04 |
+| [0018](0018-only-the-latest-run-of-a-data-source-writes.md) | A data source runs again when its query changes, and only its latest run writes | Accepted | 2026-12-04 |
+| [0019](0019-a-node-renders-again-when-what-it-shows-changes.md) | A mounted document renders a node again only when what it shows changes | Accepted | 2026-12-04 |
+| [0020](0020-a-long-data-table-renders-the-rows-near-the-screen.md) | A long DataTable renders the rows near the screen | Accepted | 2026-12-04 |
+| [0021](0021-an-app-bundles-only-the-modules-it-uses.md) | An app bundles only the modules it uses | Accepted | 2026-12-04 |
+| [0022](0022-the-package-is-built-for-baseline-widely-available.md) | The package is built for the browsers of Baseline Widely Available | Accepted | 2026-12-05 |

@@ -181,6 +181,61 @@ class RecipeCompilersTest {
     }
 
     @Test
+    void wizardNavigatesWithOperatorsOfTheGrammar() throws Exception {
+        var meta = new WizardPageMeta(
+                "VendorOnboarding",
+                new LocalizedText("Pendaftaran Vendor", "Vendor Onboarding"),
+                List.of(
+                        new WizardStep("basics", new LocalizedText("Data Dasar", "Basic Info"), List.of(
+                                new FieldMeta("companyName", new LocalizedText("Nama PT", "Company Name"), FieldWidget.TEXT_FIELD, true)
+                        )),
+                        new WizardStep("documents", new LocalizedText("Dokumen", "Documents"), List.of(
+                                new FieldMeta("npwp", new LocalizedText("NPWP", "Tax ID"), FieldWidget.TEXT_FIELD, true)
+                        )),
+                        new WizardStep("review", new LocalizedText("Tinjauan", "Review"), List.of(
+                                new FieldMeta("notes", new LocalizedText("Catatan", "Notes"), FieldWidget.TEXT_FIELD, false)
+                        ))
+                )
+        );
+        var input = new CompilePageInput.WizardInput(
+                meta, new HostCapabilities(List.of("VendorOnboarding")), new UiPolicy("en", null, null, null), RoutePolicy.DEFAULT);
+
+        JsonNode root = mapper.readTree(UidlJsonWriter.write(compiler.compilePage(input))).path("root");
+
+        // There is no {"<": [...]} in the grammar: a runtime would never show the button.
+        assertThat(findNode(root, "wizard-next-btn").at("/visibility/condition"))
+                .isEqualTo(mapper.readTree(currentStep("lt", 2)));
+        assertThat(findNode(root, "wizard-next-btn").at("/events/onClick/0/setState/value/$expr"))
+                .isEqualTo(mapper.readTree(currentStep("add", 1)));
+        // A path cannot hold "state.currentStep - 1"; it resolved to nothing and emptied the page.
+        assertThat(findNode(root, "wizard-prev-btn").at("/events/onClick/0/setState/value/$expr"))
+                .isEqualTo(mapper.readTree("{\"op\": \"if\", \"test\": " + currentStep("gt", 0)
+                        + ", \"then\": " + currentStep("subtract", 1) + ", \"else\": {\"literal\": 0}}"));
+        assertThat(findNode(root, "wizard-prev-btn").at("/props/disabled/$expr"))
+                .isEqualTo(mapper.readTree(currentStep("eq", 0)));
+        assertThat(findNode(root, "wizard-step-documents").at("/props/color/$expr"))
+                .isEqualTo(mapper.readTree("{\"op\": \"if\", \"test\": " + currentStep("eq", 1)
+                        + ", \"then\": {\"literal\": \"blue\"}, \"else\": {\"literal\": \"gray\"}}"));
+    }
+
+    private static String currentStep(String op, int operand) {
+        return "{\"op\": \"" + op + "\", \"left\": {\"path\": \"state.currentStep\"}, \"right\": {\"literal\": " + operand + "}}";
+    }
+
+    private static JsonNode findNode(JsonNode node, String id) {
+        if (id.equals(node.path("id").asText())) {
+            return node;
+        }
+        for (JsonNode child : node.path("children")) {
+            JsonNode found = findNode(child, id);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
+    }
+
+    @Test
     void testDashboardKpiBoundToData() throws Exception {
         // A binding used to be printed with String.valueOf, so it reached the runtime as text.
         var meta = new DashboardPageMeta(

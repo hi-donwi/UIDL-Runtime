@@ -1,4 +1,5 @@
 import { resolvePath } from "../state/bindings";
+import { hasOwn } from "../utils/hasOwn";
 
 export interface RenderScope {
   theme?: unknown;
@@ -130,9 +131,10 @@ class ExpressionDepthError extends Error {}
  * Evaluates a declarative expression tree to a plain value. Never executes host code.
  * Deterministic across runtimes for the same input; anything that cannot be computed
  * (unknown prefix, missing key, non-numeric operand to a numeric op, divide-by-zero,
- * wrong operand types) resolves to `undefined` or `null`, never a throw. If the tree is
- * deeper than `MAX_EXPR_DEPTH` the whole expression resolves to `undefined` rather than
- * recursing unboundedly.
+ * wrong operand types) resolves to `undefined` or `null`, never a throw. So does a node the
+ * grammar does not know, such as an operator whose operands are not a list or an aggregate
+ * with an unknown reducer. If the tree is deeper than `MAX_EXPR_DEPTH` the whole expression
+ * resolves to `undefined` rather than recursing unboundedly.
  */
 export function evaluate(expr: unknown, scope: RenderScope): unknown {
   try {
@@ -148,6 +150,14 @@ export function evaluate(expr: unknown, scope: RenderScope): unknown {
   }
 }
 
+/**
+ * The operands of a legacy keyed shape such as `{"==": [left, right]}`, or `undefined` when the
+ * document holds anything but a list there. The node is then input the grammar does not know.
+ */
+function operandList(operands: unknown): unknown[] | undefined {
+  return Array.isArray(operands) ? operands : undefined;
+}
+
 function evaluateDepth(expr: unknown, scope: RenderScope, depth: number): unknown {
   if (depth > MAX_EXPR_DEPTH) {
     throw new ExpressionDepthError();
@@ -159,70 +169,76 @@ function evaluateDepth(expr: unknown, scope: RenderScope, depth: number): unknow
 
   const node = expr as Record<string, unknown>;
 
-  if ("literal" in node) {
+  if (hasOwn(node, "literal")) {
     return (node as unknown as LiteralExpr).literal;
   }
 
   // Canonical-leaf `{"$bind": "state.x"}` inside an expression tree.
-  if (typeof node.$bind === "string" && Object.keys(node).length === 1) {
+  if (hasOwn(node, "$bind") && typeof node.$bind === "string" && Object.keys(node).length === 1) {
     return resolvePath(node.$bind, scope);
   }
 
   // Canonical-leaf `{"$expr": <expr>}` — evaluate the wrapped expression.
-  if ("$expr" in node && Object.keys(node).length === 1) {
+  if (hasOwn(node, "$expr") && Object.keys(node).length === 1) {
     return evaluateDepth(node.$expr, scope, depth + 1);
   }
 
-  if ("path" in node && typeof node.path === "string") {
+  if (hasOwn(node, "path") && typeof node.path === "string") {
     return resolvePath(node.path, scope);
   }
 
-  if ("agg" in node && "over" in node) {
+  if (hasOwn(node, "agg") && hasOwn(node, "over")) {
     return evaluateAgg(node as unknown as AggExpr, scope);
   }
 
-  if ("op" in node) {
+  if (hasOwn(node, "op")) {
     return evaluateOp(node as unknown as OpExpr, scope, depth);
   }
 
-  if ("==" in node) {
-    const [left, right] = (node as unknown as EqExpr)["=="];
-    return evaluateDepth(left, scope, depth + 1) === evaluateDepth(right, scope, depth + 1);
+  if (hasOwn(node, "==")) {
+    const operands = operandList(node["=="]);
+    if (!operands) return undefined;
+    return evaluateDepth(operands[0], scope, depth + 1) === evaluateDepth(operands[1], scope, depth + 1);
   }
 
-  if ("!=" in node) {
-    const [left, right] = (node as unknown as NeqExpr)["!="];
-    return evaluateDepth(left, scope, depth + 1) !== evaluateDepth(right, scope, depth + 1);
+  if (hasOwn(node, "!=")) {
+    const operands = operandList(node["!="]);
+    if (!operands) return undefined;
+    return evaluateDepth(operands[0], scope, depth + 1) !== evaluateDepth(operands[1], scope, depth + 1);
   }
 
-  if ("and" in node) {
-    const [left, right] = (node as unknown as AndExpr).and;
-    return Boolean(evaluateDepth(left, scope, depth + 1)) && Boolean(evaluateDepth(right, scope, depth + 1));
+  if (hasOwn(node, "and")) {
+    const operands = operandList(node.and);
+    if (!operands) return undefined;
+    return Boolean(evaluateDepth(operands[0], scope, depth + 1)) && Boolean(evaluateDepth(operands[1], scope, depth + 1));
   }
 
-  if ("or" in node) {
-    const [left, right] = (node as unknown as OrExpr).or;
-    return Boolean(evaluateDepth(left, scope, depth + 1)) || Boolean(evaluateDepth(right, scope, depth + 1));
+  if (hasOwn(node, "or")) {
+    const operands = operandList(node.or);
+    if (!operands) return undefined;
+    return Boolean(evaluateDepth(operands[0], scope, depth + 1)) || Boolean(evaluateDepth(operands[1], scope, depth + 1));
   }
 
-  if ("not" in node) {
-    return !evaluateDepth((node as unknown as NotExpr).not, scope, depth + 1);
+  if (hasOwn(node, "not")) {
+    return !evaluateDepth(node.not, scope, depth + 1);
   }
 
-  if ("if" in node) {
-    const [cond, trueVal, falseVal] = (node as unknown as IfExpr).if;
-    return evaluateDepth(cond, scope, depth + 1)
-      ? evaluateDepth(trueVal, scope, depth + 1)
-      : evaluateDepth(falseVal, scope, depth + 1);
+  if (hasOwn(node, "if")) {
+    const operands = operandList(node.if);
+    if (!operands) return undefined;
+    return evaluateDepth(operands[0], scope, depth + 1)
+      ? evaluateDepth(operands[1], scope, depth + 1)
+      : evaluateDepth(operands[2], scope, depth + 1);
   }
 
-  if ("??" in node) {
-    const [left, right] = (node as unknown as CoalesceExpr)["??"];
-    const leftVal = evaluateDepth(left, scope, depth + 1);
+  if (hasOwn(node, "??")) {
+    const operands = operandList(node["??"]);
+    if (!operands) return undefined;
+    const leftVal = evaluateDepth(operands[0], scope, depth + 1);
     if (leftVal !== undefined && leftVal !== null) {
       return leftVal;
     }
-    return evaluateDepth(right, scope, depth + 1);
+    return evaluateDepth(operands[1], scope, depth + 1);
   }
 
   return undefined;
@@ -322,7 +338,11 @@ function startsWith(string: unknown, prefix: unknown): boolean | null {
   return string.startsWith(prefix);
 }
 
-function evaluateAgg(expr: AggExpr, scope: RenderScope): number {
+function evaluateAgg(expr: AggExpr, scope: RenderScope): number | undefined {
+  // Checked as a value: a document can name a reducer that the type does not allow.
+  const reducer: unknown = expr.agg;
+  if (reducer !== "sum" && reducer !== "count" && reducer !== "avg") return undefined;
+
   const source = resolvePath(expr.over, scope);
   const rows = Array.isArray(source) ? source : [];
   if (expr.agg === "count") return rows.length;

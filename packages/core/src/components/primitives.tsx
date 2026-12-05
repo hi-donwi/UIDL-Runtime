@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, isValidElement } from "react";
+import { memo, useEffect, useId, useMemo, useRef, useState, isValidElement } from "react";
 import type {
   ReactNode,
   HTMLAttributes,
@@ -8,15 +8,16 @@ import type {
   CSSProperties,
 } from "react";
 import { cn } from "../utils/cn";
-import { formatCellValue, isNumericFormat, statusColor, type CellFormat } from "../utils/listCell";
+import { formatCellValue, isNumericFormat, statusColor, type CellFormat, type CellFormatOptions } from "../utils/listCell";
 import { evaluate } from "../expr/evaluate";
 import { Icon } from "./icons";
 import { DataTableRowActions, type DataTableAction, type DataTableActionPresentation } from "./DataTableRowActions";
+import { ROW_WINDOW_ABOVE, useClientRender, usePrinting, useRowWindow } from "./rowWindow";
 import { useElementWidth } from "../hooks/useElementWidth";
 import { MeridianBarChart, MeridianDonutChart, MeridianLineChart } from "./charts";
 import { MERIDIAN_DONUT_COLORS, MERIDIAN_SERIES_COLORS } from "../utils/chart";
 import { useRuntimeLocale, useRuntimeMessages } from "../i18n/runtimeMessagesContext";
-import { formatMessage } from "../i18n/runtimeMessages";
+import { formatMessage, type RuntimeMessages } from "../i18n/runtimeMessages";
 
 /*
  * Widget styling follows one token vocabulary — the per-component
@@ -771,6 +772,13 @@ export interface DataTableProps extends HTMLAttributes<HTMLDivElement> {
   paginate?: boolean;
   pageSizes?: number[];
   /**
+   * `false` renders every row the table shows. By default a table that shows more than 100
+   * rows renders only the rows near the screen (ADR-0020): find in page finds only those, a row
+   * scrolled far away loses its focus, and a cell taller than its row leaves fewer rows above
+   * the screen than the window means to keep. Only `false` turns windowing off.
+   */
+  windowing?: boolean;
+  /**
    * Fired when a row action button is clicked, with the full row data and which action was
    * clicked (matched by `DataTableAction.event`, the JSON `events` key it maps to — wired by
    * RenderNode.tsx's `resolveEvents`). Not fired for actions with no `event` set.
@@ -800,6 +808,184 @@ function isDataTableActionVisible(action: DataTableAction, row: Record<string, u
 }
 
 /**
+ * A key of its own for each row: the row's `id`, else its `name`, else its position, and a
+ * suffix for each repeat of a key already taken. Two rows can share an `id`, and the position
+ * of a row without one can read like another row's `id`.
+ */
+function dataTableRowKeys(rows: Array<Record<string, unknown>>, firstIndex: number): string[] {
+  const taken = new Set<string>();
+  return rows.map((row, offset) => {
+    const base = String(row.id ?? row.name ?? firstIndex + offset);
+    let key = base;
+    for (let repeat = 1; taken.has(key); repeat += 1) key = `${base}~${repeat}`;
+    taken.add(key);
+    return key;
+  });
+}
+
+// Fixed-layout tables distribute the remaining width evenly. Logical padding restores the old grid tracks
+// and gutters without depending on browser-specific handling of calc() widths on <col> elements.
+const DATA_TABLE_GRID_GAP_REM = 1;
+
+function dataTableTrackInsets(index: number, trackCount: number): CSSProperties {
+  const isLastTrack = index === trackCount - 1;
+  return {
+    paddingInlineStart: `${(index * DATA_TABLE_GRID_GAP_REM) / trackCount}rem`,
+    paddingInlineEnd: `${((trackCount - index - 1) * DATA_TABLE_GRID_GAP_REM) / trackCount + (isLastTrack ? DATA_TABLE_GRID_GAP_REM : 0)}rem`,
+  };
+}
+
+// Meridian right-aligns numeric fieldtypes without the column having to ask (ListCell's
+// `cellClass`), so an explicit `align` is an override rather than the only source.
+const alignOfColumn = (column: DataTableColumn) =>
+  column.align ?? (isNumericFormat(column.format) ? "right" : undefined);
+
+// One empty list for every table without columns or actions, so that what the rows read stays
+// the same object from one render to the next.
+const NO_DATA_TABLE_COLUMNS: DataTableColumn[] = [];
+const NO_DATA_TABLE_ACTIONS: DataTableAction[] = [];
+
+/** What every row of a table reads besides its own row. */
+interface DataTableRowShared {
+  columns: DataTableColumn[];
+  showIndex: boolean;
+  rowActions: DataTableAction[];
+  rowActionPresentation?: DataTableActionPresentation;
+  cellOptions: CellFormatOptions;
+  /** The inline insets of each grid track, the action column last. */
+  trackInsets: CSSProperties[];
+  messages: RuntimeMessages;
+  onRowAction?: DataTableProps["onRowAction"];
+  onRowOpen?: DataTableProps["onRowOpen"];
+}
+
+interface DataTableRowProps {
+  row: Record<string, unknown>;
+  /** The position of the row in the table's rows, which its handlers are called with. */
+  index: number;
+  /** The last row of the table has no separator under it. */
+  isLastRow: boolean;
+  /** The row's place among the rows of the table, header first, while the table is windowed. */
+  ariaRowIndex?: number;
+  shared: DataTableRowShared;
+}
+
+/**
+ * One row of a DataTable. It renders again only when its row, its position or what every row
+ * reads is another object: a write that replaces one row (ADR-0016) renders that row alone.
+ */
+const DataTableRow = memo(function DataTableRow({ row, index, isLastRow, ariaRowIndex, shared }: DataTableRowProps) {
+  const { columns, showIndex, rowActions, rowActionPresentation, cellOptions, trackInsets, messages, onRowAction, onRowOpen } = shared;
+  const rowNumber = index + 1;
+  const rowSeparatorClass = isLastRow ? undefined : "border-b border-gray-200 dark:border-gray-800";
+  const openRow = () => onRowOpen?.(row, index);
+  return (
+    <tr
+      style={{ height: isLastRow ? "var(--h-row-mid)" : "calc(var(--h-row-mid) + 1px)" }}
+      className={cn(
+        "hover:bg-gray-50 dark:hover:bg-gray-850",
+        onRowOpen && "cursor-pointer",
+      )}
+      data-row-id={String(row.id ?? row.name ?? index)}
+      aria-rowindex={ariaRowIndex}
+      onClick={onRowOpen ? openRow : undefined}
+    >
+      {showIndex && (
+        <th
+          scope="row"
+          className={cn("h-row-mid pe-2 text-end font-normal text-gray-700 dark:text-gray-400", rowSeparatorClass)}
+        >
+          {onRowOpen ? (
+            <button
+              type="button"
+              aria-label={formatMessage(messages.openRow, { row: rowNumber })}
+              onClick={(event) => {
+                event.stopPropagation();
+                openRow();
+              }}
+              className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+            >
+              {rowNumber}
+            </button>
+          ) : rowNumber}
+        </th>
+      )}
+      {columns.map((column, cellIndex) => {
+        const raw = row[column.key];
+        const text = formatCellValue(raw, column.format, cellOptions);
+        const content = column.format === "status" && text
+          ? <Badge label={text} color={statusColor(text, column.statusColors)} variant="pill" />
+          : column.wrap
+            ? <span className="block whitespace-normal break-words py-2">{text}</span>
+            : <span className="block truncate" title={text}>{text}</span>;
+        const hideBelow = hideBelowOf(column);
+        return (
+          <td
+            key={column.key}
+            className={cn(
+              "h-row-mid min-w-0 text-gray-900 dark:text-gray-300",
+              rowSeparatorClass,
+              alignOfColumn(column) === "right" && "text-end",
+              alignOfColumn(column) === "center" && "text-center",
+              hideBelow && HIDE_BELOW_CELL[hideBelow],
+            )}
+            style={trackInsets[cellIndex]}
+          >
+            {onRowOpen && !showIndex && cellIndex === 0 ? (
+              <button
+                type="button"
+                aria-label={formatMessage(messages.openRow, { row: String(raw ?? rowNumber) })}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  openRow();
+                }}
+                className="w-full rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+              >
+                {content}
+              </button>
+            ) : content}
+          </td>
+        );
+      })}
+      {rowActions.length > 0 && (
+        <td className={cn("h-row-mid text-end", rowSeparatorClass)} style={trackInsets[trackInsets.length - 1]}>
+          <DataTableRowActions
+            actions={rowActions.filter((action) => isDataTableActionVisible(action, row))}
+            presentation={rowActionPresentation}
+            onAction={(action) => onRowAction?.(row, action, index)}
+          />
+        </td>
+      )}
+    </tr>
+  );
+});
+
+interface DataTableSpacerProps {
+  /** How many rows the spacer stands for. */
+  rows: number;
+  /** The distance from one row to the next in px, or 0 while not measured. */
+  pitch: number;
+  /** The last row of the table has no separator, so a spacer that holds it is 1px shorter. */
+  holdsLastRow: boolean;
+  columnCount: number;
+}
+
+/**
+ * A row that stands for rows a windowed table does not render, as tall as they are: the
+ * measured distance between rows, or the theme's row height until there is one (ADR-0020).
+ */
+function DataTableSpacer({ rows, pitch, holdsLastRow, columnCount }: DataTableSpacerProps) {
+  const height = pitch > 0
+    ? `${rows * pitch - (holdsLastRow ? 1 : 0)}px`
+    : `calc(${rows} * (var(--h-row-mid) + 1px)${holdsLastRow ? " - 1px" : ""})`;
+  return (
+    <tr aria-hidden="true" data-row-spacer="" style={{ height, overflowAnchor: "none" }}>
+      <td colSpan={columnCount} style={{ padding: 0, border: 0 }} />
+    </tr>
+  );
+}
+
+/**
  * {List,ListCell} + components/Row.
  *
  * Meridian's list is not a `<table>` and not a card: it is a stack of CSS-grid rows on the page
@@ -812,14 +998,15 @@ function isDataTableActionVisible(action: DataTableAction, row: Record<string, u
 export function DataTable({
   title,
   dataSource: _dataSource,
-  columns = [],
+  columns = NO_DATA_TABLE_COLUMNS,
   rows = [],
-  rowActions = [],
+  rowActions = NO_DATA_TABLE_ACTIONS,
   rowActionPresentation,
   emptyMessage,
   showIndex = true,
   paginate = true,
   pageSizes = [50, 100, 500, -1],
+  windowing,
   onRowAction,
   onRowOpen,
   locale,
@@ -834,31 +1021,48 @@ export function DataTable({
   const currentPage = Math.min(pageNo, maxPages);
   const pageStart = (currentPage - 1) * count;
   const visibleRows = paginate ? rows.slice(pageStart, pageStart + count) : rows;
-  const gridTrackCount = Math.max(columns.length + (rowActions.length > 0 ? 1 : 0), 1);
-  const indexColumnWidth = showIndex ? "2.5rem" : "0rem";
-  // Fixed-layout tables distribute the remaining width evenly. Logical padding restores the old grid tracks
-  // and gutters without depending on browser-specific handling of calc() widths on <col> elements.
-  const gridGapRem = 1;
-  const insetsForGridTrack = (index: number) => {
-    const isLastTrack = index === gridTrackCount - 1;
-    return {
-      paddingInlineStart: `${(index * gridGapRem) / gridTrackCount}rem`,
-      paddingInlineEnd: `${((gridTrackCount - index - 1) * gridGapRem) / gridTrackCount + (isLastTrack ? gridGapRem : 0)}rem`,
-    };
-  };
 
-  // Meridian right-aligns numeric fieldtypes without the column having to ask (ListCell's
-  // `cellClass`), so an explicit `align` is an override rather than the only source.
-  const alignOf = (column: DataTableColumn) =>
-    column.align ?? (isNumericFormat(column.format) ? "right" : undefined);
+  // A long table renders the rows near the screen (ADR-0020), unless its document turns
+  // windowing off. Wrapping cells make rows of different heights, so a table with a wrapping
+  // column renders whole, and so does a table rendered to HTML on the server.
+  const regionRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLTableSectionElement>(null);
+  const clientRender = useClientRender();
+  const windowWanted =
+    clientRender &&
+    windowing !== false &&
+    visibleRows.length > ROW_WINDOW_ABOVE &&
+    !columns.some((column) => column.wrap);
+  const printing = usePrinting(windowWanted, regionRef);
+  const windowed = windowWanted && !printing;
+  const rowWindow = useRowWindow(visibleRows.length, windowed, regionRef, bodyRef);
+  const windowRows = windowed ? visibleRows.slice(rowWindow.start, rowWindow.end) : visibleRows;
+  const firstRendered = windowed ? rowWindow.start : 0;
+  const rowKeys = dataTableRowKeys(windowRows, pageStart + firstRendered);
+
+  const gridTrackCount = Math.max(columns.length + (rowActions.length > 0 ? 1 : 0), 1);
+  const columnCount = Math.max((showIndex ? 1 : 0) + columns.length + (rowActions.length > 0 ? 1 : 0), 1);
+  const indexColumnWidth = showIndex ? "2.5rem" : "0rem";
+  const trackInsets = useMemo(
+    () => Array.from({ length: gridTrackCount }, (_, index) => dataTableTrackInsets(index, gridTrackCount)),
+    [gridTrackCount],
+  );
+
   const messages = useRuntimeMessages();
   const runtimeLocale = useRuntimeLocale();
   const formatLocale = locale ?? runtimeLocale;
-  const cellOptions = {
-    ...(formatLocale ? { locale: formatLocale } : {}),
-    ...(currency ? { currency } : {}),
-    booleanLabels: { true: messages.booleanTrue, false: messages.booleanFalse },
-  };
+  const cellOptions = useMemo<CellFormatOptions>(
+    () => ({
+      ...(formatLocale ? { locale: formatLocale } : {}),
+      ...(currency ? { currency } : {}),
+      booleanLabels: { true: messages.booleanTrue, false: messages.booleanFalse },
+    }),
+    [formatLocale, currency, messages.booleanTrue, messages.booleanFalse],
+  );
+  const shared = useMemo<DataTableRowShared>(
+    () => ({ columns, showIndex, rowActions, rowActionPresentation, cellOptions, trackInsets, messages, onRowAction, onRowOpen }),
+    [columns, showIndex, rowActions, rowActionPresentation, cellOptions, trackInsets, messages, onRowAction, onRowOpen],
+  );
 
   return (
     <section {...props} className={cn("flex flex-col overflow-hidden text-base", props.className)}>
@@ -873,6 +1077,7 @@ export function DataTable({
       )}
 
       <div
+        ref={regionRef}
         className="min-w-0 flex-1 overflow-y-auto"
         role="region"
         aria-label={title ? formatMessage(messages.dataTableRegion, { title }) : messages.dataTableRegionUntitled}
@@ -880,6 +1085,7 @@ export function DataTable({
       >
         <table
           aria-label={title || messages.dataTable}
+          aria-rowcount={windowed ? visibleRows.length + 1 : undefined}
           className="w-full min-w-0 table-fixed text-base"
           style={{ borderCollapse: "separate", borderSpacing: 0 }}
         >
@@ -899,7 +1105,7 @@ export function DataTable({
             {rowActions.length > 0 && <col />}
           </colgroup>
           <thead className="sticky top-0 z-10 bg-white text-gray-700 dark:bg-gray-890 dark:text-gray-400">
-            <tr style={{ height: "calc(var(--h-row-mid) + 1px)" }}>
+            <tr style={{ height: "calc(var(--h-row-mid) + 1px)" }} aria-rowindex={windowed ? 1 : undefined}>
               {showIndex && (
                 <th scope="col" className="h-row-mid border-b border-gray-200 pe-2 text-end font-normal dark:border-gray-800">
                   #
@@ -912,11 +1118,11 @@ export function DataTable({
                   title={column.label}
                   className={cn(
                     "h-row-mid min-w-0 border-b border-gray-200 text-start font-normal truncate dark:border-gray-800",
-                    alignOf(column) === "right" && "text-end",
-                    alignOf(column) === "center" && "text-center",
+                    alignOfColumn(column) === "right" && "text-end",
+                    alignOfColumn(column) === "center" && "text-center",
                     hideBelowOf(column) && HIDE_BELOW_CELL[hideBelowOf(column) as DataTableBreakpoint],
                   )}
-                  style={insetsForGridTrack(index)}
+                  style={trackInsets[index]}
                 >
                   {column.label}
                 </th>
@@ -926,97 +1132,36 @@ export function DataTable({
                   scope="col"
                   aria-label={rowActionPresentation?.columnAriaLabel ?? messages.rowActions}
                   className="h-row-mid border-b border-gray-200 pe-4 text-end text-sm font-normal dark:border-gray-800"
-                  style={insetsForGridTrack(gridTrackCount - 1)}
+                  style={trackInsets[gridTrackCount - 1]}
                 />
               )}
             </tr>
           </thead>
-          <tbody>
-            {visibleRows.map((row, index) => {
-              const rowNumber = pageStart + index + 1;
-              const isLastRow = index === visibleRows.length - 1;
-              const rowSeparatorClass = isLastRow ? undefined : "border-b border-gray-200 dark:border-gray-800";
-              const openRow = () => onRowOpen?.(row, pageStart + index);
+          <tbody ref={bodyRef}>
+            {windowed && rowWindow.start > 0 && (
+              <DataTableSpacer rows={rowWindow.start} pitch={rowWindow.pitch} holdsLastRow={false} columnCount={columnCount} />
+            )}
+            {windowRows.map((row, offset) => {
+              const position = firstRendered + offset;
               return (
-                <tr
-                  key={String(row.id ?? row.name ?? pageStart + index)}
-                  style={{ height: isLastRow ? "var(--h-row-mid)" : "calc(var(--h-row-mid) + 1px)" }}
-                  className={cn(
-                    "hover:bg-gray-50 dark:hover:bg-gray-850",
-                    onRowOpen && "cursor-pointer",
-                  )}
-                  data-row-id={String(row.id ?? row.name ?? pageStart + index)}
-                  onClick={onRowOpen ? openRow : undefined}
-                >
-                  {showIndex && (
-                    <th
-                      scope="row"
-                      className={cn("h-row-mid pe-2 text-end font-normal text-gray-700 dark:text-gray-400", rowSeparatorClass)}
-                    >
-                      {onRowOpen ? (
-                        <button
-                          type="button"
-                          aria-label={formatMessage(messages.openRow, { row: rowNumber })}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            openRow();
-                          }}
-                          className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        >
-                          {rowNumber}
-                        </button>
-                      ) : rowNumber}
-                    </th>
-                  )}
-                  {columns.map((column, cellIndex) => {
-                    const raw = row[column.key];
-                    const text = formatCellValue(raw, column.format, cellOptions);
-                    const content = column.format === "status" && text
-                      ? <Badge label={text} color={statusColor(text, column.statusColors)} variant="pill" />
-                      : column.wrap
-                        ? <span className="block whitespace-normal break-words py-2">{text}</span>
-                        : <span className="block truncate" title={text}>{text}</span>;
-                    const hideBelow = hideBelowOf(column);
-                    return (
-                      <td
-                        key={column.key}
-                        className={cn(
-                          "h-row-mid min-w-0 text-gray-900 dark:text-gray-300",
-                          rowSeparatorClass,
-                          alignOf(column) === "right" && "text-end",
-                          alignOf(column) === "center" && "text-center",
-                          hideBelow && HIDE_BELOW_CELL[hideBelow],
-                        )}
-                        style={insetsForGridTrack(cellIndex)}
-                      >
-                        {onRowOpen && !showIndex && cellIndex === 0 ? (
-                          <button
-                            type="button"
-                            aria-label={formatMessage(messages.openRow, { row: String(raw ?? rowNumber) })}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              openRow();
-                            }}
-                            className="w-full rounded-sm text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                          >
-                            {content}
-                          </button>
-                        ) : content}
-                      </td>
-                    );
-                  })}
-                  {rowActions.length > 0 && (
-                    <td className={cn("h-row-mid text-end", rowSeparatorClass)} style={insetsForGridTrack(gridTrackCount - 1)}>
-                      <DataTableRowActions
-                        actions={rowActions.filter((action) => isDataTableActionVisible(action, row))}
-                        presentation={rowActionPresentation}
-                        onAction={(action) => onRowAction?.(row, action, pageStart + index)}
-                      />
-                    </td>
-                  )}
-                </tr>
+                <DataTableRow
+                  key={rowKeys[offset]}
+                  row={row}
+                  index={pageStart + position}
+                  isLastRow={position === visibleRows.length - 1}
+                  ariaRowIndex={windowed ? position + 2 : undefined}
+                  shared={shared}
+                />
               );
             })}
+            {windowed && rowWindow.end < visibleRows.length && (
+              <DataTableSpacer
+                rows={visibleRows.length - rowWindow.end}
+                pitch={rowWindow.pitch}
+                holdsLastRow
+                columnCount={columnCount}
+              />
+            )}
           </tbody>
         </table>
       </div>

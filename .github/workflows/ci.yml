@@ -20,6 +20,7 @@ jobs:
 
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -60,7 +61,7 @@ jobs:
         run: pnpm run bench:compilers
 
       - name: Set up Java 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
           distribution: 'temurin'
           java-version: '21'
@@ -84,7 +85,7 @@ jobs:
         working-directory: runtime-android
 
       - name: Set up Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: 'stable'
           cache: true
@@ -95,8 +96,43 @@ jobs:
           flutter test
         working-directory: runtime-flutter
 
+  # The packed package on the oldest release of each Node line that `engines` admits. The
+  # package builds on the Node of `verify`, since Node 25 and later ship without corepack. The
+  # second half of `pnpm run smoke:package` then runs on the Node of the matrix: the packed
+  # package bundled for each use case within its budget (ADR-0021), loaded with nothing else
+  # installed, and a document mounted on the oldest and the newest release of each React major
+  # in the peer range.
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22.23.4', '24.22.1', '26.12.1']
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '22.23.4'
+      - run: corepack enable && corepack prepare pnpm@10.18.1 --activate && pnpm install --frozen-lockfile
+
+      - name: Build library and schemas
+        run: pnpm run build
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Smoke-test the packed package on Node ${{ matrix.node }}
+        run: |
+          node --version
+          node scripts/smoke-package-consumer.mjs
+
   visual-reference:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -117,7 +153,7 @@ jobs:
 
       - name: Preserve visual evidence on failure
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: visual-reference-failure
           path: |

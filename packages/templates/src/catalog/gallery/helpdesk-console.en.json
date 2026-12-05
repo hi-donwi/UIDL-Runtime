@@ -107,12 +107,28 @@
         "title": [],
         "actions": []
       }
+    },
+    "kpiCard": {
+      "id": "kpi-card-template",
+      "type": "Column",
+      "style": {
+        "display": "flex",
+        "flexDirection": "column",
+        "gap": "gap-1",
+        "padding": "p-4",
+        "borderRadius": "rounded-lg",
+        "borderWidth": "border",
+        "borderColor": "{primitives.color.border}",
+        "background": "{primitives.color.surface}"
+      }
     }
   },
   "root": {
     "id": "helpdesk-root",
     "type": "Column",
     "style": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "gap-4",
       "padding": "p-4"
     },
@@ -127,219 +143,219 @@
               "id": "helpdesk-title",
               "type": "Text",
               "props": {
-                "text": "CloudDesk Support Center — Customer Help Desk & SLA Hub"
+                "value": "CloudDesk Support Center — Customer Help Desk & SLA Hub"
               },
               "style": {
                 "fontSize": "text-lg",
-                "fontWeight": "font-bold",
-                "textColor": "{primitives.color.textPrimary}"
+                "fontWeight": 700,
+                "color": "{primitives.color.text-primary}"
               }
             }
           ],
           "actions": [
             {
-              "id": "btn-new-ticket",
-              "type": "Button",
-              "props": {
-                "label": "+ Create New Ticket",
-                "variant": "primary"
-              }
-            },
-            {
-              "id": "btn-kb-center",
-              "type": "Button",
-              "props": {
-                "label": "Knowledge Base & Canned",
-                "variant": "outline"
-              }
+              "id": "helpdesk-header-actions",
+              "type": "Row",
+              "style": {
+                "display": "flex",
+                "flexDirection": "row",
+                "gap": "gap-2"
+              },
+              "children": [
+                {
+                  "id": "btn-new-ticket",
+                  "type": "Button",
+                  "props": {
+                    "label": "+ Create New Ticket",
+                    "variant": "primary"
+                  }
+                },
+                {
+                  "id": "btn-kb-center",
+                  "type": "Button",
+                  "props": {
+                    "label": "Knowledge Base & Canned",
+                    "variant": "secondary"
+                  }
+                }
+              ]
             }
           ]
         }
       },
       {
         "id": "helpdesk-kpis",
-        "type": "Row",
+        "type": "GridView",
+        "props": {
+          "style": {
+            "display": "grid",
+            "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))"
+          }
+        },
         "style": {
-          "gap": "gap-4",
-          "flexWrap": "flex-wrap"
+          "gap": "gap-4"
         },
         "children": [
           {
             "id": "kpi-open-tickets",
-            "type": "Card",
-            "style": {
-              "flex": "1",
-              "padding": "p-4",
-              "backgroundColor": "{primitives.color.surface}"
-            },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
               {
                 "id": "t-kpi-1",
                 "type": "Text",
                 "props": {
-                  "text": "Open Active Tickets"
+                  "value": "Open Active Tickets"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "{primitives.color.textSecondary}"
+                  "color": "{primitives.color.text-secondary}"
                 }
               },
               {
                 "id": "v-kpi-1",
                 "type": "Text",
                 "props": {
-                  "text": "28 Tickets"
+                  "value": "28 Tickets"
                 },
                 "style": {
                   "fontSize": "text-xl",
-                  "fontWeight": "font-bold",
-                  "textColor": "{primitives.color.textPrimary}"
+                  "fontWeight": 700,
+                  "color": "{primitives.color.text-primary}"
                 }
               },
               {
                 "id": "s-kpi-1",
                 "type": "Text",
                 "props": {
-                  "text": "4 Urgent Priority Tickets"
+                  "value": "4 Urgent Priority Tickets"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "#dc2626"
+                  "color": "{primitives.color.error}"
                 }
               }
             ]
           },
           {
             "id": "kpi-first-response-sla",
-            "type": "Card",
-            "style": {
-              "flex": "1",
-              "padding": "p-4",
-              "backgroundColor": "{primitives.color.surface}"
-            },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
               {
                 "id": "t-kpi-2",
                 "type": "Text",
                 "props": {
-                  "text": "First Response Time (SLA)"
+                  "value": "First Response Time (SLA)"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "{primitives.color.textSecondary}"
+                  "color": "{primitives.color.text-secondary}"
                 }
               },
               {
                 "id": "v-kpi-2",
                 "type": "Text",
                 "props": {
-                  "text": "14 Minutes"
+                  "value": "14 Minutes"
                 },
                 "style": {
                   "fontSize": "text-xl",
-                  "fontWeight": "font-bold",
-                  "textColor": "#059669"
+                  "fontWeight": 700,
+                  "color": "{primitives.color.success}"
                 }
               },
               {
                 "id": "s-kpi-2",
                 "type": "Text",
                 "props": {
-                  "text": "Target < 30 Min (99.4% SLA Met)"
+                  "value": "Target < 30 Min (99.4% SLA Met)"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "#059669"
+                  "color": "{primitives.color.success}"
                 }
               }
             ]
           },
           {
             "id": "kpi-resolution-rate",
-            "type": "Card",
-            "style": {
-              "flex": "1",
-              "padding": "p-4",
-              "backgroundColor": "{primitives.color.surface}"
-            },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
               {
                 "id": "t-kpi-3",
                 "type": "Text",
                 "props": {
-                  "text": "First Contact Resolution"
+                  "value": "First Contact Resolution"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "{primitives.color.textSecondary}"
+                  "color": "{primitives.color.text-secondary}"
                 }
               },
               {
                 "id": "v-kpi-3",
                 "type": "Text",
                 "props": {
-                  "text": "78.5%"
+                  "value": "78.5%"
                 },
                 "style": {
                   "fontSize": "text-xl",
-                  "fontWeight": "font-bold",
-                  "textColor": "{primitives.color.textPrimary}"
+                  "fontWeight": 700,
+                  "color": "{primitives.color.text-primary}"
                 }
               },
               {
                 "id": "s-kpi-3",
                 "type": "Text",
                 "props": {
-                  "text": "Resolved on First Contact"
+                  "value": "Resolved on First Contact"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "#059669"
+                  "color": "{primitives.color.success}"
                 }
               }
             ]
           },
           {
             "id": "kpi-csat-score",
-            "type": "Card",
-            "style": {
-              "flex": "1",
-              "padding": "p-4",
-              "backgroundColor": "{primitives.color.surface}"
-            },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
               {
                 "id": "t-kpi-4",
                 "type": "Text",
                 "props": {
-                  "text": "Customer Satisfaction (CSAT)"
+                  "value": "Customer Satisfaction (CSAT)"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "{primitives.color.textSecondary}"
+                  "color": "{primitives.color.text-secondary}"
                 }
               },
               {
                 "id": "v-kpi-4",
                 "type": "Text",
                 "props": {
-                  "text": "4.92 / 5.0"
+                  "value": "4.92 / 5.0"
                 },
                 "style": {
                   "fontSize": "text-xl",
-                  "fontWeight": "font-bold",
-                  "textColor": "#059669"
+                  "fontWeight": 700,
+                  "color": "{primitives.color.success}"
                 }
               },
               {
                 "id": "s-kpi-4",
                 "type": "Text",
                 "props": {
-                  "text": "Based on 480 Verified Ratings"
+                  "value": "Based on 480 Verified Ratings"
                 },
                 "style": {
                   "fontSize": "text-xs",
-                  "textColor": "#059669"
+                  "color": "{primitives.color.success}"
                 }
               }
             ]
@@ -347,158 +363,87 @@
         ]
       },
       {
-        "id": "helpdesk-chart-section",
-        "type": "Row",
-        "style": {
-          "gap": "gap-4"
-        },
-        "children": [
-          {
-            "id": "card-cat-chart",
-            "type": "Card",
-            "style": {
-              "flex": "1",
-              "padding": "p-4",
-              "backgroundColor": "{primitives.color.surface}"
-            },
-            "children": [
-              {
-                "id": "t-chart-cat",
-                "type": "Text",
-                "props": {
-                  "text": "Ticket Volume Distribution by Category"
-                },
-                "style": {
-                  "fontSize": "text-sm",
-                  "fontWeight": "font-semibold",
-                  "textColor": "{primitives.color.textPrimary}"
-                }
-              },
-              {
-                "id": "chart-cat",
-                "type": "Chart",
-                "props": {
-                  "type": "bar",
-                  "data": "$data.ticketCategories"
-                }
-              }
-            ]
-          }
-        ]
+        "id": "chart-cat",
+        "type": "Chart",
+        "props": {
+          "title": "Ticket Volume Distribution by Category",
+          "chartType": "bar",
+          "dataSource": "ticketCategories",
+          "xKey": "label",
+          "yKey": "value"
+        }
       },
       {
-        "id": "table-ticket-card",
-        "type": "Card",
-        "style": {
-          "padding": "p-4",
-          "backgroundColor": "{primitives.color.surface}"
-        },
-        "children": [
-          {
-            "id": "t-title-tickets",
-            "type": "Text",
-            "props": {
-              "text": "Active Support Tickets & SLA Queue"
+        "id": "grid-tickets",
+        "type": "DataTable",
+        "props": {
+          "title": "Active Support Tickets & SLA Queue",
+          "dataSource": "ticketQueue",
+          "columns": [
+            {
+              "key": "ticketId",
+              "label": "Ticket ID"
             },
-            "style": {
-              "fontSize": "text-sm",
-              "fontWeight": "font-semibold",
-              "textColor": "{primitives.color.textPrimary}"
+            {
+              "key": "customer",
+              "label": "Customer / Organization"
+            },
+            {
+              "key": "subject",
+              "label": "Subject"
+            },
+            {
+              "key": "priority",
+              "label": "Priority"
+            },
+            {
+              "key": "channel",
+              "label": "Channel"
+            },
+            {
+              "key": "slaCountdown",
+              "label": "SLA Countdown"
+            },
+            {
+              "key": "assignee",
+              "label": "Assigned Agent"
+            },
+            {
+              "key": "status",
+              "label": "Status"
             }
-          },
-          {
-            "id": "grid-tickets",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.ticketQueue",
-              "columns": [
-                {
-                  "key": "ticketId",
-                  "label": "Ticket ID"
-                },
-                {
-                  "key": "customer",
-                  "label": "Customer / Organization"
-                },
-                {
-                  "key": "subject",
-                  "label": "Subject"
-                },
-                {
-                  "key": "priority",
-                  "label": "Priority"
-                },
-                {
-                  "key": "channel",
-                  "label": "Channel"
-                },
-                {
-                  "key": "slaCountdown",
-                  "label": "SLA Countdown"
-                },
-                {
-                  "key": "assignee",
-                  "label": "Assigned Agent"
-                },
-                {
-                  "key": "status",
-                  "label": "Status"
-                }
-              ]
-            }
-          }
-        ]
+          ]
+        }
       },
       {
-        "id": "table-canned-card",
-        "type": "Card",
-        "style": {
-          "padding": "p-4",
-          "backgroundColor": "{primitives.color.surface}"
-        },
-        "children": [
-          {
-            "id": "t-title-canned",
-            "type": "Text",
-            "props": {
-              "text": "Top Knowledge Base & Canned Responses"
+        "id": "grid-canned",
+        "type": "DataTable",
+        "props": {
+          "title": "Top Knowledge Base & Canned Responses",
+          "dataSource": "cannedResponses",
+          "columns": [
+            {
+              "key": "code",
+              "label": "Article Code"
             },
-            "style": {
-              "fontSize": "text-sm",
-              "fontWeight": "font-semibold",
-              "textColor": "{primitives.color.textPrimary}"
+            {
+              "key": "title",
+              "label": "Resolution Title"
+            },
+            {
+              "key": "category",
+              "label": "Module Category"
+            },
+            {
+              "key": "usage",
+              "label": "Usage Count"
+            },
+            {
+              "key": "effectivenessRating",
+              "label": "Effectiveness"
             }
-          },
-          {
-            "id": "grid-canned",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.cannedResponses",
-              "columns": [
-                {
-                  "key": "code",
-                  "label": "Article Code"
-                },
-                {
-                  "key": "title",
-                  "label": "Resolution Title"
-                },
-                {
-                  "key": "category",
-                  "label": "Module Category"
-                },
-                {
-                  "key": "usage",
-                  "label": "Usage Count"
-                },
-                {
-                  "key": "effectivenessRating",
-                  "label": "Effectiveness"
-                }
-              ]
-            }
-          }
-        ]
+          ]
+        }
       }
     ]
   }

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import * as z from "zod";
 import type { Theme, ThemePreset, PrimitiveTokens, SemanticTokens } from "../types/theme";
 
 export const TypographyTokenSchema = z.object({

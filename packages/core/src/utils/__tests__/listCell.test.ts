@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { formatCellValue, isNumericFormat, statusColor } from "../listCell";
 
 describe("formatCellValue — ListCell's `the column format rule` rules", () => {
@@ -53,6 +53,80 @@ describe("formatCellValue — ListCell's `the column format rule` rules", () => 
   it("prints an Int truncated and ungrouped, like Math.trunc().toString()", () => {
     expect(formatCellValue(1500000, "integer", { locale: "id-ID" })).toBe("1500000");
     expect(formatCellValue(3.9, "integer")).toBe("3");
+  });
+});
+
+describe("formatCellValue · the formatters of a table", () => {
+  // A table formats every cell of a column with the same locale and currency. Building an
+  // `Intl` formatter costs far more than using one, so a column builds at most one. The bound
+  // is "at most": another test of this file may have built it already.
+  const CELLS = 500;
+  const restores: Array<() => void> = [];
+
+  /**
+   * Counts the formatters `Intl[name]` builds until the test ends. They are built by the real
+   * constructor, so they work as before and may be kept. (`vi.spyOn` builds them with the
+   * prototype of the spy, which has no `format`.)
+   */
+  function countBuilds(name: "NumberFormat" | "DateTimeFormat"): { count: number } {
+    const counter = { count: 0 };
+    const original = Intl[name];
+    const counting = new Proxy(original, {
+      construct(target, args) {
+        counter.count += 1;
+        return Reflect.construct(target, args);
+      },
+    });
+    Object.defineProperty(Intl, name, { value: counting, writable: true, configurable: true });
+    restores.push(() => Object.defineProperty(Intl, name, { value: original, writable: true, configurable: true }));
+    return counter;
+  }
+
+  afterEach(() => {
+    for (const restore of restores.splice(0)) restore();
+  });
+
+  it("builds at most one currency formatter for a column of one locale and currency", () => {
+    const built = countBuilds("NumberFormat");
+    for (let row = 0; row < CELLS; row += 1) {
+      formatCellValue(row * 1000, "currency", { locale: "de-DE", currency: "EUR" });
+    }
+    expect(built.count).toBeLessThanOrEqual(1);
+  });
+
+  it("builds at most one number formatter for a money column without a currency", () => {
+    const built = countBuilds("NumberFormat");
+    for (let row = 0; row < CELLS; row += 1) formatCellValue(row * 1000, "currency", { locale: "fr-FR" });
+    expect(built.count).toBeLessThanOrEqual(1);
+  });
+
+  it("builds at most one date formatter for a date column of one locale", () => {
+    const built = countBuilds("DateTimeFormat");
+    for (let row = 0; row < CELLS; row += 1) {
+      formatCellValue(`2026-01-${String((row % 28) + 1).padStart(2, "0")}`, "date", { locale: "de-DE" });
+    }
+    expect(built.count).toBeLessThanOrEqual(1);
+  });
+
+  it("prints each locale and currency with its own formatter", () => {
+    expect(formatCellValue(1234.5, "currency", { locale: "de-DE", currency: "EUR" })).toBe(
+      new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(1234.5),
+    );
+    expect(formatCellValue(1234.5, "currency", { locale: "de-DE", currency: "USD" })).toBe(
+      new Intl.NumberFormat("de-DE", { style: "currency", currency: "USD" }).format(1234.5),
+    );
+    expect(formatCellValue(1234.5, "currency", { locale: "en-US", currency: "EUR" })).toBe(
+      new Intl.NumberFormat("en-US", { style: "currency", currency: "EUR" }).format(1234.5),
+    );
+    expect(formatCellValue(1234.5, "currency", { locale: "de-DE" })).toBe("1.234,50");
+    expect(formatCellValue("2026-08-31", "date", { locale: "de-DE" })).toBe(
+      new Intl.DateTimeFormat("de-DE", { dateStyle: "medium" }).format(new Date("2026-08-31")),
+    );
+  });
+
+  it("still refuses a currency code Intl does not accept, every time", () => {
+    expect(() => formatCellValue(1, "currency", { currency: "EURO" })).toThrow(RangeError);
+    expect(() => formatCellValue(1, "currency", { currency: "EURO" })).toThrow(RangeError);
   });
 });
 

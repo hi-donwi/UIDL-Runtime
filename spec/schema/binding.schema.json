@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://uidl.dev/schema/v1/binding.schema.json",
   "title": "UIDL Binding",
-  "description": "A $bind path per spec/semantics/bindings.md: one of the five render scopes plus a dotted name. A string, not an object.",
+  "description": "A $bind path per spec/semantics/bindings.md: one of the five render scopes plus a dotted name. A string, not an object. No segment is __proto__, constructor or prototype: no path resolves through one (ADR-0013).",
   "type": "string",
-  "pattern": "^(local|state|session|route|data)(\\.[^.]+)+$"
+  "pattern": "^(local|state|session|route|data)(\\.(?!(__proto__|constructor|prototype)(\\.|$))[^.]+)+$"
 }

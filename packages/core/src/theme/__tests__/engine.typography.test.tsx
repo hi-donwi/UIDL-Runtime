@@ -55,6 +55,8 @@ describe("style.typography token wiring", () => {
     const el = getByTestId("heading");
 
     expect(el.className).toContain("text-2xl");
-    expect(el).toHaveStyle({ fontFamily: "var(--font-sans)", fontWeight: "600" });
+    // The inline declaration holds the var(); the computed value substitutes it, as a browser does.
+    expect(el.style.fontFamily).toBe("var(--font-sans)");
+    expect(el).toHaveStyle({ fontWeight: "600" });
   });
 });

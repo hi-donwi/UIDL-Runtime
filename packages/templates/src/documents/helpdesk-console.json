@@ -30,12 +30,13 @@
       "type": "Navbar",
       "style": { "justifyContent": "space-between", "padding": "p-4", "borderWidth": "border-b", "borderColor": "{primitives.color.border}" },
       "slots": { "title": [], "actions": [] }
-    }
+    },
+    "kpiCard": { "id": "kpi-card-template", "type": "Column", "style": { "display": "flex", "flexDirection": "column", "gap": "gap-1", "padding": "p-4", "borderRadius": "rounded-lg", "borderWidth": "border", "borderColor": "{primitives.color.border}", "background": "{primitives.color.surface}" } }
   },
   "root": {
     "id": "helpdesk-root",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       {
         "id": "helpdesk-header",
@@ -43,136 +44,102 @@
         "componentId": "pageHeader",
         "slots": {
           "title": [
-            {
-              "id": "helpdesk-title",
-              "type": "Text",
-              "props": { "text": "CloudDesk Support Center — Customer Help Desk & SLA Hub" },
-              "style": { "fontSize": "text-lg", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" }
-            }
+            { "id": "helpdesk-title", "type": "Text", "props": { "value": "CloudDesk Support Center — Customer Help Desk & SLA Hub" }, "style": { "fontSize": "text-lg", "fontWeight": 700, "color": "{primitives.color.text-primary}" } }
           ],
           "actions": [
             {
-              "id": "btn-new-ticket",
-              "type": "Button",
-              "props": { "label": "+ Buat Tiket Baru", "variant": "primary" }
-            },
-            {
-              "id": "btn-kb-center",
-              "type": "Button",
-              "props": { "label": "Knowledge Base & Canned", "variant": "outline" }
+              "id": "helpdesk-header-actions",
+              "type": "Row",
+              "style": { "display": "flex", "flexDirection": "row", "gap": "gap-2" },
+              "children": [
+                { "id": "btn-new-ticket", "type": "Button", "props": { "label": "+ Buat Tiket Baru", "variant": "primary" } },
+                { "id": "btn-kb-center", "type": "Button", "props": { "label": "Knowledge Base & Canned", "variant": "secondary" } }
+              ]
             }
           ]
         }
       },
       {
         "id": "helpdesk-kpis",
-        "type": "Row",
-        "style": { "gap": "gap-4", "flexWrap": "flex-wrap" },
+        "type": "GridView",
+        "props": { "style": { "display": "grid", "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))" } },
+        "style": { "gap": "gap-4" },
         "children": [
           {
             "id": "kpi-open-tickets",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-1", "type": "Text", "props": { "text": "Tiket Terbuka (Aktif)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-1", "type": "Text", "props": { "text": "28 Tiket" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-1", "type": "Text", "props": { "text": "4 Tiket Prioritas Urgent" }, "style": { "fontSize": "text-xs", "textColor": "#dc2626" } }
+              { "id": "t-kpi-1", "type": "Text", "props": { "value": "Tiket Terbuka (Aktif)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-1", "type": "Text", "props": { "value": "28 Tiket" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-1", "type": "Text", "props": { "value": "4 Tiket Prioritas Urgent" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.error}" } }
             ]
           },
           {
             "id": "kpi-first-response-sla",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-2", "type": "Text", "props": { "text": "First Response Time (SLA)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-2", "type": "Text", "props": { "text": "14 Menit" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "#059669" } },
-              { "id": "s-kpi-2", "type": "Text", "props": { "text": "Target < 30 Menit (99.4% Lolos SLA)" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-2", "type": "Text", "props": { "value": "First Response Time (SLA)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-2", "type": "Text", "props": { "value": "14 Menit" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "s-kpi-2", "type": "Text", "props": { "value": "Target < 30 Menit (99.4% Lolos SLA)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-resolution-rate",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-3", "type": "Text", "props": { "text": "One-Touch Resolution Rate" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-3", "type": "Text", "props": { "text": "78.5%" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "s-kpi-3", "type": "Text", "props": { "text": "Selesai di Respon Pertama" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-3", "type": "Text", "props": { "value": "One-Touch Resolution Rate" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-3", "type": "Text", "props": { "value": "78.5%" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.text-primary}" } },
+              { "id": "s-kpi-3", "type": "Text", "props": { "value": "Selesai di Respon Pertama" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           },
           {
             "id": "kpi-csat-score",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
+            "type": "Column",
+            "componentId": "kpiCard",
             "children": [
-              { "id": "t-kpi-4", "type": "Text", "props": { "text": "Kepuasan Pelanggan (CSAT)" }, "style": { "fontSize": "text-xs", "textColor": "{primitives.color.textSecondary}" } },
-              { "id": "v-kpi-4", "type": "Text", "props": { "text": "4.92 / 5.0" }, "style": { "fontSize": "text-xl", "fontWeight": "font-bold", "textColor": "#059669" } },
-              { "id": "s-kpi-4", "type": "Text", "props": { "text": "Berdasarkan 480 Rating Pengguna" }, "style": { "fontSize": "text-xs", "textColor": "#059669" } }
+              { "id": "t-kpi-4", "type": "Text", "props": { "value": "Kepuasan Pelanggan (CSAT)" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.text-secondary}" } },
+              { "id": "v-kpi-4", "type": "Text", "props": { "value": "4.92 / 5.0" }, "style": { "fontSize": "text-xl", "fontWeight": 700, "color": "{primitives.color.success}" } },
+              { "id": "s-kpi-4", "type": "Text", "props": { "value": "Berdasarkan 480 Rating Pengguna" }, "style": { "fontSize": "text-xs", "color": "{primitives.color.success}" } }
             ]
           }
         ]
       },
+      { "id": "chart-cat", "type": "Chart", "props": { "title": "Distribusi Tiket Masuk Berdasarkan Kategori Permasalahan", "chartType": "bar", "dataSource": "ticketCategories", "xKey": "label", "yKey": "value" } },
       {
-        "id": "helpdesk-chart-section",
-        "type": "Row",
-        "style": { "gap": "gap-4" },
-        "children": [
-          {
-            "id": "card-cat-chart",
-            "type": "Card",
-            "style": { "flex": "1", "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-            "children": [
-              { "id": "t-chart-cat", "type": "Text", "props": { "text": "Distribusi Tiket Masuk Berdasarkan Kategori Permasalahan" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-              { "id": "chart-cat", "type": "Chart", "props": { "type": "bar", "data": "$data.ticketCategories" } }
-            ]
-          }
-        ]
+        "id": "grid-tickets",
+        "type": "DataTable",
+        "props": {
+          "title": "Antrean Tiket Masuk & Status SLA (Active Ticket Queue)",
+          "dataSource": "ticketQueue",
+          "columns": [
+            { "key": "ticketId", "label": "No. Tiket" },
+            { "key": "customer", "label": "Nama Klien / Perusahaan" },
+            { "key": "subject", "label": "Subjek Kendala" },
+            { "key": "priority", "label": "Prioritas" },
+            { "key": "channel", "label": "Channel" },
+            { "key": "slaCountdown", "label": "Sisa Waktu SLA" },
+            { "key": "assignee", "label": "Agent Penanggung Jawab" },
+            { "key": "status", "label": "Status Tiket" }
+          ]
+        }
       },
       {
-        "id": "table-ticket-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-tickets", "type": "Text", "props": { "text": "Antrean Tiket Masuk & Status SLA (Active Ticket Queue)" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-tickets",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.ticketQueue",
-              "columns": [
-                { "key": "ticketId", "label": "No. Tiket" },
-                { "key": "customer", "label": "Nama Klien / Perusahaan" },
-                { "key": "subject", "label": "Subjek Kendala" },
-                { "key": "priority", "label": "Prioritas" },
-                { "key": "channel", "label": "Channel" },
-                { "key": "slaCountdown", "label": "Sisa Waktu SLA" },
-                { "key": "assignee", "label": "Agent Penanggung Jawab" },
-                { "key": "status", "label": "Status Tiket" }
-              ]
-            }
-          }
-        ]
-      },
-      {
-        "id": "table-canned-card",
-        "type": "Card",
-        "style": { "padding": "p-4", "backgroundColor": "{primitives.color.surface}" },
-        "children": [
-          { "id": "t-title-canned", "type": "Text", "props": { "text": "Knowledge Base Terpopuler & Canned Responses" }, "style": { "fontSize": "text-sm", "fontWeight": "font-semibold", "textColor": "{primitives.color.textPrimary}" } },
-          {
-            "id": "grid-canned",
-            "type": "DataTable",
-            "props": {
-              "data": "$data.cannedResponses",
-              "columns": [
-                { "key": "kode", "label": "Kode Solusi" },
-                { "key": "judul", "label": "Judul Panduan Solusi" },
-                { "key": "kategori", "label": "Kategori Modul" },
-                { "key": "penggunaan", "label": "Frekuensi Dipakai" },
-                { "key": "ratingEfektivitas", "label": "Tingkat Efektivitas" }
-              ]
-            }
-          }
-        ]
+        "id": "grid-canned",
+        "type": "DataTable",
+        "props": {
+          "title": "Knowledge Base Terpopuler & Canned Responses",
+          "dataSource": "cannedResponses",
+          "columns": [
+            { "key": "kode", "label": "Kode Solusi" },
+            { "key": "judul", "label": "Judul Panduan Solusi" },
+            { "key": "kategori", "label": "Kategori Modul" },
+            { "key": "penggunaan", "label": "Frekuensi Dipakai" },
+            { "key": "ratingEfektivitas", "label": "Tingkat Efektivitas" }
+          ]
+        }
       }
     ]
   }

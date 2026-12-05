@@ -15,6 +15,31 @@
 components import the registry). See `docs/architecture/target-state.md` §14 and the
 migration-plan component step for the rationale.
 
+## Reference-runtime component contract: props are data
+
+A node's `props` carry values for the widget. They do not carry markup or behaviour
+(ADR-0014; `semantics/events.md`, rule 6). The web renderer therefore holds back the
+following and, in development, warns with the node and the prop.
+
+From every widget, including a host's own and `custom` components:
+
+- `dangerouslySetInnerHTML`, `ref`, `key` and `__proto__`;
+- under a handler name (`on` followed by an upper-case letter), a function that a binding
+  or an expression resolved to.
+
+From the runtime's own widgets, which pass the props they do not read on to an HTML
+element, compared without regard to case:
+
+- a prop whose name starts with `on`, unless host code wrote a function into the node;
+- `is`;
+- `form`, `formAction`, `formEncType`, `formMethod`, `formNoValidate`, `formTarget`;
+- `popoverTarget`, `popoverTargetAction`, `commandFor`, `command`;
+- `action` on `Form`.
+
+A document still chooses its own `style`, `className`, `id`, `role`, `title`, `tabIndex`,
+`aria-*` and `data-*` values. A host that renders documents it does not trust contains
+them with a content security policy and a bounded container.
+
 ## Reference-runtime component contract: `DataTable.rowActions`
 
 The component model is not yet renderer-neutral, but the reference runtime accepts
@@ -102,8 +127,9 @@ their DataTable adapters are brought to parity.
 
 Some text is rendered by the runtime itself rather than supplied by a document: the Drawer
 close button, the Dialog close button, pagination controls, empty states, `check` cell text,
-and the accessible names of tables, charts, row-action menus and generated codes. These
-strings come from a message catalog the host selects, not from the document.
+the accessible names of tables, charts, row-action menus and generated codes, and the message
+shown in place of a document that failed while it rendered (`documentError`). These strings
+come from a message catalog the host selects, not from the document.
 
 - `RenderOptions.locale` (a BCP 47 tag) picks a built-in catalog by exact tag, then by primary
   language subtag (`id-ID` -> `id`). Built-in catalogs are `en` (the default) and `id`. A tag

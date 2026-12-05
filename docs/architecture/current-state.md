@@ -151,7 +151,7 @@ From `types/actions.ts` + `schemas/actions.ts`: `setState`, `navigate`, `api`,
 - `createRegistry`, `defaultRegistry`, `registerComponent`
 - All `types/*` — `UIDLDocument`, `UIDLNode`, actions, themes, registry, compiler recipe types
 - Data: `DataAdapter` types, `InMemoryAdapter`, `HttpAdapter`, `DataError`
-- State: `createDocumentState`, `getByPath`, `setByPath`
+- State: `createDocumentState`, `getByPath`, `setByPath`, `withValueAt`
 - `DataSources`: `createInlineArrayResolver`, `isQueryDataSource`, `runDataSources`, …
 - Theme: `createThemeEngine`, `registerTheme`, presets, `themeToCssVariables`, serialize helpers
 - Compiler: `compileListPage` … `compileWizardPage`, `semanticNodeId`, `semanticListNodeIds`

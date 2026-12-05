@@ -1,5 +1,11 @@
+import { findRefusedStatePaths, isStateWritingActionKind } from "../actions/statePaths";
+import { checkExpression } from "../expr/checkExpression";
+import { DEFAULT_WIDGET_TYPES } from "../registry/defaultWidgetTypes";
+import { refusedPropReason, type PropOrigin, type PropReceiver } from "../renderer/documentProps";
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
+import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
+import { hasOwn } from "../utils/hasOwn";
 import type { UIDLDocument, UIDLNode } from "../types";
 
 export interface SemanticIssue {
@@ -11,6 +17,10 @@ export interface SemanticIssue {
     | "UNDECLARED_DATASOURCE"
     | "INVALID_BINDING_SCOPE"
     | "MALFORMED_BINDING"
+    | "MALFORMED_EXPRESSION"
+    | "INVALID_STATE_PATH"
+    | "RESERVED_PATH_SEGMENT"
+    | "HELD_BACK_PROP"
     | "UNKNOWN_ACTION_TYPE"
     | "INVALID_ACTION"
     | "UNKNOWN_COMPONENT_TYPE";
@@ -22,8 +32,19 @@ export interface SemanticIssue {
 export interface SemanticValidationOptions {
   maxDepth?: number;
   maxNodeCount?: number;
+  /**
+   * The catalog a strict check reads in place of the types of the default registry. A type is
+   * known when the set holds it as it is written, or holds its name in lower case without
+   * punctuation (`DataTable` as `datatable`).
+   */
   knownComponents?: ReadonlySet<string>;
+  /** Reports a node whose type the catalog does not hold. Off unless it is set. */
   strictComponents?: boolean;
+  /**
+   * Types of the runtime's own widgets for which the host has registered a widget of its own.
+   * Their props are held to the rule for a host's widget, as the renderer holds them.
+   */
+  hostWidgetTypes?: ReadonlySet<string>;
 }
 
 export interface SemanticValidationResult {
@@ -36,27 +57,54 @@ export interface SemanticValidationResult {
 const DEFAULT_MAX_DEPTH = 32;
 const DEFAULT_MAX_NODE_COUNT = 500;
 
-const DEFAULT_KNOWN_COMPONENTS = new Set([
-  // Layout
-  "column", "row", "container", "stack", "spacer", "divider", "card",
-  // Form / Inputs
-  "text", "heading", "paragraph", "button", "input", "textfield", "textarea",
-  "select", "checkbox", "switch", "slider", "radiogroup", "datepicker",
-  // Data / Visuals
-  "datatable", "table", "badge", "icon", "avatar", "image",
-  "qrcodesvg", "barcodesvg", "datamatrixsvg",
-  "meridianbarchart", "meridianlinechart", "meridiandonutchart",
-  // Modals / Overlays
-  "dialog", "drawer", "snackbar",
+/** A node of these types is rendered by a component of the host, whatever the registry holds for the type. */
+const HOST_RENDERED_TYPES = new Set(["custom", "slot"]);
+
+/** The types that the default registry renders with a widget of the runtime. */
+const BUILT_IN_WIDGET_TYPES = new Set(DEFAULT_WIDGET_TYPES.filter((type) => !HOST_RENDERED_TYPES.has(type)));
+
+/** The types the renderer finds a component for when the host has added none to the registry. */
+const DEFAULT_KNOWN_TYPES = new Set([...DEFAULT_WIDGET_TYPES, ...HOST_RENDERED_TYPES]);
+
+const ACTION_SCOPE_PREFIXES = [...RENDER_SCOPE_PREFIXES, "event"];
+
+/** What is wrong with `__proto__`, `constructor` and `prototype` as a segment of a path. */
+const ADDRESSES_A_PROTOTYPE = "which addresses an object's prototype, not a value in the model";
+
+/** The keys under which an action holds the actions that follow it, by the kind of the action. */
+const FOLLOW_UP_ACTIONS = new Map<string, readonly string[]>([
+  ["if", ["then", "else"]],
+  ["mutate", ["onSuccess", "onError"]],
+  ["command", ["onSuccess", "onError"]],
+  ["download", ["onSuccess", "onError"]],
+  ["query", ["onSuccess", "onError"]],
 ]);
 
-/**
- * Normalizes a component name to lowercase alphanumeric for robust matching across
- * PascalCase, kebab-case, and lowercase variants (e.g. "DataTable" -> "datatable").
- */
+/** Where a value stands in a document. */
+interface Place {
+  /** The node that holds the value. */
+  nodeId: string;
+  /** An action reads the value, so a `$bind` in it may name the event that started the action. */
+  inAction: boolean;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/** A prop that holds a `$bind` or a `$expr` gets its value when the node is rendered. */
+function propOriginOf(value: unknown): PropOrigin {
+  const isResolved = typeof value === "object" && value !== null && (hasOwn(value, "$bind") || hasOwn(value, "$expr"));
+  return isResolved ? "resolved" : "literal";
+}
+
+/** A component name in lower case without punctuation: `DataTable` and `data-table` become `datatable`. */
 function normalizeComponentName(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, "");
 }
+
+/** The default types by their normalized name, to tell an author which spelling the registry holds. */
+const DEFAULT_TYPE_BY_NORMALIZED_NAME = new Map([...DEFAULT_KNOWN_TYPES].map((type) => [normalizeComponentName(type), type]));
 
 /**
  * Validates a UIDLDocument for semantic integrity, structural safety, and bounds limits.
@@ -71,58 +119,239 @@ export function validateUidlSemantic(
   const maxAllowedNodes = options?.maxNodeCount ?? DEFAULT_MAX_NODE_COUNT;
   const strictComponents = options?.strictComponents ?? false;
   const knownComponents = options?.knownComponents;
+  const hostWidgetTypes = options?.hostWidgetTypes;
+
+  const definitions: Record<string, unknown> = isRecord(doc.definitions) ? doc.definitions : {};
+  const definitionRoots = new Set<unknown>(Object.values(definitions));
 
   const declaredDataSources = new Set<string>(
     doc.dataSources ? Object.keys(doc.dataSources) : []
   );
 
+  // The name of a data source is a segment of `data.<name>` and of `state.$data.<name>`.
+  for (const name of declaredDataSources) {
+    const segment = findPrototypeKey(name);
+    if (segment !== undefined) {
+      issues.push({
+        code: "RESERVED_PATH_SEGMENT",
+        message: `Data source "${name}" names "${segment}", ${ADDRESSES_A_PROTOTYPE}. It is not fetched, not subscribed to and not exposed.`,
+        path: `dataSources.${name}`,
+      });
+    }
+  }
+
   const seenNodeIds = new Set<string>();
   let totalNodeCount = 0;
   let observedMaxDepth = 0;
 
-  function checkBindings(value: unknown, currentPath: string, inActionContext = false) {
+  function reportScope(bindingPath: string, issuePath: string, place: Place, scopes: readonly string[]) {
+    issues.push({
+      code: "INVALID_BINDING_SCOPE",
+      message: `Binding path "${bindingPath}" must start with a valid scope (${scopes.join(", ")})`,
+      path: issuePath,
+      nodeId: place.nodeId,
+    });
+  }
+
+  /** No path resolves `__proto__`, `constructor` or `prototype` (ADR-0013): the binding reads `undefined`. */
+  function reportReservedSegment(bindingPath: string, segment: string, issuePath: string, place: Place) {
+    issues.push({
+      code: "RESERVED_PATH_SEGMENT",
+      message: `Binding path "${bindingPath}" names "${segment}", ${ADDRESSES_A_PROTOTYPE}. It resolves to undefined.`,
+      path: issuePath,
+      nodeId: place.nodeId,
+    });
+  }
+
+  function checkBindTarget(bindTarget: unknown, bindPath: string, place: Place) {
+    if (typeof bindTarget !== "string" || bindTarget.trim() === "") {
+      issues.push({
+        code: "MALFORMED_BINDING",
+        message: `$bind value must be a non-empty string, received: ${JSON.stringify(bindTarget)}`,
+        path: bindPath,
+        nodeId: place.nodeId,
+      });
+      return;
+    }
+
+    const trimmed = bindTarget.trim();
+    const hasValidActionPrefix = place.inAction && /^(event)(\..+)?$/.test(trimmed);
+    if (!isBindPath(trimmed) && !hasValidActionPrefix) {
+      reportScope(trimmed, bindPath, place, place.inAction ? ACTION_SCOPE_PREFIXES : RENDER_SCOPE_PREFIXES);
+      return;
+    }
+
+    const segment = findPrototypeKey(trimmed);
+    if (segment !== undefined) reportReservedSegment(trimmed, segment, bindPath, place);
+  }
+
+  /** Checks the `$bind` that `record` itself holds, then hands each of its other entries to `visit`. */
+  function walkEntries(
+    record: Record<string, unknown>,
+    recordPath: string,
+    place: Place,
+    visit: (key: string, entry: unknown, entryPath: string) => void,
+  ) {
+    if (hasOwn(record, "$bind")) checkBindTarget(record.$bind, recordPath, place);
+
+    for (const [key, entry] of Object.entries(record)) {
+      if (key !== "$bind") visit(key, entry, `${recordPath}.${key}`);
+    }
+  }
+
+  /**
+   * Checks every `$bind` and every `$expr` in `value`, however deep they are.
+   *
+   * `insideExpression` is set below an expression that `checkExpressionAt` has read. There a
+   * `$expr` is one more operand of that expression, and the value of a `literal` is data.
+   */
+  function checkBindings(value: unknown, currentPath: string, place: Place, insideExpression = false) {
     if (!value || typeof value !== "object") return;
 
     if (Array.isArray(value)) {
       for (let i = 0; i < value.length; i++) {
-        checkBindings(value[i], `${currentPath}[${i}]`, inActionContext);
+        checkBindings(value[i], `${currentPath}[${i}]`, place, insideExpression);
       }
       return;
     }
 
-    const obj = value as Record<string, unknown>;
-    if ("$bind" in obj) {
-      const bindTarget = obj.$bind;
-      if (typeof bindTarget !== "string" || bindTarget.trim() === "") {
-        issues.push({
-          code: "MALFORMED_BINDING",
-          message: `$bind value must be a non-empty string, received: ${JSON.stringify(bindTarget)}`,
-          path: currentPath,
-        });
-      } else {
-        const trimmed = bindTarget.trim();
-        const hasValidRenderPrefix = isBindPath(trimmed);
-        const hasValidActionPrefix = inActionContext && /^(event)(\..+)?$/.test(trimmed);
+    const record = value as Record<string, unknown>;
+    if (insideExpression && hasOwn(record, "literal")) return;
 
-        if (!hasValidRenderPrefix && !hasValidActionPrefix) {
+    walkEntries(record, currentPath, place, (key, entry, entryPath) => {
+      if (key === "$expr" && !insideExpression) checkExpressionAt(entry, entryPath, place);
+      else checkBindings(entry, entryPath, place, insideExpression);
+    });
+  }
+
+  /**
+   * Checks an expression: that the grammar defines it, and the bindings in it.
+   *
+   * The evaluator resolves what it does not know to `undefined`, so without this report a
+   * condition that is written the wrong way is never met and nobody is told.
+   */
+  function checkExpressionAt(expr: unknown, exprPath: string, place: Place) {
+    for (const problem of checkExpression(expr)) {
+      const issuePath = `${exprPath}${problem.at}`;
+      if (problem.kind === "scope") {
+        // A `path` is resolved against the render scope, in an action too.
+        reportScope(problem.bindingPath, issuePath, place, RENDER_SCOPE_PREFIXES);
+      } else if (problem.kind === "reserved") {
+        reportReservedSegment(problem.bindingPath, problem.segment, issuePath, place);
+      } else {
+        issues.push({ code: "MALFORMED_EXPRESSION", message: problem.message, path: issuePath, nodeId: place.nodeId });
+      }
+    }
+
+    checkBindings(expr, exprPath, place, true);
+  }
+
+  /**
+   * Checks an action and the actions it leads to: the steps of a `sequence`, the branches of an
+   * `if`, and what follows a `mutate`, `command`, `download` or `query`. Reports the state paths
+   * it names that a document may not write.
+   */
+  function checkAction(action: unknown, actionPath: string, place: Place) {
+    if (!isRecord(action)) {
+      checkBindings(action, actionPath, place);
+      return;
+    }
+
+    walkEntries(action, actionPath, place, (kind, config, configPath) => {
+      if (isStateWritingActionKind(kind) && isRecord(config)) {
+        // What `ActionInterpreter` refuses with `INVALID_STATE` when the action runs.
+        for (const refused of findRefusedStatePaths(kind, config)) {
           issues.push({
-            code: "INVALID_BINDING_SCOPE",
-            message: `Binding path "${trimmed}" must start with a valid scope (${
-              inActionContext
-                ? [...RENDER_SCOPE_PREFIXES, "event"].join(", ")
-                : RENDER_SCOPE_PREFIXES.join(", ")
-            })`,
-            path: currentPath,
+            code: "INVALID_STATE_PATH",
+            message: refused.reason,
+            path: `${configPath}.${refused.field}`,
+            nodeId: place.nodeId,
           });
         }
       }
+
+      const followUps = FOLLOW_UP_ACTIONS.get(kind);
+
+      if (kind === "sequence" && Array.isArray(config)) {
+        config.forEach((step, index) => checkAction(step, `${configPath}[${index}]`, place));
+      } else if (followUps && isRecord(config)) {
+        walkEntries(config, configPath, place, (key, entry, entryPath) => {
+          if (followUps.includes(key)) checkAction(entry, entryPath, place);
+          else if (kind === "if" && key === "condition") checkExpressionAt(entry, entryPath, place);
+          else checkBindings(entry, entryPath, place);
+        });
+      } else {
+        checkBindings(config, configPath, place);
+      }
+    });
+  }
+
+  /**
+   * The type a node is rendered as. An instance of a definition is rendered as the root of that
+   * definition, whatever type the instance names. The root itself is rendered as its own type:
+   * the renderer does not follow a `componentId` that it carries.
+   */
+  function renderedTypeOf(node: UIDLNode): unknown {
+    if (!node.componentId || definitionRoots.has(node)) return node.type;
+
+    const definition = hasOwn(definitions, node.componentId) ? definitions[node.componentId] : undefined;
+    return isRecord(definition) ? definition.type : undefined;
+  }
+
+  /**
+   * The widget that receives the props of `node`, as far as the rule for props has to know it.
+   * A type the document does not settle counts as a widget of the host, which receives the most.
+   */
+  function propReceiverOf(node: UIDLNode): PropReceiver {
+    const type = renderedTypeOf(node);
+    if (typeof type !== "string" || !BUILT_IN_WIDGET_TYPES.has(type) || hostWidgetTypes?.has(type)) return "host";
+    return type === "Form" ? "builtInForm" : "builtIn";
+  }
+
+  /**
+   * Checks the props of a node: whether the renderer passes each of them on to the widget
+   * (ADR-0014), and the bindings and expressions in them. The row actions of a table hold a
+   * condition without a `$expr` around it.
+   */
+  function checkProps(node: UIDLNode, propsPath: string, place: Place) {
+    if (!isRecord(node.props)) {
+      checkBindings(node.props, propsPath, place);
+      return;
     }
 
-    for (const [k, v] of Object.entries(obj)) {
-      if (k !== "$bind") {
-        checkBindings(v, `${currentPath}.${k}`, inActionContext);
+    const receiver = propReceiverOf(node);
+
+    walkEntries(node.props, propsPath, place, (name, value, valuePath) => {
+      // Reported when the prop is held back whatever it resolves to. Where the resolved value
+      // decides, the document does not hold it, and the renderer reports when it renders.
+      const reason = refusedPropReason(name, value, propOriginOf(value), receiver);
+      if (reason !== undefined) {
+        issues.push({
+          code: "HELD_BACK_PROP",
+          message: `Prop "${name}" is not passed on, because ${reason}.`,
+          path: valuePath,
+          nodeId: place.nodeId,
+        });
       }
+
+      if (node.type === "DataTable" && name === "rowActions" && Array.isArray(value)) {
+        value.forEach((rowAction, index) => checkRowAction(rowAction, `${valuePath}[${index}]`, place));
+      } else {
+        checkBindings(value, valuePath, place);
+      }
+    });
+  }
+
+  function checkRowAction(rowAction: unknown, rowActionPath: string, place: Place) {
+    if (!isRecord(rowAction)) {
+      checkBindings(rowAction, rowActionPath, place);
+      return;
     }
+
+    walkEntries(rowAction, rowActionPath, place, (key, entry, entryPath) => {
+      if (key === "visibleWhen") checkExpressionAt(entry, entryPath, place);
+      else checkBindings(entry, entryPath, place);
+    });
   }
 
   function validateAction(action: unknown, actionPath: string, nodeId: string) {
@@ -146,8 +375,7 @@ export function validateUidlSemantic(
       });
     }
 
-    // Check $bind inside action payloads with inActionContext=true (allows "event.*")
-    checkBindings(action, actionPath, true);
+    checkAction(action, actionPath, { nodeId, inAction: true });
   }
 
   function checkEvents(events: Record<string, unknown>, basePath: string, nodeId: string) {
@@ -207,17 +435,19 @@ export function validateUidlSemantic(
       seenNodeIds.add(node.id);
     }
 
-    // 2. Component type validation (if strict)
+    // 2. Component type validation (if strict). The registry finds a type as it is written.
     if (strictComponents && node.type) {
       const normalized = normalizeComponentName(node.type);
       const isKnown = knownComponents
-        ? knownComponents.has(normalized)
-        : DEFAULT_KNOWN_COMPONENTS.has(normalized);
+        ? knownComponents.has(node.type) || knownComponents.has(normalized)
+        : DEFAULT_KNOWN_TYPES.has(node.type);
 
       if (!isKnown) {
+        const registered = knownComponents ? undefined : DEFAULT_TYPE_BY_NORMALIZED_NAME.get(normalized);
+        const hint = registered ? `. A type is matched as it is written, and the catalog holds "${registered}".` : "";
         issues.push({
           code: "UNKNOWN_COMPONENT_TYPE",
-          message: `Component type "${node.type}" is not recognized in component catalog`,
+          message: `Component type "${node.type}" is not recognized in component catalog${hint}`,
           path: `${nodePath}.type`,
           nodeId: node.id,
         });
@@ -253,15 +483,19 @@ export function validateUidlSemantic(
       }
     }
 
-    // 4. Bindings check in props, style, bindings
+    // 4. Bindings and expressions in props, style, bindings and the visibility condition
+    const place: Place = { nodeId: node.id, inAction: false };
     if (node.props) {
-      checkBindings(node.props, `${nodePath}.props`);
+      checkProps(node, `${nodePath}.props`, place);
     }
     if (node.style) {
-      checkBindings(node.style, `${nodePath}.style`);
+      checkBindings(node.style, `${nodePath}.style`, place);
     }
     if (node.bindings) {
-      checkBindings(node.bindings, `${nodePath}.bindings`);
+      checkBindings(node.bindings, `${nodePath}.bindings`, place);
+    }
+    if (isRecord(node.visibility) && hasOwn(node.visibility, "condition")) {
+      checkExpressionAt(node.visibility.condition, `${nodePath}.visibility.condition`, place);
     }
 
     // 5. Events / actions check

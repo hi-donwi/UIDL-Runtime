@@ -2,6 +2,7 @@ export { renderUIDocument, createRenderContext } from "./renderer/renderDocument
 export type { RenderOptions, RenderContext } from "./renderer/renderDocument";
 export { UIDocumentRenderer } from "./renderer/UIDocumentRenderer";
 export type { UIDocumentRendererProps } from "./renderer/UIDocumentRenderer";
+export type { DocumentErrorHandler, DocumentErrorReport } from "./renderer/documentErrors";
 export { createRegistry, defaultRegistry, registerComponent } from "./registry/registry";
 export { UIDL_RUNTIME_VERSION, UIDL_SPEC_VERSION, REGISTRY_VERSION, getRegistryVersion, getRegistryFingerprint, type RegistryVersion } from "./version";
 export { reportDocumentVersion, assertSupportedDocumentVersion, DocumentVersionError } from "./version";
@@ -62,7 +63,7 @@ export { normalizeNodeResponsive } from "./utils/responsive";
 export { validateResponsiveValue, validateResponsiveStyle } from "./validate/validateResponsive";
 export { validateUidlSemantic } from "./validate/validateSemantic";
 export type { SemanticIssue, SemanticValidationOptions, SemanticValidationResult } from "./validate/validateSemantic";
-export { createDocumentState, getByPath, setByPath } from "./state/createDocumentState";
+export { createDocumentState, getByPath, InvalidStatePathError, setByPath, withValueAt } from "./state/createDocumentState";
 export type { DocumentStateStore } from "./state/createDocumentState";
 export {
   createInlineArrayResolver,
@@ -102,6 +103,7 @@ export type {
   HttpAdapterOptions,
 } from "./data";
 export { createEventBus, ActionInterpreter } from "./actions";
+export type { ActionContext, ActionHostContext } from "./actions";
 export { ERROR_CODES, ERROR_CODE_VALUES } from "./errors/errors";
 export type { ErrorCode } from "./errors/errors";
 export { Editor } from "./editor";

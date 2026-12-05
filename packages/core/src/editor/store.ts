@@ -37,226 +37,172 @@ export interface EditorStore {
   redo: () => void;
 }
 
+/**
+ * The document is the one source of the tree. `flatNodeMap` is built from it again after every
+ * change, so that it holds the very nodes the document holds: a map kept up beside the tree went
+ * out of step with it, and a change made through a node it held undid the changes under that node.
+ */
 export function createEditorStore(initialDocument?: UIDLDocument) {
-  const initialFlatNodeMap = initialDocument ? buildFlatNodeMap(initialDocument.root) : new Map();
+  const startDocument = initialDocument ?? createEmptyDocument();
 
-  return create<EditorStore>()((set, get) => ({
-    document: initialDocument ?? createEmptyDocument(),
-    flatNodeMap: initialFlatNodeMap,
-    history: { past: [], future: [] },
-    selectedNodeId: null,
-    hoveredNodeId: null,
-    activeBreakpoint: "base",
-    themeMode: "light",
-    panelVisibility: {
-      palette: true,
-      layers: true,
-      properties: true,
-      style: true,
-    },
-    validationErrors: [],
-    isDirty: false,
-    canUndo: false,
-    canRedo: false,
-
-    selectNode: (nodeId) => set({ selectedNodeId: nodeId }),
-
-    hoverNode: (nodeId) => set({ hoveredNodeId: nodeId }),
-
-    updateNode: (nodeId, changes) => {
-      const { flatNodeMap, document, history } = get();
-      const node = flatNodeMap.get(nodeId);
-      if (!node) return;
-
-      const updatedNode = { ...node, ...changes };
-      const newFlatNodeMap = new Map(flatNodeMap);
-      newFlatNodeMap.set(nodeId, updatedNode);
-
-      const newRoot = updateNodeInTree(document.root, nodeId, updatedNode);
-      const newDocument = { ...document, root: newRoot };
-
+  return create<EditorStore>()((set, get) => {
+    /** Makes `root` the root of the document, as one step that `undo` takes back. */
+    const commit = (root: UIDLNode, also: Partial<EditorStore> = {}) => {
+      const { document, history } = get();
       set({
-        document: newDocument,
-        flatNodeMap: newFlatNodeMap,
+        document: { ...document, root },
+        flatNodeMap: buildFlatNodeMap(root),
         history: { past: [...history.past, document], future: [] },
         isDirty: true,
         canUndo: true,
         canRedo: false,
+        ...also,
       });
-    },
+    };
 
-    addChild: (parentId, childType, _index) => {
-      const { flatNodeMap, document, history } = get();
-      const parent = flatNodeMap.get(parentId);
-      if (!parent) return;
+    return {
+      document: startDocument,
+      flatNodeMap: buildFlatNodeMap(startDocument.root),
+      history: { past: [], future: [] },
+      selectedNodeId: null,
+      hoveredNodeId: null,
+      activeBreakpoint: "base",
+      themeMode: "light",
+      panelVisibility: {
+        palette: true,
+        layers: true,
+        properties: true,
+        style: true,
+      },
+      validationErrors: [],
+      isDirty: false,
+      canUndo: false,
+      canRedo: false,
 
-      const newChild: UIDLNode = {
-        id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-        type: childType,
-        props: {},
-        style: {},
-        children: [],
-      };
+      selectNode: (nodeId) => set({ selectedNodeId: nodeId }),
 
-      const newFlatNodeMap = new Map(flatNodeMap);
-      newFlatNodeMap.set(newChild.id, newChild);
+      hoverNode: (nodeId) => set({ hoveredNodeId: nodeId }),
 
-      const updatedParent = {
-        ...parent,
-        children: [...(parent.children ?? []), newChild],
-      };
-      newFlatNodeMap.set(parentId, updatedParent);
+      updateNode: (nodeId, changes) => {
+        const { document, flatNodeMap } = get();
+        if (!flatNodeMap.has(nodeId)) return;
 
-      const newRoot = updateNodeInTree(document.root, parentId, updatedParent);
-      const newDocument = { ...document, root: newRoot };
+        commit(replaceNode(document.root, nodeId, (node) => ({ ...node, ...changes })));
+      },
 
-      set({
-        document: newDocument,
-        flatNodeMap: newFlatNodeMap,
-        selectedNodeId: newChild.id,
-        history: { past: [...history.past, document], future: [] },
-        isDirty: true,
-        canUndo: true,
-        canRedo: false,
-      });
-    },
+      addChild: (parentId, childType, index) => {
+        const { document, flatNodeMap } = get();
+        if (!flatNodeMap.has(parentId)) return;
 
-    deleteNode: (nodeId) => {
-      const { flatNodeMap, document, selectedNodeId, history } = get();
-      if (nodeId === document.root.id) return;
+        const newChild: UIDLNode = {
+          id: `node-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+          type: childType,
+          props: {},
+          style: {},
+          children: [],
+        };
 
-      const parentId = findParentId(flatNodeMap, nodeId);
-      if (!parentId) return;
+        commit(replaceNode(document.root, parentId, (parent) => withChildAt(parent, newChild, index)), {
+          selectedNodeId: newChild.id,
+        });
+      },
 
-      const parent = flatNodeMap.get(parentId);
-      if (!parent) return;
+      deleteNode: (nodeId) => {
+        const { document, flatNodeMap, selectedNodeId } = get();
+        const node = flatNodeMap.get(nodeId);
+        if (!node || nodeId === document.root.id) return;
 
-      const newFlatNodeMap = new Map(flatNodeMap);
-      newFlatNodeMap.delete(nodeId);
+        const parentId = findParentId(flatNodeMap, nodeId);
+        if (!parentId) return;
 
-      const updatedParent = removeChildFromNode(parent, nodeId);
-      newFlatNodeMap.set(parentId, updatedParent);
+        // A selection on the node or under it would name a node the document no longer holds.
+        const selectionGoes = selectedNodeId !== null && buildFlatNodeMap(node).has(selectedNodeId);
+        commit(replaceNode(document.root, parentId, (parent) => removeChildFromNode(parent, nodeId)), {
+          selectedNodeId: selectionGoes ? parentId : selectedNodeId,
+        });
+      },
 
-      const newRoot = updateNodeInTree(document.root, parentId, updatedParent);
-      const newDocument = { ...document, root: newRoot };
+      moveNode: (nodeId, targetParentId, index) => {
+        const { document, flatNodeMap } = get();
+        const node = flatNodeMap.get(nodeId);
+        const currentParentId = findParentId(flatNodeMap, nodeId);
+        if (!node || !currentParentId || !flatNodeMap.has(targetParentId)) return;
 
-      set({
-        document: newDocument,
-        flatNodeMap: newFlatNodeMap,
-        selectedNodeId: selectedNodeId === nodeId ? parentId : selectedNodeId,
-        history: { past: [...history.past, document], future: [] },
-        isDirty: true,
-        canUndo: true,
-        canRedo: false,
-      });
-    },
+        // Moved into itself or into a node under it, the node would take itself and all it holds
+        // out of the document.
+        if (buildFlatNodeMap(node).has(targetParentId)) return;
 
-    moveNode: (nodeId, targetParentId, _index) => {
-      const { flatNodeMap, document, history } = get();
-      const node = flatNodeMap.get(nodeId);
-      if (!node) return;
+        const withoutNode = replaceNode(document.root, currentParentId, (parent) => removeChildFromNode(parent, nodeId));
+        commit(replaceNode(withoutNode, targetParentId, (parent) => withChildAt(parent, node, index)));
+      },
 
-      const currentParentId = findParentId(flatNodeMap, nodeId);
-      if (!currentParentId) return;
+      setBreakpoint: (breakpoint) => set({ activeBreakpoint: breakpoint }),
 
-      const currentParent = flatNodeMap.get(currentParentId);
-      const targetParent = flatNodeMap.get(targetParentId);
-      if (!currentParent || !targetParent) return;
+      setThemeMode: (mode) => set({ themeMode: mode }),
 
-      const newFlatNodeMap = new Map(flatNodeMap);
+      togglePanel: (panel) =>
+        set((state) => ({
+          panelVisibility: {
+            ...state.panelVisibility,
+            [panel]: !state.panelVisibility[panel],
+          },
+        })),
 
-      const updatedCurrentParent = removeChildFromNode(currentParent, nodeId);
-      newFlatNodeMap.set(currentParentId, updatedCurrentParent);
+      setDocument: (document) => {
+        const flatNodeMap = buildFlatNodeMap(document.root);
+        set({
+          document,
+          flatNodeMap,
+          history: { past: [], future: [] },
+          isDirty: false,
+          selectedNodeId: null,
+          canUndo: false,
+          canRedo: false,
+        });
+      },
 
-      const effectiveTargetParent = currentParentId === targetParentId ? updatedCurrentParent : targetParent;
-      const targetChildren = [...(effectiveTargetParent.children ?? [])];
-      const insertIndex = _index ?? targetChildren.length;
-      targetChildren.splice(insertIndex, 0, node);
-      const updatedTargetParent = {
-        ...effectiveTargetParent,
-        children: targetChildren,
-      };
-      newFlatNodeMap.set(targetParentId, updatedTargetParent);
+      setValidationErrors: (errors) => set({ validationErrors: errors }),
 
-      const newRoot = rebuildTreeFromFlatMap(newFlatNodeMap, document.root.id);
-      const newDocument = { ...document, root: newRoot };
+      markClean: () => set({ isDirty: false }),
 
-      set({
-        document: newDocument,
-        flatNodeMap: newFlatNodeMap,
-        history: { past: [...history.past, document], future: [] },
-        isDirty: true,
-        canUndo: true,
-        canRedo: false,
-      });
-    },
+      undo: () => {
+        const { history, document } = get();
+        const previous = history.past[history.past.length - 1];
+        if (!previous) return;
 
-    setBreakpoint: (breakpoint) => set({ activeBreakpoint: breakpoint }),
+        const newPast = history.past.slice(0, -1);
+        const newFlatNodeMap = buildFlatNodeMap(previous.root);
 
-    setThemeMode: (mode) => set({ themeMode: mode }),
+        set({
+          document: previous,
+          flatNodeMap: newFlatNodeMap,
+          history: { past: newPast, future: [document, ...history.future] },
+          selectedNodeId: null,
+          isDirty: true,
+          canUndo: newPast.length > 0,
+          canRedo: true,
+        });
+      },
 
-    togglePanel: (panel) =>
-      set((state) => ({
-        panelVisibility: {
-          ...state.panelVisibility,
-          [panel]: !state.panelVisibility[panel],
-        },
-      })),
+      redo: () => {
+        const { history, document } = get();
+        const [next, ...restFuture] = history.future;
+        if (!next) return;
 
-    setDocument: (document) => {
-      const flatNodeMap = buildFlatNodeMap(document.root);
-      set({
-        document,
-        flatNodeMap,
-        history: { past: [], future: [] },
-        isDirty: false,
-        selectedNodeId: null,
-        canUndo: false,
-        canRedo: false,
-      });
-    },
+        const newFlatNodeMap = buildFlatNodeMap(next.root);
 
-    setValidationErrors: (errors) => set({ validationErrors: errors }),
-
-    markClean: () => set({ isDirty: false }),
-
-    undo: () => {
-      const { history, document } = get();
-      const previous = history.past[history.past.length - 1];
-      if (!previous) return;
-
-      const newPast = history.past.slice(0, -1);
-      const newFlatNodeMap = buildFlatNodeMap(previous.root);
-
-      set({
-        document: previous,
-        flatNodeMap: newFlatNodeMap,
-        history: { past: newPast, future: [document, ...history.future] },
-        selectedNodeId: null,
-        isDirty: true,
-        canUndo: newPast.length > 0,
-        canRedo: true,
-      });
-    },
-
-    redo: () => {
-      const { history, document } = get();
-      const [next, ...restFuture] = history.future;
-      if (!next) return;
-
-      const newFlatNodeMap = buildFlatNodeMap(next.root);
-
-      set({
-        document: next,
-        flatNodeMap: newFlatNodeMap,
-        history: { past: [...history.past, document], future: restFuture },
-        selectedNodeId: null,
-        isDirty: true,
-        canUndo: true,
-        canRedo: restFuture.length > 0,
-      });
-    },
-  }));
+        set({
+          document: next,
+          flatNodeMap: newFlatNodeMap,
+          history: { past: [...history.past, document], future: restFuture },
+          selectedNodeId: null,
+          isDirty: true,
+          canUndo: true,
+          canRedo: restFuture.length > 0,
+        });
+      },
+    };
+  });
 }
 
 function createEmptyDocument(): UIDLDocument {
@@ -274,39 +220,48 @@ function createEmptyDocument(): UIDLDocument {
   };
 }
 
-function updateNodeInTree(node: UIDLNode, targetId: string, updatedNode: UIDLNode): UIDLNode {
-  if (node.id === targetId) {
-    return updatedNode;
-  }
+/**
+ * The tree with the node `id` replaced by what `change` makes of it. Only the nodes on the path
+ * to that node are copied: every other node is the one the tree held, so what did not change
+ * keeps its identity.
+ */
+function replaceNode(node: UIDLNode, id: string, change: (found: UIDLNode) => UIDLNode): UIDLNode {
+  if (node.id === id) return change(node);
 
-  return {
-    ...node,
-    children: node.children?.map((child) => updateNodeInTree(child, targetId, updatedNode)),
-    slots: node.slots
-      ? Object.fromEntries(
-          Object.entries(node.slots).map(([slotName, slotNodes]) => [
-            slotName,
-            slotNodes.map((slotNode) => updateNodeInTree(slotNode, targetId, updatedNode)),
-          ]),
-        )
-      : undefined,
-  };
+  const children = node.children && replaceAmong(node.children, id, change);
+  const slots = node.slots && replaceInSlots(node.slots, id, change);
+  if (children === node.children && slots === node.slots) return node;
+
+  const copy = { ...node };
+  if (children !== node.children) copy.children = children;
+  if (slots !== node.slots) copy.slots = slots;
+  return copy;
 }
 
-function rebuildTreeFromFlatMap(flatNodeMap: Map<string, UIDLNode>, rootId: string): UIDLNode {
-  const root = flatNodeMap.get(rootId);
-  if (!root) throw new Error(`Root node ${rootId} not found`);
+function replaceAmong(nodes: UIDLNode[], id: string, change: (found: UIDLNode) => UIDLNode): UIDLNode[] {
+  let changed = false;
+  const next = nodes.map((node) => {
+    const replaced = replaceNode(node, id, change);
+    if (replaced !== node) changed = true;
+    return replaced;
+  });
+  return changed ? next : nodes;
+}
 
-  return {
-    ...root,
-    children: (root.children ?? []).map((child) => rebuildTreeFromFlatMap(flatNodeMap, child.id)),
-    slots: root.slots
-      ? Object.fromEntries(
-          Object.entries(root.slots).map(([slotName, slotNodes]) => [
-            slotName,
-            slotNodes.map((slotNode) => rebuildTreeFromFlatMap(flatNodeMap, slotNode.id)),
-          ]),
-        )
-      : undefined,
-  };
+function replaceInSlots(
+  slots: Record<string, UIDLNode[]>,
+  id: string,
+  change: (found: UIDLNode) => UIDLNode,
+): Record<string, UIDLNode[]> {
+  const entries = Object.entries(slots);
+  const next = entries.map(([name, nodes]) => [name, replaceAmong(nodes, id, change)] as const);
+  const changed = next.some(([, nodes], index) => nodes !== entries[index][1]);
+  return changed ? Object.fromEntries(next) : slots;
+}
+
+/** The node with `child` among its children at `index`, or after the last of them. */
+function withChildAt(parent: UIDLNode, child: UIDLNode, index: number | undefined): UIDLNode {
+  const children = [...(parent.children ?? [])];
+  children.splice(index ?? children.length, 0, child);
+  return { ...parent, children };
 }

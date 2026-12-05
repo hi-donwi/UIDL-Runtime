@@ -30,9 +30,15 @@ code to an `ErrorCode` value and must not invent codes.
    re-emits it with a code (defaulting to `RUNTIME`) so the template can branch on
    the class — silent `undefined` is reserved for *missing data and missing keys*,
    never for a broken action. In the reference runtime, action failures are
-   observable both as a dev-time `console.warn` (`ActionInterpreter.execute`) and —
-   deterministically — as an `ActionReport` from `ActionInterpreter.run` (actions.md).
+   observable as a dev-time `console.warn` and as an `action-error` event on the event
+   bus (`ActionInterpreter.execute`), which `UIDocumentRenderer` passes on to the host's
+   `onError` (ADR-0017), and — deterministically — as an `ActionReport` from
+   `ActionInterpreter.run` (actions.md). An `onSuccess` or `onError` that fails is
+   reported the same way, and the outcome of the action it follows stays what it was.
    An action matching no known kind raises `UNKNOWN_ACTION`, never a silent no-op.
+   A node that names a component the reference runtime does not hold is left out of the
+   render, and `UIDocumentRenderer` reports it to the host's `onError` as
+   `UNSUPPORTED_COMPONENT` (ADR-0017).
 3. **Codes are data.** An implementation may expose them through any transport
    (HTTP status mapping, headers, log lines); the **code string** is the stable
    identifier, the transport mapping is not.

@@ -3,10 +3,10 @@ import type { ComponentRegistry, UIDLDocument, Theme, LayoutConfig } from "../ty
 import { renderNode } from "./RenderNode";
 import { getTheme } from "../theme/registry";
 import { themeToCssVariablesMap } from "../theme/tailwind";
-import type { DocumentStateStore } from "../state/createDocumentState";
-import { isQueryDataSource } from "../state/dataSources";
+import { getByPath, type DocumentStateStore } from "../state/createDocumentState";
+import { isAddressableDataSourceName, isQueryDataSource } from "../state/dataSources";
 import { createEventBus, type EventBus } from "../actions/eventBus";
-import { ActionInterpreter, type ApiAllowlist } from "../actions/interpreter";
+import { ActionInterpreter, type ActionHostContext, type ApiAllowlist } from "../actions/interpreter";
 import { assertSupportedDocumentVersion } from "../version";
 import type { DataAdapter } from "../data/types";
 import type { CommandHandler, DownloadHandler, MutationHandler } from "../types/actions";
@@ -82,37 +82,118 @@ export interface RenderContext {
   interpreter: ActionInterpreter;
 }
 
+/** What one render pass reads: the theme, the `data` scope and the state as it is now. */
+export interface DocumentView {
+  theme: Theme | undefined;
+  data: Record<string, unknown>;
+  stateSnapshot: Record<string, unknown> | undefined;
+  /** The data sources in effect: the host's, or else the document's. */
+  dataSources: Record<string, unknown> | undefined;
+}
+
+/** The `data` scope of a state of the store, for one set of data sources (see `dataScopeOf`). */
+export type DataScopeOf = (storeState: Record<string, unknown> | undefined) => Record<string, unknown>;
+
 /**
- * Builds everything renderNode needs (theme, resolved data sources, an ActionInterpreter wired
- * to a fresh EventBus) without rendering anything. Shared by `renderUIDocument` (a plain,
- * single-pass function — has no way to react to further events after it returns) and
- * `UIDocumentRenderer` (a real component that stays subscribed to the event bus, so `showDialog`/
- * `showSnackbar` actions can actually show something — see UIDocumentRenderer.tsx).
+ * Resolves what a render pass reads. `storeState` is the whole state of the state store when
+ * there is one; without a store the document's own initial `state` is shown. `dataScope` gives
+ * the `data` scope of a state; it must be one made for the data sources in effect.
  */
-export function createRenderContext(document: UIDLDocument, options: RenderOptions = {}): RenderContext {
+export function resolveDocumentView(
+  document: UIDLDocument,
+  options: Pick<RenderOptions, "theme" | "dataSources">,
+  storeState: Record<string, unknown> | undefined,
+  dataScope?: DataScopeOf,
+): DocumentView {
   assertSupportedDocumentVersion(document.version);
   const theme = options.theme ?? getTheme(document.theme ?? "");
-  const stateStore = options.stateStore;
   const dataSources = options.dataSources ?? document.dataSources;
+  const data = dataScope ? dataScope(storeState) : resolveDataScope(dataSources, storeState, undefined);
 
+  return { theme, data, stateSnapshot: storeState ?? document.state, dataSources };
+}
+
+/**
+ * The `data` scope: every addressable data source by name. An array is the array the host or
+ * the document gave. A `$query` source is the rows that have landed in
+ * `state.$data.<name>.rows`, or an empty list before the first, so a widget bound through
+ * `props.dataSource` never sees `undefined`. The fetch itself is driven by the effect loop of
+ * `UIDocumentRenderer` (see `runDataSources` in `state/dataSources.ts`).
+ *
+ * `previous` is a scope resolved earlier from the same sources. It is returned itself when it
+ * holds the same values, and its empty list stands in for rows that have still not landed, so
+ * that a write that changes no source changes nothing a node compares (ADR-0019).
+ */
+export function resolveDataScope(
+  dataSources: Record<string, unknown> | undefined,
+  storeState: Record<string, unknown> | undefined,
+  previous: Record<string, unknown> | undefined,
+): Record<string, unknown> {
   const data: Record<string, unknown> = {};
+  if (!dataSources) return previous !== undefined && Object.keys(previous).length === 0 ? previous : data;
 
-  if (dataSources) {
-    for (const [name, config] of Object.entries(dataSources)) {
-      if (Array.isArray(config)) {
-        data[name] = config;
-      } else if (isQueryDataSource(config)) {
-        // The actual fetch is driven by <UIDocumentRenderer />'s effect loop (see
-        // runDataSources/serializeResolvedQueries in state/dataSources.ts) — this only surfaces
-        // whatever has already landed in state.$data.<name>.rows, or [] before the first
-        // resolution, so widgets bound via props.dataSource never see `undefined`.
-        const resolvedRows = stateStore?.getValue(`$data.${name}.rows`);
-        data[name] = Array.isArray(resolvedRows) ? resolvedRows : [];
-      }
+  let same = previous !== undefined;
+  for (const [name, config] of Object.entries(dataSources)) {
+    if (!isAddressableDataSourceName(name)) continue;
+    if (Array.isArray(config)) {
+      data[name] = config;
+    } else if (isQueryDataSource(config)) {
+      const resolvedRows = storeState ? getByPath(storeState, `$data.${name}.rows`) : undefined;
+      const before = previous?.[name];
+      const noRowsBefore = Array.isArray(before) && before.length === 0 ? before : undefined;
+      data[name] = Array.isArray(resolvedRows) ? resolvedRows : (noRowsBefore ?? []);
+    } else {
+      continue;
     }
+    same = same && previous?.[name] === data[name];
   }
 
-  const stateSnapshot = (stateStore?.getValue() as Record<string, unknown> | undefined) ?? document.state;
+  if (same && previous !== undefined && Object.keys(previous).length === Object.keys(data).length) return previous;
+  return data;
+}
+
+/**
+ * The `data` scope of each state of the store, for `dataSources`: the scope of the last state
+ * asked for is kept, so every node of a pass reads the same object, and the next state starts
+ * from it (see `resolveDataScope`).
+ */
+export function dataScopeOf(dataSources: Record<string, unknown> | undefined): DataScopeOf {
+  let last: { storeState: Record<string, unknown> | undefined; data: Record<string, unknown> } | undefined;
+  return (storeState) => {
+    if (last !== undefined && last.storeState === storeState) return last.data;
+    const data = resolveDataScope(dataSources, storeState, last?.data);
+    last = { storeState, data };
+    return data;
+  };
+}
+
+/** The host's side of an action context, as the render options and the view give it now. */
+export function hostActionContext(options: RenderOptions, view: DocumentView): ActionHostContext {
+  return {
+    session: options.session,
+    data: view.data,
+    mutationHandler: options.mutationHandler,
+    commandHandler: options.commandHandler,
+    downloadHandler: options.downloadHandler,
+    dataSources: view.dataSources,
+    dataAdapter: options.dataAdapter,
+    apiAllowlist: options.apiAllowlist,
+    apiMaxResponseBytes: options.apiMaxResponseBytes,
+    apiMaxConcurrentCalls: options.apiMaxConcurrentCalls,
+  };
+}
+
+/**
+ * Builds everything renderNode needs (theme, resolved data sources, an ActionInterpreter wired
+ * to a fresh EventBus) without rendering anything. This is the context of one pass: every call
+ * makes a new event bus and a new interpreter, which is what `renderUIDocument` needs.
+ * `UIDocumentRenderer` keeps one of each for as long as it is mounted instead (see
+ * `useDocumentRuntime`), so that an action still running after a re-render reports to the
+ * listeners the document has then.
+ */
+export function createRenderContext(document: UIDLDocument, options: RenderOptions = {}): RenderContext {
+  const stateStore = options.stateStore;
+  const view = resolveDocumentView(document, options, stateStore?.getValue() as Record<string, unknown> | undefined);
 
   const eventBus = createEventBus();
   if (options.onRouteChange) {
@@ -121,25 +202,12 @@ export function createRenderContext(document: UIDLDocument, options: RenderOptio
     });
   }
 
-  const interpreter = new ActionInterpreter({
-    stateStore,
-    session: options.session,
-    data,
-    eventBus,
-    mutationHandler: options.mutationHandler,
-    commandHandler: options.commandHandler,
-    downloadHandler: options.downloadHandler,
-    dataSources,
-    dataAdapter: options.dataAdapter,
-    apiAllowlist: options.apiAllowlist,
-    apiMaxResponseBytes: options.apiMaxResponseBytes,
-    apiMaxConcurrentCalls: options.apiMaxConcurrentCalls,
-  });
+  const interpreter = new ActionInterpreter({ ...hostActionContext(options, view), stateStore, eventBus });
 
   return {
-    theme,
-    data,
-    stateSnapshot,
+    theme: view.theme,
+    data: view.data,
+    stateSnapshot: view.stateSnapshot,
     session: options.session,
     customComponents: options.customComponents,
     eventBus,
@@ -154,6 +222,10 @@ export function createRenderContext(document: UIDLDocument, options: RenderOptio
  * or snackbar, since this function returns a static tree with no ongoing subscription. Use
  * `UIDocumentRenderer` instead when a document's dialog/snackbar actions need to visibly do
  * something.
+ *
+ * What the pass throws is thrown to the caller, and nothing is put around the returned tree
+ * to catch what a widget throws later. `UIDocumentRenderer` keeps a failing document from
+ * the page around it.
  */
 let warnedAboutUnresolvedQuery = false;
 
@@ -241,13 +313,18 @@ export function withDocumentLayout(rendered: React.ReactNode, layout?: LayoutCon
  * every descendant, without needing a global stylesheet or build-time Tailwind support.
  */
 export function withThemeCssVariables(rendered: React.ReactNode, theme: Theme | undefined): React.ReactNode {
-  if (theme && React.isValidElement(rendered)) {
-    const cssVariables = themeToCssVariablesMap(theme);
-    const existingStyle = (rendered.props as { style?: Record<string, unknown> }).style;
-    return React.cloneElement(rendered as React.ReactElement<{ style?: Record<string, unknown> }>, {
-      style: { ...cssVariables, ...existingStyle },
-    });
-  }
-
+  if (theme && React.isValidElement(rendered)) return withStyleUnder(rendered, themeToCssVariablesMap(theme));
   return rendered;
+}
+
+/**
+ * `rendered` with `style` under its own style: what both set, its own wins. Anything but an
+ * element (nothing, a list of the items of a `repeat`) is returned as it is.
+ */
+export function withStyleUnder(rendered: React.ReactNode, style: Record<string, unknown>): React.ReactNode {
+  if (!React.isValidElement(rendered)) return rendered;
+  const existingStyle = (rendered.props as { style?: Record<string, unknown> }).style;
+  return React.cloneElement(rendered as React.ReactElement<{ style?: Record<string, unknown> }>, {
+    style: { ...style, ...existingStyle },
+  });
 }

@@ -1,34 +1,109 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { UIDLDocument } from "../types";
 import type { RenderOptions } from "./renderDocument";
-import { createRenderContext, withThemeCssVariables, withDocumentLayout, withRuntimeMessages } from "./renderDocument";
-import { renderNode } from "./RenderNode";
+import {
+  dataScopeOf,
+  hostActionContext,
+  resolveDocumentView,
+  withDocumentLayout,
+  withRuntimeMessages,
+} from "./renderDocument";
+import { DocumentTree, type LiveDocument } from "./DocumentNode";
+import { themeToCssVariablesMap } from "../theme/tailwind";
+import {
+  useDocumentRuntime,
+  useDocumentStateStore,
+  useStoreState,
+  type DialogRequest,
+  type SnackbarRequest,
+} from "./useDocumentRuntime";
+import { DocumentErrorBoundary, DocumentErrorFallback } from "./DocumentErrorBoundary";
+import {
+  RenderFindings,
+  actionFailureReport,
+  tellHost,
+  type DocumentErrorHandler,
+  type DocumentErrorReport,
+} from "./documentErrors";
 import { Dialog, Snackbar } from "../components/primitives";
-import { runDataSources, serializeResolvedQueries, isQueryDataSource } from "../state/dataSources";
+import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
 import type { Query, QueryResult } from "../data/types";
 
 export interface UIDocumentRendererProps extends RenderOptions {
   document: UIDLDocument;
-}
-
-interface DialogState {
-  title: string;
-  content: string;
-}
-
-interface SnackbarState {
-  message: string;
-  duration?: number;
+  /**
+   * Told when the document fails while it renders: a widget that throws, or a document whose
+   * version this runtime cannot render. The fallback is on screen by then, and the report
+   * says `fatal: true`.
+   *
+   * Told as well, after the commit and with `fatal: false`, about a node the runtime cannot
+   * render while the rest of the document is shown: a type the registry does not hold, a
+   * `componentId` without a definition or in a circle of definitions, a custom component the
+   * host has not registered.
+   *
+   * Both are told once per failure for as long as the host passes a document with the same
+   * `id`, and again after a retry.
+   *
+   * Told as well, with `fatal: false` and `source: "action"`, every time an action fails when
+   * it runs: an action of no known kind, a state path a document may not write, in an action
+   * an event runs or in the `onSuccess` or `onError` of one that has settled. What the host's
+   * handler rejects in a `mutate`, `command`, `download`, `query` or `api` is not told here.
+   * It is answered on the event bus, in the state paths the action names and by the `onError`
+   * action of the document.
+   *
+   * What this function throws is not passed on.
+   */
+  onError?: DocumentErrorHandler;
+  /**
+   * What is shown in place of a document that failed while it rendered: a node, or a function
+   * of the report of that failure and of `retry`, which renders the document again. `null`
+   * shows nothing.
+   * Unset shows the runtime's own message (`documentError` in the runtime messages).
+   *
+   * A host with an error boundary of its own hands the failure on by throwing `report.cause`
+   * from this function.
+   */
+  errorFallback?: ReactNode | ((report: DocumentErrorReport, retry: () => void) => ReactNode);
 }
 
 /**
- * The stateful counterpart to `renderUIDocument`: a real component that stays subscribed to the
+ * The stateful counterpart to `renderUIDocument`: a real component that listens to the
  * document's event bus for its whole lifetime, so `showDialog`/`showSnackbar` actions actually
  * render something instead of firing an event nobody listens to. Use this (not the plain
  * `renderUIDocument` function) whenever a document's actions may include `showDialog` or
  * `showSnackbar`.
+ *
+ * The event bus and the action interpreter are kept for as long as the component is mounted
+ * (see `useDocumentRuntime`). To start a document over, mount it again with another `key`.
+ *
+ * Without a `stateStore` from the host the document keeps its own state, which starts from
+ * `document.state` (see `useDocumentStateStore`).
+ *
+ * A document that throws while it renders does not take the page around it down: `errorFallback`
+ * takes its place and `onError` is told (see `DocumentErrorBoundary`). The document starts
+ * over when it is tried again, and so does the state it kept for itself. Another document
+ * the host passes is tried on its own.
  */
-export function UIDocumentRenderer({
+export function UIDocumentRenderer(props: UIDocumentRendererProps) {
+  const { document, onError, errorFallback, locale, messages } = props;
+  const [findings] = useState(() => new RenderFindings());
+
+  const fallback = (report: DocumentErrorReport, retry: () => void): ReactNode => {
+    let shown: ReactNode = <DocumentErrorFallback />;
+    if (typeof errorFallback === "function") shown = errorFallback(report, retry);
+    else if (errorFallback !== undefined) shown = errorFallback;
+    return withRuntimeMessages(shown, { locale, messages });
+  };
+
+  return (
+    <DocumentErrorBoundary document={document} onError={onError} findings={findings} fallback={fallback}>
+      <MountedDocument {...props} findings={findings} />
+    </DocumentErrorBoundary>
+  );
+}
+
+/** The document itself: everything that can throw while it renders is in here or below. */
+function MountedDocument({
   document,
   theme,
   stateStore,
@@ -47,97 +122,102 @@ export function UIDocumentRenderer({
   apiMaxConcurrentCalls,
   locale,
   messages,
-}: UIDocumentRendererProps) {
-  // Re-render when the document state store changes, so `state.*` bindings (e.g. an overlay's
-  // `open: { "$bind": "state.overlays.x" }` closed by an onClose setState action) stay live.
-  // Without this, state-bound props would resolve once against the initial snapshot and never
-  // update — a broken path exactly like the Dialog/Snackbar one round 8 fixed.
-  const [stateVersion, setStateVersion] = useState(0);
+  onError,
+  findings,
+}: UIDocumentRendererProps & { findings: RenderFindings }) {
+  // A pass starts here. What it cannot render is noted from now on, and told after the commit.
+  findings.begin(document.id, onError);
 
-  useEffect(() => {
-    if (!stateStore) return;
-    return stateStore.subscribe(() => setStateVersion((v) => v + 1));
-  }, [stateStore]);
+  const store = useDocumentStateStore(document, stateStore);
 
-  // Drives "$query" dataSources (see state/dataSources.ts): re-resolves each entry's $bind
-  // params on every state change and only actually refetches the ones whose *resolved* query
-  // changed — an unrelated state mutation (opening a Dialog, say) must not abort an in-flight
-  // fetch or refire a query whose filters/sort/page didn't move. The subscription is set up once
-  // per (adapter, store, dataSources, session) identity, not per stateVersion tick, precisely so
-  // an in-flight request only gets aborted when *this* effect decides to supersede it.
-  const lastResolvedQueriesRef = useRef<Record<string, string>>({});
-  const dataFetchAbortRef = useRef<AbortController | null>(null);
+  // Re-render when the document state store changes, so that the action context below holds
+  // the data of now: the rows of a `$query` source are in the state. The nodes listen to the
+  // store themselves, and a node renders again only when what it shows changes (ADR-0019).
+  const storeState = useStoreState(store);
 
+  // Drives "$query" dataSources (see state/dataSources.ts). A source is fetched again when its
+  // *resolved* query changes, and only that source: an unrelated state write (opening a Dialog,
+  // say), another source's filter, or a new `session` or `dataSources` object that holds the
+  // same must not abort a request or fire it again. A new run of a source replaces the run of
+  // that source that is still waiting (ADR-0018). A new adapter, a new store and a new
+  // `dataRefreshToken` fetch every source again.
   const effectiveDataSources = dataSources ?? document.dataSources;
+  const sourcesRef = useRef({ dataSources: effectiveDataSources, session });
+  const fetchChangedRef = useRef<(() => void) | undefined>(undefined);
+
+  // Declared before the effect below, so that one reads the sources of this render on mount.
+  useEffect(() => {
+    sourcesRef.current = { dataSources: effectiveDataSources, session };
+    fetchChangedRef.current?.();
+  }, [effectiveDataSources, session]);
 
   useEffect(() => {
-    if (!dataAdapter || !stateStore || !effectiveDataSources) return;
+    if (!dataAdapter) return;
 
-    // A host may receive a backend change notification without any query parameter changing.
-    // Reset the fingerprints for this effect run so the notification causes one real fetch while
-    // ordinary unrelated state mutations retain the existing deduplication behavior.
-    lastResolvedQueriesRef.current = {};
+    // Cancels the runs of this effect when it is torn down: on unmount, and for another adapter,
+    // store or refresh token, whose new runs then fetch every source again.
+    const controller = new AbortController();
+    // The resolved query of every source this effect has fetched. Kept by the effect, not across
+    // effects: React StrictMode's mount, cleanup and mount again cancels the first fetch, and
+    // the second mount must not take that query as fetched.
+    let fetched: Record<string, string> = {};
 
-    const maybeRefetch = () => {
-      const scope = { state: stateStore.getValue() as Record<string, unknown>, session };
-      const resolved = serializeResolvedQueries(effectiveDataSources, scope);
-      const changed = Object.keys(resolved).some((name) => lastResolvedQueriesRef.current[name] !== resolved[name]);
-      if (!changed) return;
-      lastResolvedQueriesRef.current = resolved;
-
-      dataFetchAbortRef.current?.abort();
-      const controller = new AbortController();
-      dataFetchAbortRef.current = controller;
-      void runDataSources(effectiveDataSources, { adapter: dataAdapter, stateStore, session, signal: controller.signal });
+    const fetchChanged = () => {
+      const current = sourcesRef.current;
+      const resolved = serializeResolvedQueries(current.dataSources, {
+        state: store.getValue() as Record<string, unknown>,
+        session: current.session,
+      });
+      const changed = Object.keys(resolved).filter((name) => fetched[name] !== resolved[name]);
+      fetched = resolved;
+      if (changed.length === 0) return;
+      void runDataSources(
+        current.dataSources,
+        { adapter: dataAdapter, stateStore: store, session: current.session, signal: controller.signal },
+        changed,
+      );
     };
 
-    maybeRefetch();
-    const unsubscribe = stateStore.subscribe(maybeRefetch);
+    fetchChangedRef.current = fetchChanged;
+    fetchChanged();
+    const unsubscribe = store.subscribe(fetchChanged);
 
     return () => {
       unsubscribe();
-      dataFetchAbortRef.current?.abort();
-      // The abort above cancels whatever fetch is in flight, so the fingerprint recorded for
-      // it no longer describes fetched data — forget it. Otherwise React StrictMode's dev-mode
-      // mount/cleanup/remount (or any real effect teardown mid-fetch) leaves the remount
-      // comparing against a fingerprint for a request that was killed, sees "unchanged", and
-      // skips refetching — the query is then stuck forever on a fetch that never landed. Only
-      // an adapter with non-zero latency exposes this: InMemoryAdapter's default 0ms resolves
-      // before cleanup can even run.
-      lastResolvedQueriesRef.current = {};
+      controller.abort();
+      if (fetchChangedRef.current === fetchChanged) fetchChangedRef.current = undefined;
     };
-  }, [dataAdapter, stateStore, effectiveDataSources, session, dataRefreshToken]);
+  }, [dataAdapter, store, dataRefreshToken]);
 
   // Realtime / streaming subscription support (DataAdapter.subscribe)
   useEffect(() => {
-    if (!dataAdapter?.subscribe || !stateStore || !effectiveDataSources) return;
+    if (!dataAdapter?.subscribe || !effectiveDataSources) return;
 
     const unsubs: (() => void)[] = [];
 
-    for (const [name, config] of Object.entries(effectiveDataSources)) {
-      if (!isQueryDataSource(config)) continue;
+    for (const [name, config] of queryDataSourceEntries(effectiveDataSources)) {
       try {
-        const queryDesc = (config as { $query: Query }).$query;
+        const queryDesc = config.$query as Query;
         const unsub = dataAdapter.subscribe(
           queryDesc,
           (incoming) => {
             if (incoming && typeof incoming === "object" && "rows" in incoming) {
               const res = incoming as QueryResult;
-              stateStore.setState(`$data.${name}.rows`, res.rows);
-              stateStore.setState(`$data.${name}.total`, res.total);
-              stateStore.setState(`$data.${name}.status`, "success");
+              store.setState(`$data.${name}.rows`, res.rows);
+              store.setState(`$data.${name}.total`, res.total);
+              store.setState(`$data.${name}.status`, "success");
             } else if (Array.isArray(incoming)) {
-              stateStore.setState(`$data.${name}.rows`, incoming);
-              stateStore.setState(`$data.${name}.total`, incoming.length);
-              stateStore.setState(`$data.${name}.status`, "success");
+              store.setState(`$data.${name}.rows`, incoming);
+              store.setState(`$data.${name}.total`, incoming.length);
+              store.setState(`$data.${name}.status`, "success");
             } else {
-              stateStore.setState(`$data.${name}.data`, incoming);
-              stateStore.setState(`$data.${name}.status`, "success");
+              store.setState(`$data.${name}.data`, incoming);
+              store.setState(`$data.${name}.status`, "success");
             }
           },
           (err: Error) => {
-            stateStore.setState(`$data.${name}.status`, "error");
-            stateStore.setState(`$data.${name}.error`, err.message);
+            store.setState(`$data.${name}.status`, "error");
+            store.setState(`$data.${name}.error`, err.message);
           },
         );
         if (typeof unsub === "function") unsubs.push(unsub);
@@ -149,84 +229,81 @@ export function UIDocumentRenderer({
     return () => {
       unsubs.forEach((u) => u());
     };
-  }, [dataAdapter, stateStore, effectiveDataSources, session]);
+  }, [dataAdapter, store, effectiveDataSources, session]);
 
-  const context = useMemo(
-    () => {
-      // stateVersion is deliberately referenced only as a cache-busting dep: the store's
-      // subscribe() bumps it after every setState, forcing this memo to re-read the fresh
-      // snapshot inside createRenderContext even though every other dep is unchanged.
-      void stateVersion;
-      return createRenderContext(document, {
-        theme,
-        stateStore,
-        session,
-        dataSources: effectiveDataSources,
-        dataAdapter,
-        mutationHandler,
-        commandHandler,
-        downloadHandler,
-        onRouteChange,
-        registry,
-        customComponents,
-        apiAllowlist,
-        apiMaxResponseBytes,
-        apiMaxConcurrentCalls,
-      });
-    },
-    [
-      document,
-      theme,
-      stateStore,
-      session,
-      effectiveDataSources,
-      dataAdapter,
-      mutationHandler,
-      commandHandler,
-      downloadHandler,
-      onRouteChange,
-      registry,
-      customComponents,
-      apiAllowlist,
-      apiMaxResponseBytes,
-      apiMaxConcurrentCalls,
-      stateVersion,
-    ],
+  // One `data` scope per state of the store, read by the action context and by every node.
+  const dataOf = useMemo(() => dataScopeOf(effectiveDataSources), [effectiveDataSources]);
+  const view = useMemo(
+    () => resolveDocumentView(document, { theme, dataSources: effectiveDataSources }, storeState, dataOf),
+    [document, theme, effectiveDataSources, storeState, dataOf],
   );
 
-  const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [dialog, setDialog] = useState<DialogRequest | null>(null);
   // A new showSnackbar replaces the current one rather than stacking — Snackbar itself is
   // pinned to a single fixed position (bottom-4 left-1/2), so rendering more than one at once
   // would just overlap. Stacking would need Snackbar to support a vertical offset per instance.
-  const [snackbar, setSnackbar] = useState<SnackbarState | null>(null);
+  const [snackbar, setSnackbar] = useState<SnackbarRequest | null>(null);
 
+  const interpreter = useDocumentRuntime(
+    store,
+    hostActionContext(
+      { session, dataAdapter, mutationHandler, commandHandler, downloadHandler, apiAllowlist, apiMaxResponseBytes, apiMaxConcurrentCalls },
+      view,
+    ),
+    {
+      showDialog: setDialog,
+      showSnackbar: setSnackbar,
+      onRouteChange,
+      onActionError: (report) => tellHost(onError, actionFailureReport(report)),
+    },
+  );
+
+  // What every node reads besides the state. A new one renders every node again, so it is made
+  // again only when one of these changes, each compared by identity: the host keeps them to keep
+  // that cost. Another document `id` makes a new one too, so that what a node cannot render is
+  // told for that document as well.
+  const noteFailure = onError ? findings.note : undefined;
+  const live = useMemo<LiveDocument>(
+    () => ({
+      documentId: document.id,
+      store,
+      subscribe: (listener) => store.subscribe(listener),
+      dataOf,
+      theme: view.theme,
+      session,
+      interpreter,
+      registry,
+      definitions: document.definitions,
+      customComponents,
+      noteFailure,
+      flushFindings: findings.flush,
+    }),
+    [
+      document.id,
+      store,
+      dataOf,
+      view.theme,
+      session,
+      interpreter,
+      registry,
+      document.definitions,
+      customComponents,
+      noteFailure,
+      findings,
+    ],
+  );
+  // The theme's tokens as CSS variables, under the style of the root's element.
+  const cssVariables = useMemo(() => (view.theme ? themeToCssVariablesMap(view.theme) : undefined), [view.theme]);
+
+  // After every commit, and not while the pass runs: the host may keep a report in its state.
   useEffect(() => {
-    const offDialog = context.eventBus.on("dialog", (payload) => {
-      setDialog(payload as DialogState);
-    });
-    const offSnackbar = context.eventBus.on("snackbar", (payload) => {
-      setSnackbar(payload as SnackbarState);
-    });
-
-    return () => {
-      offDialog();
-      offSnackbar();
-    };
-  }, [context.eventBus]);
-
-  const rendered = renderNode(document.root, {
-    theme: context.theme,
-    state: context.stateSnapshot,
-    session: context.session,
-    data: context.data,
-    actionInterpreter: context.interpreter,
-    registry,
-    definitions: document.definitions,
-    customComponents,
+    findings.tell(onError);
   });
 
-  const themed = withThemeCssVariables(rendered, context.theme);
-  const layoutWrapped = withDocumentLayout(themed, document.layout);
+  const layoutWrapped = withDocumentLayout(
+    <DocumentTree live={live} root={document.root} rootStyle={cssVariables} />,
+    document.layout,
+  );
 
   return withRuntimeMessages(
     <>

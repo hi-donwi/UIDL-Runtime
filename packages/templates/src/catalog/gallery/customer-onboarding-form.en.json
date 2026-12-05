@@ -3,28 +3,53 @@
   "version": "1.0.0",
   "id": "customer-onboarding-form",
   "name": "Customer Onboarding",
+  "state": {
+    "form": {
+      "companyName": "",
+      "email": "",
+      "phone": "",
+      "plan": "starter",
+      "acceptedTerms": false
+    }
+  },
   "root": {
     "id": "form_root",
-    "type": "Container",
-    "props": {
-      "className": "max-w-2xl mx-auto p-8 rounded-2xl border border-white/10 bg-slate-900/80 text-white my-8 flex flex-col gap-6"
+    "type": "Column",
+    "style": {
+      "display": "flex",
+      "flexDirection": "column",
+      "gap": "gap-6",
+      "padding": "p-8",
+      "maxWidth": "max-w-2xl",
+      "margin": "mx-auto",
+      "borderRadius": "rounded-lg",
+      "borderWidth": "border",
+      "borderColor": "{primitives.color.border}",
+      "background": "{primitives.color.surface}"
     },
     "children": [
       {
         "id": "form_title",
         "type": "Text",
         "props": {
-          "heading": "2",
           "value": "New Account Registration",
-          "className": "text-2xl font-bold"
+          "heading": 2
+        },
+        "style": {
+          "fontSize": "text-2xl",
+          "fontWeight": 700,
+          "color": "{primitives.color.text-primary}"
         }
       },
       {
         "id": "form_desc",
         "type": "Text",
         "props": {
-          "value": "Complete all fields to verify enterprise credentials.",
-          "className": "text-sm text-slate-400 -mt-3"
+          "value": "Complete all fields to verify enterprise credentials."
+        },
+        "style": {
+          "fontSize": "text-sm",
+          "color": "{primitives.color.text-secondary}"
         }
       },
       {
@@ -33,14 +58,32 @@
         "props": {
           "label": "Company / Legal Entity Name",
           "placeholder": "e.g. PT Maju Bersama",
-          "className": "w-full"
+          "value": {
+            "$bind": "state.form.companyName"
+          }
+        },
+        "events": {
+          "onChange": [
+            {
+              "setState": {
+                "path": "form.companyName",
+                "value": null
+              }
+            }
+          ]
         }
       },
       {
         "id": "row_contact",
         "type": "Row",
         "props": {
-          "className": "grid grid-cols-2 gap-4"
+          "style": {
+            "display": "grid",
+            "gridTemplateColumns": "repeat(auto-fit, minmax(220px, 1fr))"
+          }
+        },
+        "style": {
+          "gap": "gap-4"
         },
         "children": [
           {
@@ -48,7 +91,20 @@
             "type": "TextField",
             "props": {
               "label": "Work Email",
-              "placeholder": "admin@company.com"
+              "placeholder": "admin@company.com",
+              "value": {
+                "$bind": "state.form.email"
+              }
+            },
+            "events": {
+              "onChange": [
+                {
+                  "setState": {
+                    "path": "form.email",
+                    "value": null
+                  }
+                }
+              ]
             }
           },
           {
@@ -56,7 +112,20 @@
             "type": "TextField",
             "props": {
               "label": "Official Phone Number",
-              "placeholder": "+62 812-3456-7890"
+              "placeholder": "+62 812-3456-7890",
+              "value": {
+                "$bind": "state.form.phone"
+              }
+            },
+            "events": {
+              "onChange": [
+                {
+                  "setState": {
+                    "path": "form.phone",
+                    "value": null
+                  }
+                }
+              ]
             }
           }
         ]
@@ -79,14 +148,40 @@
               "value": "enterprise",
               "label": "Enterprise — Custom SLA"
             }
+          ],
+          "value": {
+            "$bind": "state.form.plan"
+          }
+        },
+        "events": {
+          "onChange": [
+            {
+              "setState": {
+                "path": "form.plan",
+                "value": null
+              }
+            }
           ]
         }
       },
       {
-        "id": "switch_terms",
-        "type": "Switch",
+        "id": "accept_terms",
+        "type": "Checkbox",
         "props": {
-          "label": "I accept the Master Service Agreement and Data Privacy Policy"
+          "label": "I accept the Master Service Agreement and Data Privacy Policy",
+          "checked": {
+            "$bind": "state.form.acceptedTerms"
+          }
+        },
+        "events": {
+          "onChange": [
+            {
+              "setState": {
+                "path": "form.acceptedTerms",
+                "value": null
+              }
+            }
+          ]
         }
       },
       {
@@ -94,8 +189,19 @@
         "type": "Button",
         "props": {
           "label": "Create Account",
-          "variant": "primary",
-          "className": "w-full py-3 bg-cyan-500 hover:bg-cyan-400 text-black font-bold rounded-xl transition-all shadow-lg shadow-cyan-500/25"
+          "variant": "primary"
+        },
+        "events": {
+          "onClick": [
+            {
+              "command": {
+                "name": "account.create",
+                "payload": {
+                  "$bind": "state.form"
+                }
+              }
+            }
+          ]
         }
       }
     ]

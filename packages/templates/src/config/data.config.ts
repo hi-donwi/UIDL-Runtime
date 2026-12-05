@@ -10,7 +10,7 @@
  */
 // Relative into src/, matching the convention every reference file already uses
 // (e.g. MeridianReferenceRoute.tsx's `import ... from "~/renderer/UIDocumentRenderer"`) —
-// not the "uidl-runtime" package alias, which only vite.config.ts's dev-server resolver knows
+// not the "uidl-runtime" package alias, which only vite.config.mts's dev-server resolver knows
 // and which `tsc` would otherwise resolve to the (possibly stale) built dist/index.d.ts.
 import { createHttpAdapter, createInMemoryAdapter, type DataAdapter } from "~/data";
 import { seed } from "../mock-data/seed";

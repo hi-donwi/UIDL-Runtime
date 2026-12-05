@@ -4,9 +4,22 @@ import { DocumentSchema } from "~/schemas/document";
 import { createDocumentState } from "~/state/createDocumentState";
 import { UIDocumentRenderer } from "~/renderer/UIDocumentRenderer";
 import { createInMemoryAdapter } from "~/data";
+import { evaluate } from "~/expr/evaluate";
+import type { UIDLNode } from "~/types";
 import type { DoctypeMeta } from "../../doctypes/types";
 import { createAdapterMutationHandler } from "../../services/mutationHandler";
 import { buildFormPage } from "../buildFormPage";
+import { OPPORTUNITY_META } from "../../../console/doctypes/tenantDoctypes";
+
+function findNode(node: UIDLNode, id: string): UIDLNode | undefined {
+  if (node.id === id) return node;
+  const nested = [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()];
+  for (const child of nested) {
+    const found = findNode(child, id);
+    if (found) return found;
+  }
+  return undefined;
+}
 
 const SAMPLE_INVOICE_META: DoctypeMeta = {
   name: "SalesInvoice",
@@ -197,6 +210,30 @@ describe("buildFormPage · integration with UIDocumentRenderer", () => {
       record: { status: "Unpaid" },
       meta: { version: 2 },
     });
+  });
+
+  it("offers a transition in every state it can start from, however many there are", () => {
+    const states = OPPORTUNITY_META.states!;
+    const doc = buildFormPage(OPPORTUNITY_META, "OPP-001", { company: "crm-pipeline", initialData: { id: "OPP-001" } });
+    const offeredIn = (transition: string) => {
+      const condition = findNode(doc.root, `transition-${transition}`)?.visibility?.condition;
+      return states.values.filter((stage) => Boolean(evaluate(condition, { state: { [states.field]: stage } })));
+    };
+
+    expect(offeredIn("lose")).toEqual(["Lead Baru", "Kualifikasi", "Proposal", "Negosiasi"]);
+    expect(offeredIn("win")).toEqual(["Proposal", "Negosiasi"]);
+    expect(offeredIn("negotiate")).toEqual(["Proposal"]);
+  });
+
+  it("shows the button of a transition from a third state", () => {
+    const doc = buildFormPage(OPPORTUNITY_META, "OPP-001", {
+      company: "crm-pipeline",
+      initialData: { id: "OPP-001", stage: "Negosiasi" },
+    });
+
+    render(<UIDocumentRenderer document={doc} stateStore={createDocumentState(doc.state).getState()} />);
+
+    expect(screen.getByText("Tandai Kalah (Lost)")).toBeInTheDocument();
   });
 
   it("navigates back to list route when Cancel is clicked", () => {

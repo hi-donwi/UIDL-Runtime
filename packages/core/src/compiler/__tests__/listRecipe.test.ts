@@ -285,3 +285,79 @@ describe("List recipe — search/filter/sort/page/action", () => {
     expect(doc.state).toMatchObject({ filterOpen: false });
   });
 });
+
+/**
+ * A URL is written by whoever holds the link. The list takes from it only what the list itself
+ * offers, within what the host allows, and keeps its own default for the rest.
+ */
+describe("parseListQueryParams · what the URL of a list may ask for", () => {
+  it("asks the host for no more than it allows: no page size above its maximum, no field it cannot sort by", () => {
+    const hostCapabilities = caps({
+      limits: { maxPageSize: 100 },
+      queries: [{ collection: "invoices", sortableFields: ["customer"] }],
+    });
+
+    const state = parseListQueryParams("pageSize=1000000000&page=-5&sort=-passwordHash", sampleMeta(), {
+      hostCapabilities,
+    });
+
+    expect(state).toEqual({ pageSize: 100 });
+  });
+
+  it.each(["0", "-5", "2.5", "1e3", "0x10", "Infinity", "abc", " 3", "99999999999999999999"])(
+    "starts on the first page when the page is %j",
+    (page) => {
+      expect(parseListQueryParams(new URLSearchParams({ page }), sampleMeta())).not.toHaveProperty("page");
+    },
+  );
+
+  it("opens the page the URL names when it is a whole number from 1 up", () => {
+    expect(parseListQueryParams("page=7", sampleMeta())).toEqual({ page: 7 });
+  });
+
+  it.each(["0", "-5", "2.5", "1e3", "abc"])("keeps the page size of the list when the page size is %j", (size) => {
+    expect(parseListQueryParams(new URLSearchParams({ pageSize: size }), sampleMeta())).not.toHaveProperty("pageSize");
+    expect(parseListQueryParams(new URLSearchParams({ limit: size }), sampleMeta())).not.toHaveProperty("pageSize");
+  });
+
+  it("takes a page size from 1 up, and -1, which the page bar offers for every row", () => {
+    expect(parseListQueryParams("pageSize=50", sampleMeta())).toEqual({ pageSize: 50 });
+    expect(parseListQueryParams("limit=7", sampleMeta())).toEqual({ pageSize: 7 });
+    expect(parseListQueryParams("pageSize=-1", sampleMeta())).toEqual({ pageSize: -1 });
+  });
+
+  it("brings a page size above the host's maximum down to it, and a request for every row too", () => {
+    const options = { hostCapabilities: caps({ limits: { maxPageSize: 100 } }) };
+
+    expect(parseListQueryParams("pageSize=1000000000", sampleMeta(), options)).toEqual({ pageSize: 100 });
+    expect(parseListQueryParams("pageSize=-1", sampleMeta(), options)).toEqual({ pageSize: 100 });
+    expect(parseListQueryParams("pageSize=100", sampleMeta(), options)).toEqual({ pageSize: 100 });
+    expect(parseListQueryParams("pageSize=50", sampleMeta(), options)).toEqual({ pageSize: 50 });
+  });
+
+  it.each(["-passwordHash", "due_date", "-", "--amount"])("keeps the default sort when the sort is %j", (sort) => {
+    const state = parseListQueryParams(new URLSearchParams({ sort }), sampleMeta());
+
+    expect(state).not.toHaveProperty("sortField");
+    expect(state).not.toHaveProperty("sortDir");
+  });
+
+  it("sorts by a column of the list, or by its default sort field", () => {
+    const meta = { ...sampleMeta(), defaultSort: { field: "due_date", dir: "desc" as const } };
+
+    expect(parseListQueryParams("sort=-amount", meta)).toEqual({ sortField: "amount", sortDir: "desc" });
+    expect(parseListQueryParams("sort=due_date", meta)).toEqual({ sortField: "due_date", sortDir: "asc" });
+  });
+
+  it("sorts only by a field the host lets the collection sort by, when the host names them", () => {
+    const options = {
+      hostCapabilities: caps({ queries: [{ collection: "invoices", sortableFields: ["customer", "due_date"] }] }),
+    };
+
+    expect(parseListQueryParams("sort=-due_date", sampleMeta(), options)).toEqual({
+      sortField: "due_date",
+      sortDir: "desc",
+    });
+    expect(parseListQueryParams("sort=amount", sampleMeta(), options)).not.toHaveProperty("sortField");
+  });
+});

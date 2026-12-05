@@ -2,23 +2,43 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://uidl.dev/schema/v1/expression.schema.json",
   "title": "UIDL Expression",
-  "description": "An expression node: literals, binding leaves, canonical op nodes, legacy operator shapes, and aggregations. Tolerant superset of the grammar in spec/semantics/expressions.md.",
-  "type": "object",
-  "additionalProperties": false,
-  "oneOf": [
+  "description": "An expression per spec/semantics/expressions.md: a plain value, a leaf, a canonical op node, a legacy keyed shape, or an aggregate. Every node holds the keys of its shape and no other, and every operand is an expression. The runtime evaluates what the grammar does not define to undefined; this schema rejects it.",
+  "anyOf": [
+    { "$ref": "#/$defs/value" },
     { "$ref": "#/$defs/literal" },
     { "$ref": "#/$defs/bind" },
     { "$ref": "#/$defs/path" },
     { "$ref": "#/$defs/wrapped" },
     { "$ref": "#/$defs/agg" },
-    { "$ref": "#/$defs/legacy_binary" },
-    { "$ref": "#/$defs/legacy_unary" },
+    { "$ref": "#/$defs/op_binary" },
+    { "$ref": "#/$defs/op_not" },
+    { "$ref": "#/$defs/op_if" },
+    { "$ref": "#/$defs/legacy_eq" },
+    { "$ref": "#/$defs/legacy_neq" },
+    { "$ref": "#/$defs/legacy_and" },
+    { "$ref": "#/$defs/legacy_or" },
+    { "$ref": "#/$defs/legacy_not" },
     { "$ref": "#/$defs/legacy_if" },
-    { "$ref": "#/$defs/legacy_coalesce" },
-    { "$ref": "#/$defs/op" }
+    { "$ref": "#/$defs/legacy_coalesce" }
   ],
   "$defs": {
     "expr": { "$ref": "expression.schema.json" },
+    "two": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": { "$ref": "#/$defs/expr" }
+    },
+    "three": {
+      "type": "array",
+      "minItems": 3,
+      "maxItems": 3,
+      "items": { "$ref": "#/$defs/expr" }
+    },
+    "value": {
+      "description": "A plain value evaluates to itself. A list is not an expression: it is written as {\"literal\": [...]}.",
+      "type": ["string", "number", "boolean", "null"]
+    },
     "literal": {
       "type": "object",
       "required": ["literal"],
@@ -32,10 +52,11 @@
       "properties": { "$bind": { "$ref": "binding.schema.json" } }
     },
     "path": {
+      "description": "The legacy alias of $bind.",
       "type": "object",
       "required": ["path"],
       "additionalProperties": false,
-      "properties": { "path": { "type": "string" } }
+      "properties": { "path": { "$ref": "binding.schema.json" } }
     },
     "wrapped": {
       "type": "object",
@@ -44,6 +65,7 @@
       "properties": { "$expr": { "$ref": "#/$defs/expr" } }
     },
     "agg": {
+      "description": "sum and avg read a number from the field of each row; count needs no field.",
       "type": "object",
       "required": ["agg", "over"],
       "additionalProperties": false,
@@ -51,38 +73,74 @@
         "agg": { "enum": ["sum", "count", "avg"] },
         "over": { "$ref": "binding.schema.json" },
         "field": { "type": "string" }
+      },
+      "if": {
+        "type": "object",
+        "properties": { "agg": { "enum": ["sum", "avg"] } }
+      },
+      "then": {
+        "type": "object",
+        "required": ["field"],
+        "properties": { "field": { "type": "string", "minLength": 1 } }
       }
     },
-    "op": {
+    "op_binary": {
       "type": "object",
-      "required": ["op"],
+      "required": ["op", "left", "right"],
+      "additionalProperties": false,
       "properties": {
-        "op": { "enum": ["eq","neq","gt","gte","lt","lte","and","or","not","if","add","subtract","multiply","divide","contains","startsWith","coalesce"] },
+        "op": {
+          "enum": ["eq", "neq", "gt", "gte", "lt", "lte", "and", "or", "add", "subtract", "multiply", "divide", "contains", "startsWith", "coalesce"]
+        },
         "left": { "$ref": "#/$defs/expr" },
-        "right": { "$ref": "#/$defs/expr" },
-        "v": { "$ref": "#/$defs/expr" },
+        "right": { "$ref": "#/$defs/expr" }
+      }
+    },
+    "op_not": {
+      "type": "object",
+      "required": ["op", "v"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "not" },
+        "v": { "$ref": "#/$defs/expr" }
+      }
+    },
+    "op_if": {
+      "type": "object",
+      "required": ["op", "test", "then", "else"],
+      "additionalProperties": false,
+      "properties": {
+        "op": { "const": "if" },
         "test": { "$ref": "#/$defs/expr" },
         "then": { "$ref": "#/$defs/expr" },
         "else": { "$ref": "#/$defs/expr" }
       }
     },
-    "binary_left_right": {
-      "type": "array",
-      "minItems": 2,
-      "maxItems": 2,
-      "items": { "$ref": "#/$defs/expr" }
-    },
-    "legacy_binary": {
+    "legacy_eq": {
       "type": "object",
+      "required": ["=="],
       "additionalProperties": false,
-      "oneOf": [
-        { "required": ["=="], "properties": { "==": { "$ref": "#/$defs/binary_left_right" } } },
-        { "required": ["!="], "properties": { "!=": { "$ref": "#/$defs/binary_left_right" } } },
-        { "required": ["and"], "properties": { "and": { "$ref": "#/$defs/binary_left_right" } } },
-        { "required": ["or"], "properties": { "or": { "$ref": "#/$defs/binary_left_right" } } }
-      ]
+      "properties": { "==": { "$ref": "#/$defs/two" } }
     },
-    "legacy_unary": {
+    "legacy_neq": {
+      "type": "object",
+      "required": ["!="],
+      "additionalProperties": false,
+      "properties": { "!=": { "$ref": "#/$defs/two" } }
+    },
+    "legacy_and": {
+      "type": "object",
+      "required": ["and"],
+      "additionalProperties": false,
+      "properties": { "and": { "$ref": "#/$defs/two" } }
+    },
+    "legacy_or": {
+      "type": "object",
+      "required": ["or"],
+      "additionalProperties": false,
+      "properties": { "or": { "$ref": "#/$defs/two" } }
+    },
+    "legacy_not": {
       "type": "object",
       "required": ["not"],
       "additionalProperties": false,
@@ -92,15 +150,13 @@
       "type": "object",
       "required": ["if"],
       "additionalProperties": false,
-      "properties": {
-        "if": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "$ref": "#/$defs/expr" } }
-      }
+      "properties": { "if": { "$ref": "#/$defs/three" } }
     },
     "legacy_coalesce": {
       "type": "object",
       "required": ["??"],
       "additionalProperties": false,
-      "properties": { "??": { "$ref": "#/$defs/binary_left_right" } }
+      "properties": { "??": { "$ref": "#/$defs/two" } }
     }
   }
 }

@@ -54,7 +54,7 @@
             {
               "id": "invoice-content",
               "type": "Column",
-              "style": { "gap": "gap-4", "padding": "p-4" },
+              "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
               "children": [
                 {
                   "id": "invoice-table",
@@ -74,7 +74,7 @@
                     ]
                   }
                 },
-                { "id": "invoice-pagination", "type": "Text", "props": { "value": "Showing 1-5 of 5 entries" }, "style": { "padding": "p-3", "fontSize": "text-sm", "color": "{primitives.color.text-muted}", "textAlign": "text-right" } }
+                { "id": "invoice-pagination", "type": "Text", "props": { "value": "Showing 1-5 of 5 entries", "style": { "textAlign": "right" } }, "style": { "padding": "p-3", "fontSize": "text-sm", "color": "{primitives.color.text-muted}" } }
               ]
             }
     ]

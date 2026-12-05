@@ -1,6 +1,7 @@
-import type { DataAdapter, Query } from "../data/types";
+import type { DataAdapter, Query, QueryResult } from "../data/types";
 import { DataError } from "../data/errors";
-import { getByPath } from "./createDocumentState";
+import { hasOwn } from "../utils/hasOwn";
+import { findPrototypeKey, getByPath } from "./createDocumentState";
 import type { DocumentStateStore } from "./createDocumentState";
 
 export interface DataSourceResolver {
@@ -44,7 +45,23 @@ export interface QueryDataSource {
 }
 
 export function isQueryDataSource(value: unknown): value is QueryDataSource {
-  return !!value && typeof value === "object" && "$query" in (value as Record<string, unknown>);
+  return !!value && typeof value === "object" && hasOwn(value, "$query");
+}
+
+/**
+ * A source is read as `data.<name>` and its envelope is written to `state.$data.<name>`, so its
+ * name is part of a state path. A name the state store refuses is therefore not a source at all.
+ */
+export function isAddressableDataSourceName(name: string): boolean {
+  return findPrototypeKey(name) === undefined;
+}
+
+/** The `$query` entries of `dataSources` the runtime can address, as `[name, descriptor]` pairs. */
+export function queryDataSourceEntries(dataSources: Record<string, unknown> | undefined): Array<[string, QueryDataSource]> {
+  if (!dataSources) return [];
+  return Object.entries(dataSources).filter(
+    (entry): entry is [string, QueryDataSource] => isAddressableDataSourceName(entry[0]) && isQueryDataSource(entry[1]),
+  );
 }
 
 export interface BindScope {
@@ -83,7 +100,97 @@ export interface RunDataSourcesOptions {
   adapter: DataAdapter;
   stateStore: DocumentStateStore;
   session?: Record<string, unknown>;
+  /** Cancels the runs of this call. A cancelled run writes nothing more, whatever the adapter rejects it with. */
   signal?: AbortSignal;
+}
+
+/** How the run of a source ended: with rows, with an error, or cancelled by its caller. */
+export type DataSourceRunOutcome = "success" | "error" | "aborted";
+
+/**
+ * One run of one source. A newer run of the source replaces it: its request is aborted, it
+ * writes nothing more, and it ends as the newer run ends.
+ */
+interface SourceRun {
+  readonly controller: AbortController;
+  readonly outcome: Promise<DataSourceRunOutcome>;
+  end(outcome: DataSourceRunOutcome | Promise<DataSourceRunOutcome>): void;
+}
+
+/**
+ * The latest run of each source, per store the runs write into. Two runs that write
+ * `$data.<name>` of the same store are runs of one source, whoever started them: the renderer
+ * when a query changes, a `query` action, or a host.
+ */
+const latestRuns = new WeakMap<DocumentStateStore, Map<string, SourceRun>>();
+
+function latestRunsOf(stateStore: DocumentStateStore): Map<string, SourceRun> {
+  let runs = latestRuns.get(stateStore);
+  if (!runs) {
+    runs = new Map();
+    latestRuns.set(stateStore, runs);
+  }
+  return runs;
+}
+
+function startRun(): SourceRun {
+  let end: SourceRun["end"] = () => undefined;
+  const outcome = new Promise<DataSourceRunOutcome>((resolve) => {
+    end = resolve;
+  });
+  return { controller: new AbortController(), outcome, end };
+}
+
+async function runSource(name: string, descriptor: QueryDataSource, options: RunDataSourcesOptions): Promise<DataSourceRunOutcome> {
+  const { stateStore, signal } = options;
+  if (signal?.aborted) return "aborted";
+
+  const runs = latestRunsOf(stateStore);
+  const run = startRun();
+  const replaced = runs.get(name);
+  runs.set(name, run);
+  if (replaced) {
+    replaced.end(run.outcome);
+    replaced.controller.abort();
+  }
+
+  stateStore.setState(`$data.${name}.status`, "loading" satisfies DataSourceStatus);
+
+  const cancel = () => run.controller.abort();
+  signal?.addEventListener("abort", cancel, { once: true });
+  let answer: { result: QueryResult } | { error: unknown };
+  try {
+    const query = resolveQueryDescriptor(descriptor, {
+      state: stateStore.getValue() as Record<string, unknown>,
+      session: options.session,
+    });
+    answer = { result: await options.adapter.query(query, run.controller.signal) };
+  } catch (error) {
+    answer = { error };
+  } finally {
+    signal?.removeEventListener("abort", cancel);
+  }
+
+  // Replaced by a newer run of the source: that run writes, and this one ends as it ends.
+  if (runs.get(name) !== run) return run.outcome;
+  runs.delete(name);
+
+  // Cancelled by its caller: not a failure, whatever the adapter rejected it with.
+  if (run.controller.signal.aborted) {
+    run.end("aborted");
+  } else if ("result" in answer) {
+    stateStore.setState(`$data.${name}.status`, "success" satisfies DataSourceStatus);
+    stateStore.setState(`$data.${name}.rows`, answer.result.rows);
+    stateStore.setState(`$data.${name}.total`, answer.result.total);
+    stateStore.setState(`$data.${name}.error`, null);
+    run.end("success");
+  } else {
+    const dataError = answer.error instanceof DataError ? answer.error : new DataError(String(answer.error), "server");
+    stateStore.setState(`$data.${name}.status`, "error" satisfies DataSourceStatus);
+    stateStore.setState(`$data.${name}.error`, { code: dataError.code, message: dataError.message });
+    run.end("error");
+  }
+  return run.outcome;
 }
 
 /**
@@ -97,6 +204,13 @@ export interface RunDataSourcesOptions {
  * `query` action uses to re-run one declared `$query` source on demand. When omitted, every
  * `$query` entry runs (the refresh-on-change path).
  *
+ * Only the latest run of a source writes. A run of a source replaces the run of the same source
+ * that is still waiting for the adapter in the same store, whoever started it: the request of
+ * the replaced run is aborted, and an answer it gets anyway is dropped. A run that `signal`
+ * cancels writes nothing more and is not a failure, whatever the adapter rejects it with. The
+ * promise settles when the run of every source has ended; a replaced run ends as the run that
+ * replaced it.
+ *
  * A caller that re-invokes this on every state change (as `UIDocumentRenderer` does) must diff
  * the *resolved* query per name against the previous run before calling — this function itself
  * does not debounce or dedupe, so re-running it with an unchanged query re-fetches unconditionally.
@@ -106,48 +220,27 @@ export async function runDataSources(
   options: RunDataSourcesOptions,
   names?: Iterable<string>,
 ): Promise<void> {
-  if (!dataSources) return;
+  await settleDataSources(dataSources, options, names);
+}
 
-  const entries = Object.entries(dataSources).filter((entry): entry is [string, QueryDataSource] => isQueryDataSource(entry[1]));
-  if (entries.length === 0) return;
-
+/** Runs the sources as `runDataSources` does, and tells how the run of each one ended. */
+export async function settleDataSources(
+  dataSources: Record<string, unknown> | undefined,
+  options: RunDataSourcesOptions,
+  names?: Iterable<string>,
+): Promise<Record<string, DataSourceRunOutcome>> {
   const wanted = names ? new Set(names) : null;
-  const targets = entries.filter(([name]) => !wanted || wanted.has(name));
-  if (targets.length === 0) return;
-
-  for (const [name] of targets) {
-    options.stateStore.setState(`$data.${name}.status`, "loading" satisfies DataSourceStatus);
-  }
-
-  await Promise.all(
-    targets.map(async ([name, descriptor]) => {
-      try {
-        const query = resolveQueryDescriptor(descriptor, {
-          state: options.stateStore.getValue() as Record<string, unknown>,
-          session: options.session,
-        });
-        const result = await options.adapter.query(query, options.signal);
-        options.stateStore.setState(`$data.${name}.status`, "success" satisfies DataSourceStatus);
-        options.stateStore.setState(`$data.${name}.rows`, result.rows);
-        options.stateStore.setState(`$data.${name}.total`, result.total);
-        options.stateStore.setState(`$data.${name}.error`, null);
-      } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") return; // superseded by a newer run, not a real failure
-        const dataError = error instanceof DataError ? error : new DataError(String(error), "server");
-        options.stateStore.setState(`$data.${name}.status`, "error" satisfies DataSourceStatus);
-        options.stateStore.setState(`$data.${name}.error`, { code: dataError.code, message: dataError.message });
-      }
-    }),
-  );
+  const targets = queryDataSourceEntries(dataSources).filter(([name]) => !wanted || wanted.has(name));
+  const outcomes = await Promise.all(targets.map(([name, descriptor]) => runSource(name, descriptor, options)));
+  return Object.fromEntries(targets.map(([name], index) => [name, outcomes[index]]));
 }
 
 /** Serializes the resolved (post-`$bind`) query per `$query` data source, for a caller to diff
  *  against the previous run and decide which entries actually need re-fetching. */
 export function serializeResolvedQueries(dataSources: Record<string, unknown> | undefined, scope: BindScope): Record<string, string> {
-  if (!dataSources) return {};
   const out: Record<string, string> = {};
-  for (const [name, config] of Object.entries(dataSources)) {
-    if (isQueryDataSource(config)) out[name] = JSON.stringify(resolveQueryDescriptor(config, scope));
+  for (const [name, descriptor] of queryDataSourceEntries(dataSources)) {
+    out[name] = JSON.stringify(resolveQueryDescriptor(descriptor, scope));
   }
   return out;
 }
