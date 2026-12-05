@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; projected?: string };
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; projected?: string };
 // Common host integration: action-button styling must not turn a pager into a tall sliver.
 const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
 
@@ -50,6 +50,30 @@ for (const width of [320, 1440]) {
       expect(space!.height).toBeGreaterThanOrEqual(56);
       expect(name!.y - (label!.y + label!.height)).toBeGreaterThanOrEqual(56);
     }
+  });
+}
+
+// An A4 page is 794 CSS pixels wide.
+for (const width of [320, 794, 1440]) {
+  test(`delivery note sets its addresses and signatures side by side where they fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.setContent(`<style>${stylesheet}</style>${fixtures.deliveryNote}`);
+    for (const ids of [["dn-sender", "dn-receiver"], ["sign-gudang", "sign-driver", "sign-cust"]]) {
+      const boxes = [];
+      for (const id of ids) boxes.push((await page.locator(`[data-node-id="${id}"]`).boundingBox())!);
+      for (const [index, box] of boxes.entries()) {
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+        const before = boxes[index - 1];
+        if (!before) continue;
+        if (width >= 794) {
+          expect(Math.abs(box.y - before.y)).toBeLessThanOrEqual(1);
+          expect(box.x).toBeGreaterThanOrEqual(before.x + before.width);
+        } else {
+          expect(box.y).toBeGreaterThanOrEqual(before.y + before.height);
+        }
+      }
+    }
+    await test.info().attach("delivery-note", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
 

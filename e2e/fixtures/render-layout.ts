@@ -5,6 +5,7 @@ import { PageBar } from "../../packages/core/src/components/primitives";
 import { createAdminForm, createAdminHeader, createAdminSection } from "../../packages/core/src/compiler";
 import { renderUIDocument } from "../../packages/core/src/renderer/renderDocument";
 import { meridianLightTheme, meridianDarkTheme } from "../../packages/core/src/theme/meridianPreset";
+import { buildDeliveryNotePrintDocument } from "../../packages/templates/src/meridian/printFormats";
 import type { Theme, UIDLDocument } from "../../packages/core/src/types";
 
 const pagination = renderToStaticMarkup(createElement("div", { className: "meridian-ui" },
@@ -50,10 +51,16 @@ function signatures(): string {
   };
   return renderToStaticMarkup(createElement("main", null, renderUIDocument(document, { theme: meridianLightTheme })));
 }
+// A print format as the reference app ships it: its address blocks and its signatures sit in grids.
+function deliveryNote(): string {
+  const document = buildDeliveryNotePrintDocument("DN-2027-00001")!;
+  return renderToStaticMarkup(createElement("main", null,
+    renderUIDocument(document, { theme: meridianLightTheme, dataSources: document.dataSources })));
+}
 const projectedPath = process.env.UIDL_LAYOUT_DOCUMENT;
 const projectedDocument = projectedPath ? JSON.parse(readFileSync(projectedPath, "utf8")) as UIDLDocument : undefined;
 // Static geometry only: asynchronous query/adapter behavior has separate integration coverage.
 if (projectedDocument) delete projectedDocument.dataSources;
 const projected = projectedPath ? renderToStaticMarkup(createElement("main", { className: "meridian-ui", style: { padding: "16px" } },
   renderUIDocument(projectedDocument!, { theme: meridianLightTheme }))) : undefined;
-process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), projected }));
+process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), projected }));
