@@ -8,18 +8,26 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The package is built for the browsers of Baseline Widely Available on 2026-01-01: Chrome and
+  Edge 111, Firefox 114, Safari and iOS 16.4 (ADR-0022). 0.2.0 was built for Chrome 87, Edge 88,
+  Firefox 78 and Safari 14, yet the stylesheet, which Tailwind CSS 4 builds, keeps 95.5% of its
+  bytes in cascade layers, which none of those browsers has. The package supports Chrome and
+  Edge 111, Firefox 128, the Firefox Tailwind CSS 4 names, and Safari 16.4, or later. An app
+  that supports an older browser must transpile the package itself.
+  - The build no longer lowers class fields, logical assignment and optional chaining: 20 of
+    the 105 JavaScript files no longer parse as ES2020. The four helper modules under
+    `dist/_virtual/` that lowered class fields are gone.
+  - The ES build is 519,186 bytes in place of 529,895, and the CommonJS build 388,930 in place
+    of 395,469. Bundled with Vite, an app that imports only the state store takes 2.0 kB in
+    place of 2.7 kB, and one that renders documents 186.9 kB in place of 189.1 kB. The
+    declarations and the stylesheet do not change.
 - The package is built with Vite 8, which bundles with Rolldown and transforms and minifies with
   Oxc, where Vite 6 used Rollup and esbuild; `vite-plugin-dts` 5 writes the declarations. What
-  the package exports, its declarations and the syntax it uses stay as they were:
-  - Every JavaScript file still parses as ES2020. The build names Vite 6's default target,
-    Chrome 87, Edge 88, Firefox 78 and Safari 14: under Vite 8's default (Chrome 111, Edge 111,
-    Firefox 114, Safari 16.4), 20 files would have used later syntax, class fields and logical
-    assignment among it.
-  - The ES build is 14% smaller, 529,895 bytes in place of 618,597: it keeps fewer comments, and
-    its code is 8% shorter. Four helper modules under `dist/_virtual/` lower class fields, where
-    esbuild inlined a shorter helper in each file, so an app that imports only the state store
-    bundles about 0.5 kB more. `actions/`, `editor/` and `presentation/` each gain the
-    `index.mjs` that re-exports their modules.
+  the package exports and its declarations stay as they were:
+  - Built for 0.2.0's browsers, the ES build is 14% smaller, 529,895 bytes in place of 618,597:
+    it keeps fewer comments, and its code is 8% shorter. The change of browsers above takes it
+    to 519,186. `actions/`, `editor/` and `presentation/` each gain the `index.mjs` that
+    re-exports their modules.
   - In the CommonJS build, the code the two entries share moves from `recipes.js`, which
     `uidl-runtime.js` required, into a chunk of its own that both require.
   - The declarations differ only in the quotes of `import('react')`. The entry files

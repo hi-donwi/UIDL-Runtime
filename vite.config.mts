@@ -40,11 +40,10 @@ export default defineConfig({
     },
   },
   build: {
-    // The browsers the package was built for until Vite 8: Vite 6's default target. Vite 8's
-    // default is newer (Chrome 111, Firefox 114, Safari 16.4), and an app's bundler does not
-    // always transpile its dependencies, so a toolchain upgrade does not raise the browsers an
-    // app must support. Raising them is a change of its own.
-    target: ["es2020", "edge88", "firefox78", "chrome87", "safari14"],
+    // The browsers of Baseline Widely Available on 2026-01-01, Vite 8's default target, written
+    // out so that a later Vite does not raise them unannounced. The stylesheet, which Tailwind
+    // CSS 4 builds, needs these browsers already (ADR-0022).
+    target: ["chrome111", "edge111", "firefox114", "safari16.4", "ios16.4"],
     lib: {
       // Two entries: the full runtime, and the page recipes alone. Recipes are pure functions
       // from metadata to a UIDL document, so a compiler, a server, or a CLI can build pages
