@@ -92,6 +92,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The Meridian workspace and the website landing documents, and the pattern catalog, apply
+  their alignment: they wrote class names (`items-center`) and CSS values (`flex-end`) where
+  `style` takes `center` and `end`, and the catalog's POS layout its grid columns, which
+  `style` has no field for.
 - CI runs each Maven wrapper before the Java tests, again with a fresh jar when it fails, and
   shows what the wrapper's download did. A jar that arrives empty or cut short stays where it
   is, and every later run of the wrapper fails with `Could not find or load main class
