@@ -37,6 +37,10 @@ is hand-built page markup.
 npm install uidl-runtime
 ```
 
+The package supports Chrome and Edge 111, Firefox 128 and Safari 16.4 (macOS and iOS), or
+later. An app that supports an older browser must transpile the package itself
+([ADR-0022](docs/adr/0022-the-package-is-built-for-baseline-widely-available.md)).
+
 Flutter (pub.dev):
 
 ```yaml
