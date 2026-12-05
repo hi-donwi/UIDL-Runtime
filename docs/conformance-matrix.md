@@ -10,7 +10,7 @@ The UIDL specification guarantees deterministic, identical behavior across web, 
 
 | Capability / Seam | Web / React (`packages/core`) | Android Native (`runtime-android`) | Flutter Native (`runtime-flutter`) | Server Generator (`server/uidl-generator`) |
 |---|---|---|---|---|
-| **Language & Tooling** | TypeScript 5.6 / Node 22, 24 or 26 | Kotlin 2.1 / Java 21 / Maven | Dart 3.11 / Flutter stable | Java 21 / Jackson / Maven |
+| **Language & Tooling** | TypeScript 7 / Node 22, 24 or 26 | Kotlin 2.1 / Java 21 / Maven | Dart 3.11 / Flutter stable | Java 21 / Jackson / Maven |
 | **AST Parser & Validator** | Zod Schema + JSON Schema | Jackson ObjectMapper + Typed AST | Dart `jsonDecode` + Model Parsers | Jackson 2.18 + Fluent Builders |
 | **Dot-Notation Bindings** | `resolvePath` (state, data, session) | `BindingResolver.resolve` | `BindingResolver.resolvePath` | Java Model Properties |
 | **Declarative Expressions** | `evaluate` recursive AST | `ExpressionEvaluator.evaluate` | `ExpressionEvaluator.evaluate` | N/A (Server produces AST) |

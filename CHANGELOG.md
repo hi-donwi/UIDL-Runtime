@@ -60,11 +60,21 @@ All notable changes to this project are documented here. The format follows
     `actions/upload-artifact` to a commit, as it pinned its other actions already. Each is the
     commit its tag, `v4`, `v2` and `v4`, names today, of releases v4.9.1, v2.23.0 and v4.6.2,
     so CI runs what it ran; a tag that moves no longer changes that.
-  - Types: TypeScript 6.0.3, which checks the code and writes the declarations; the build is
-    byte for byte the one TypeScript 5.6 gave. `tsconfig.json` drops `baseUrl`, which TypeScript
-    6 deprecates; every `paths` entry is relative already. It names `"types": ["node"]`, since
-    TypeScript 6 no longer includes every package under `node_modules/@types` by default; the
-    program it checks is the same 1,193 files either way.
+  - Types: TypeScript 7.0.2, the native compiler, checks the code: `tsc`, so `pnpm typecheck`
+    and the build's `tsc -b`. It checks the same 1,194 files as TypeScript 6 in about a sixth of
+    the time: 8.4 s in place of 49 s, the medians of three rounds on a shared machine. The one
+    file more than before is the declaration file of `@typescript/typescript6`, which re-exports
+    TypeScript 6's. TypeScript 7.0 has no stable JavaScript API, so the declarations are still
+    written through TypeScript 6's: as the TypeScript 7.0 release recommends, the dev dependency
+    `typescript` is `@typescript/typescript6`, which installs TypeScript 6.0.3, and
+    `@typescript/native` is TypeScript 7. `vite-plugin-dts`, typescript-eslint, the style
+    safelist test and the mock server import the TypeScript 6 API, and `tsc6` runs TypeScript 6.
+    Neither move, from TypeScript 5.6 to 6 nor from 6 to 7, changes a byte of the build.
+    `tsconfig.json` drops `baseUrl`, which TypeScript 6 deprecates and 7 removes; every `paths`
+    entry is relative already. It names `"types": ["node"]`, since neither includes every
+    package under `node_modules/@types` by default. pnpm warns that
+    `@typescript-eslint/typescript-estree` 8.74.0 wants TypeScript 7.1 as `@typescript/native`:
+    that is for its experimental tsgo backend, which the lint configuration does not turn on.
 
 ### Fixed
 
