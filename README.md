@@ -91,7 +91,7 @@ UIDL provides native runtimes across web, mobile, and server platforms sharing t
 
 | Platform | Directory | Language / Tooling | Package / Artifact |
 |---|---|---|---|
-| **Web / React** | `packages/core` | TypeScript 5.6, React 18/19 | `npm install uidl-runtime` |
+| **Web / React** | `packages/core` | TypeScript 7 (the TypeScript 6 API for tools), React 18/19 | `npm install uidl-runtime` |
 | **Android Native** | `runtime-android/` | Kotlin 2.1, Java 21, Maven | `dev.uidl:uidl-android:1.0.0-SNAPSHOT` |
 | **Flutter Native** | `runtime-flutter/` | Dart 3.11, Flutter stable | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.3.0` on pub.dev |
 | **Server Generator** | `server/uidl-generator/` | Java 21, Jackson, Maven | `dev.uidl:uidl-generator:1.0.0-SNAPSHOT` |
