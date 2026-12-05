@@ -15,7 +15,7 @@
     "metricCard": {
       "id": "metric-card-template",
       "type": "Column",
-      "style": { "padding": "p-5", "borderRadius": "{primitives.radius.2xl}", "borderWidth": "border", "borderColor": "border-border", "background": "{primitives.color.surface}", "gap": "gap-2" },
+      "style": { "display": "flex", "flexDirection": "column", "padding": "p-5", "borderRadius": "{primitives.radius.2xl}", "borderWidth": "border", "borderColor": "border-border", "background": "{primitives.color.surface}", "gap": "gap-2" },
       "slots": { "content": [] }
     }
   },
@@ -42,7 +42,7 @@
           "id": "main",
           "type": "Column",
           "props": { "style": { "flex": "1 1 0%" } },
-          "style": { "gap": "gap-6", "padding": "p-6" },
+          "style": { "display": "flex", "flexDirection": "column", "gap": "gap-6", "padding": "p-6" },
           "children": [
             { "id": "navbar", "type": "Navbar", "style": { "justifyContent": "space-between" }, "children": [
               { "id": "dash-title", "type": "Text", "props": { "value": "Analytics Dashboard" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-bold" } },

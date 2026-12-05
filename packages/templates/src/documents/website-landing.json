@@ -14,7 +14,7 @@
     "featureCard": {
       "id": "feature-card-template",
       "type": "Column",
-      "style": { "padding": "p-6", "borderWidth": "border", "borderColor": "border-border", "borderRadius": "{primitives.radius.2xl}", "gap": "gap-3", "background": "{primitives.color.surface}" },
+      "style": { "display": "flex", "flexDirection": "column", "padding": "p-6", "borderWidth": "border", "borderColor": "border-border", "borderRadius": "{primitives.radius.2xl}", "gap": "gap-3", "background": "{primitives.color.surface}" },
       "slots": { "content": [] }
     }
   },
@@ -44,12 +44,12 @@
             {
               "id": "hero-copy",
               "type": "Column",
-              "style": { "gap": "gap-5" },
+              "style": { "display": "flex", "flexDirection": "column", "gap": "gap-5" },
               "children": [
                 { "id": "hero-badge", "type": "Badge", "style": { "width": "w-fit", "padding": "px-3 py-1", "borderRadius": "rounded-full", "background": "{primitives.color.accent-subtle}" }, "children": [{ "id": "hero-badge-text", "type": "Text", "props": { "value": "AI-generated website components" } }] },
                 { "id": "hero-title", "type": "Text", "props": { "value": "Generate polished landing pages from JSON schema" }, "style": { "fontSize": "text-5xl", "fontWeight": "font-bold", "color": "text-text-primary" } },
                 { "id": "hero-subtitle", "type": "Text", "props": { "value": "Use uidl-runtime to compose hero sections, feature grids, pricing cards, forms, and CTAs without custom React per page." }, "style": { "fontSize": "text-lg", "color": "text-text-secondary" } },
-                { "id": "hero-actions", "type": "Row", "style": { "gap": "gap-3" }, "children": [
+                { "id": "hero-actions", "type": "Row", "style": { "display": "flex", "flexDirection": "row", "gap": "gap-3" }, "children": [
                   { "id": "primary-action", "type": "Button", "props": { "label": "View Components" }, "style": { "padding": "px-5 py-3", "borderRadius": "rounded-xl", "background": "{primitives.color.primary}", "color": "text-white" } },
                   { "id": "secondary-action", "type": "Button", "props": { "label": "Read Contract" }, "style": { "padding": "px-5 py-3", "borderRadius": "rounded-xl", "borderWidth": "border", "borderColor": "border-border" } }
                 ] }
@@ -58,7 +58,7 @@
             {
               "id": "hero-panel",
               "type": "Column",
-              "style": { "padding": "p-6", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.background}", "borderWidth": "border", "borderColor": "border-border", "gap": "gap-4" },
+              "style": { "display": "flex", "flexDirection": "column", "padding": "p-6", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.background}", "borderWidth": "border", "borderColor": "border-border", "gap": "gap-4" },
               "children": [
                 { "id": "panel-title", "type": "Text", "props": { "value": "Generated Sections" }, "style": { "fontWeight": "font-semibold" } },
                 { "id": "panel-table", "type": "DataTable", "props": { "dataSource": "sections", "columns": [{ "key": "name", "label": "Section" }, { "key": "status", "label": "Status" }] } }

@@ -300,6 +300,8 @@
     "id": "page",
     "type": "Column",
     "style": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "gap-0"
     },
     "children": [
@@ -333,6 +335,8 @@
             "id": "kpi-0",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -369,6 +373,8 @@
             "id": "kpi-1",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -405,6 +411,8 @@
             "id": "kpi-2",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -441,6 +449,8 @@
             "id": "kpi-3",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -479,6 +489,8 @@
         "id": "cashflow-section",
         "type": "Column",
         "style": {
+          "display": "flex",
+          "flexDirection": "column",
           "gap": "gap-3",
           "padding": "p-4",
           "borderColor": "{primitives.color.border}",
@@ -519,6 +531,8 @@
             "id": "unpaid-sales",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-3",
               "padding": "p-4"
             },
@@ -627,6 +641,8 @@
             "id": "unpaid-purchase",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-3",
               "padding": "p-4"
             },
@@ -751,6 +767,8 @@
             "id": "pnl-widget",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-3",
               "padding": "p-4"
             },
@@ -775,6 +793,8 @@
             "id": "expenses-widget",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-3",
               "padding": "p-4"
             },
@@ -801,6 +821,8 @@
         "id": "erp-header",
         "type": "Column",
         "style": {
+          "display": "flex",
+          "flexDirection": "column",
           "gap": "gap-2",
           "padding": "p-4",
           "borderColor": "{primitives.color.border}",
@@ -861,6 +883,8 @@
             "id": "erp-kpi-dimensions",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -908,6 +932,8 @@
             "id": "erp-kpi-procure",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -955,6 +981,8 @@
             "id": "erp-kpi-sales",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -1002,6 +1030,8 @@
             "id": "erp-kpi-mrp",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -1049,6 +1079,8 @@
             "id": "erp-kpi-qc",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -1096,6 +1128,8 @@
             "id": "erp-kpi-sla",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
               "borderWidth": "border",
@@ -1161,6 +1195,8 @@
             "id": "erp-core-modules",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-3",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
@@ -1465,6 +1501,8 @@
             "id": "erp-controls",
             "type": "Column",
             "style": {
+              "display": "flex",
+              "flexDirection": "column",
               "gap": "gap-3",
               "padding": "p-4",
               "borderColor": "{primitives.color.border}",
@@ -1514,6 +1552,8 @@
         "id": "erp-dimensions-section",
         "type": "Column",
         "style": {
+          "display": "flex",
+          "flexDirection": "column",
           "gap": "gap-3",
           "padding": "p-4",
           "borderColor": "{primitives.color.border}",
@@ -1851,6 +1891,8 @@
         "id": "erp-projects-section",
         "type": "Column",
         "style": {
+          "display": "flex",
+          "flexDirection": "column",
           "gap": "gap-3",
           "padding": "p-4"
         },

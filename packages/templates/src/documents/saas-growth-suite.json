@@ -8,19 +8,19 @@
     "suiteSection": {
       "id": "suite-section-template",
       "type": "Column",
-      "style": { "padding": "p-6", "borderWidth": "border", "borderColor": "border-border", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.surface}", "gap": "gap-4" },
+      "style": { "display": "flex", "flexDirection": "column", "padding": "p-6", "borderWidth": "border", "borderColor": "border-border", "borderRadius": "{primitives.radius.2xl}", "background": "{primitives.color.surface}", "gap": "gap-4" },
       "slots": { "content": [] }
     }
   },
   "root": {
     "id": "suite-root",
     "type": "Column",
-    "style": { "gap": "gap-6", "padding": "p-8", "background": "{primitives.color.background}" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-6", "padding": "p-8", "background": "{primitives.color.background}" },
     "children": [
       { "id": "hero", "type": "Container", "componentId": "suiteSection", "slots": { "content": [
         { "id": "title", "type": "Text", "props": { "value": "MeridianCRM Launch Suite" }, "style": { "fontSize": "text-4xl", "fontWeight": "font-bold" } },
         { "id": "subtitle", "type": "Text", "props": { "value": "One AI-generated package: marketing website, launch dashboard, campaign brief, board slide, and channel budget." }, "style": { "color": "text-text-secondary" } },
-        { "id": "cta-row", "type": "Row", "style": { "gap": "gap-3" }, "children": [
+        { "id": "cta-row", "type": "Row", "style": { "display": "flex", "flexDirection": "row", "gap": "gap-3" }, "children": [
           { "id": "cta-primary", "type": "Button", "props": { "label": "Open Launch Plan" }, "style": { "padding": "px-4 py-2", "borderRadius": "rounded-xl", "background": "{primitives.color.primary}", "color": "text-white" }, "events": { "onClick": [{ "navigate": { "route": "/launch" } }] } },
           { "id": "cta-secondary", "type": "Button", "props": { "label": "View Budget" }, "events": { "onClick": [{ "navigate": { "route": "/budget" } }] } }
         ] }

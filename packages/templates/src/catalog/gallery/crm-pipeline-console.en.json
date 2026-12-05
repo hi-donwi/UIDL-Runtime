@@ -118,6 +118,8 @@
     "id": "crm-console",
     "type": "Column",
     "style": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "gap-4",
       "padding": "p-4"
     },

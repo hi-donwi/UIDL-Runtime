@@ -45,6 +45,8 @@
       "id": "invoice-layout-template",
       "type": "Column",
       "style": {
+        "display": "flex",
+        "flexDirection": "column",
         "gap": "gap-4",
         "padding": "p-4",
         "borderColor": "{primitives.color.border}",
@@ -101,6 +103,8 @@
     "id": "page",
     "type": "Column",
     "style": {
+      "display": "flex",
+      "flexDirection": "column",
       "gap": "gap-4",
       "padding": "p-4",
       "maxWidth": "max-w-3xl"

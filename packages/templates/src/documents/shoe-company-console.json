@@ -32,7 +32,7 @@
   "root": {
     "id": "shoe-console",
     "type": "Column",
-    "style": { "gap": "gap-4", "padding": "p-4" },
+    "style": { "display": "flex", "flexDirection": "column", "gap": "gap-4", "padding": "p-4" },
     "children": [
       { "id": "shoe-header", "type": "Navbar", "componentId": "pageHeader", "slots": { "title": [{ "id": "shoe-title", "type": "Text", "props": { "value": "Toko Sepatu Nusantara" }, "style": { "fontSize": "text-2xl", "fontWeight": 700 } }], "actions": [{ "id": "close-pos", "type": "Button", "props": { "label": "Close POS Shift" } }, { "id": "new-invoice", "type": "Button", "props": { "label": "+ Sales Invoice" } }] } },
       { "id": "shoe-kpis", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(180px, 1fr))" } }, "style": { "display": "grid", "gap": "gap-3" }, "children": [
