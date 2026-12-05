@@ -127,6 +127,83 @@ void main() {
     });
   });
 
+  group('ActionDispatcher command', () {
+    test('passes the name and payload of the spec to onCommand', () async {
+      String? name;
+      Map<String, dynamic>? payload;
+      final dispatcher = ActionDispatcher(
+        state: <String, dynamic>{},
+        scope: <String, dynamic>{},
+        onCommand: (command, params) async {
+          name = command;
+          payload = params;
+        },
+      );
+
+      await dispatcher.execute({
+        'command': {
+          'name': 'exportReport',
+          'payload': {'format': 'pdf'},
+        },
+      });
+
+      expect(name, 'exportReport');
+      expect(payload, {'format': 'pdf'});
+    });
+
+    test('resolves a bound name and payload against the event', () async {
+      String? name;
+      Map<String, dynamic>? payload;
+      final dispatcher = ActionDispatcher(
+        state: <String, dynamic>{},
+        scope: <String, dynamic>{},
+        onCommand: (command, params) async {
+          name = command;
+          payload = params;
+        },
+      );
+
+      await dispatcher.execute(
+        {
+          'command': {
+            'name': {r'$bind': 'event.command'},
+            'payload': {r'$bind': 'event.args'},
+          },
+        },
+        {
+          'command': 'openInvoice',
+          'args': {'id': 7},
+        },
+      );
+
+      expect(name, 'openInvoice');
+      expect(payload, {'id': 7});
+    });
+
+    test('still reads the command and params keys of earlier documents', () async {
+      String? name;
+      Map<String, dynamic>? payload;
+      final dispatcher = ActionDispatcher(
+        state: <String, dynamic>{},
+        scope: <String, dynamic>{},
+        onCommand: (command, params) async {
+          name = command;
+          payload = params;
+        },
+      );
+
+      await dispatcher.execute({
+        'command': {
+          'command': 'refresh',
+          'params': {'scope': 'all'},
+        },
+      });
+
+      expect(name, 'refresh');
+      expect(payload, {'scope': 'all'});
+    });
+  });
+
   group('UidlDocumentState', () {
     test('manages state and notifies listeners', () {
       const doc = UidlDocument(
