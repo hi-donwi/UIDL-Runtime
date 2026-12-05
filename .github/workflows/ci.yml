@@ -66,6 +66,20 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
+      # The wrapper downloads its own jar, and then Maven, the first time it runs, each in one
+      # request. One refused or dropped request would fail the job, so both are fetched here,
+      # again until they arrive.
+      - name: Fetch the Maven wrapper and Maven
+        run: |
+          for module in server/uidl-generator server/uidl-server runtime-android; do
+            for attempt in 1 2 3 4 5; do
+              (cd "$module" && chmod +x ./mvnw && ./mvnw --version) && continue 2
+              echo "::warning::$module: the Maven wrapper failed, attempt $attempt of 5"
+              sleep $((attempt * 15))
+            done
+            exit 1
+          done
+
       - name: Test and install Java UIDL Generator
         run: |
           chmod +x ./mvnw
