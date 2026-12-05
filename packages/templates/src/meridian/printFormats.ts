@@ -10,6 +10,13 @@ import {
   suppliers,
 } from "./mockData";
 
+/**
+ * Row and Column lay out as flex (ADR-0023), so a row that spreads its children to both ends
+ * keeps them on one line. On a narrow screen that squeezes them into columns of a few words
+ * each; these rows wrap their children onto a second line instead.
+ */
+const WRAP_ON_A_NARROW_SCREEN = "flex-wrap gap-x-4 gap-y-1";
+
 export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | undefined {
   const inv = salesInvoices.find((i) => i.id === invoiceId) ?? purchaseInvoices.find((i) => i.id === invoiceId);
   if (!inv) return undefined;
@@ -54,6 +61,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
           id: "nav-bar",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn", "← Kembali ke Invoice", `/meridian/edit/SalesInvoice/${inv.id}`),
             {
@@ -127,6 +135,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
               id: "row-dpp",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [
                 text("lbl-dpp", "Dasar Pengenaan Pajak (DPP) :", { fontSize: "text-sm", fontWeight: 600 }),
                 text("val-dpp", formatIDR(inv.subtotal), { fontSize: "text-sm", fontWeight: 600 }),
@@ -136,6 +145,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
               id: "row-ppn",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [
                 text("lbl-ppn", "PPN yang Terutang = 11% x Dasar Pengenaan Pajak :", { fontSize: "text-sm", fontWeight: 600 }),
                 text("val-ppn", formatIDR(inv.tax), { fontSize: "text-sm", fontWeight: 600, color: "{primitives.color.accent}" }),
@@ -145,6 +155,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
               id: "row-grand",
               type: "Row",
               style: { justifyContent: "space-between", borderWidth: "border-t", borderColor: "#d1d5db", padding: "pt-2" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [
                 text("lbl-grand", "Total Nilai Transaksi Termasuk PPN :", { fontSize: "text-base", fontWeight: 700 }),
                 text("val-grand", formatIDR(inv.total), { fontSize: "text-base", fontWeight: 700 }),
@@ -157,6 +168,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
           id: "signature-block",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "flex-end", padding: "pt-6" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "qr-info",
@@ -222,6 +234,7 @@ export function buildDeliveryNotePrintDocument(dnId: string): UIDLDocument | und
           id: "dn-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-dn-btn", "← Kembali ke Delivery Note", `/meridian/edit/DeliveryNote/${dn.id}`),
             button("print-dn-btn", "Cetak Surat Jalan", `/meridian/print/delivery-note/DeliveryNote/${dn.id}`, "primary", "truck"),
@@ -347,6 +360,7 @@ export function buildPurchaseOrderPrintDocument(poId: string): UIDLDocument | un
           id: "po-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-po-btn", "← Kembali ke PO", `/meridian/edit/PurchaseOrder/${po.id}`),
             button("print-po-btn", "Cetak Slip PO", `/meridian/print/purchase-order/PurchaseOrder/${po.id}`, "primary", "printer"),
@@ -403,6 +417,7 @@ export function buildPurchaseOrderPrintDocument(poId: string): UIDLDocument | un
           id: "po-auth-signs",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-8", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "po-maker",
@@ -455,6 +470,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
           id: "coa-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-coa", "← Kembali ke Console", "/console/medical-device/dashboard"),
             { id: "coa-badge-iso", type: "Text", props: { text: "ISO 13485 & CE Mark Class IIa Certified" }, style: { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" } },
@@ -464,6 +480,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
           id: "coa-header",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", gap: "gap-4", padding: "py-2" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "coa-title-col",
@@ -531,6 +548,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
           id: "coa-signs",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-6", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "coa-sign-1",
@@ -581,6 +599,7 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
           id: "presc-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-presc", "← Kembali ke Console", "/console/hospital-medika/dashboard"),
             text("presc-inst", "Instalasi Farmasi RS Medika Nusantara", { fontSize: "text-xs", fontWeight: 700 }),
@@ -600,6 +619,7 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
           id: "presc-patient-box",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "p-col-1",
@@ -653,6 +673,7 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
           id: "presc-signs",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-6", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "doc-sign",
@@ -703,6 +724,7 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
           id: "akad-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-akad", "← Kembali ke Console", "/console/koperasi-bmt/dashboard"),
             text("akad-dps", "Dewan Pengawas Syariah (DPS) Terakreditasi DSN-MUI", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
@@ -749,6 +771,7 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
           id: "akad-signs",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "flex-end", padding: "pt-6", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "sign-p1",
@@ -814,6 +837,7 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
           id: "packing-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-pack", "← Kembali ke Console", "/console/omnichannel-dist/dashboard"),
             text("pack-status", "Status: Ready to Ship (Pick & Pack Done)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
@@ -833,6 +857,7 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
           id: "pack-meta",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "pack-c1",
@@ -885,6 +910,7 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
           id: "pack-footer",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-4", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             text("pack-officer", "Picker & Packer: Budi S. (ID #14)", { fontSize: "text-xs" }),
             text("pack-time", "Packed Time: 2027-02-14 11:20:45", { fontSize: "text-xs" }),
@@ -916,6 +942,7 @@ export function buildPosReceiptPrintDocument(id: string): UIDLDocument {
           id: "pos-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-3" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-pos", "← Kembali ke Console", "/console/shoe-company/dashboard"),
             text("pos-paid-badge", "PAID (LUNAS)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
@@ -955,24 +982,28 @@ export function buildPosReceiptPrintDocument(id: string): UIDLDocument {
               id: "row-sub",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("lbl-sub", "Subtotal"), text("val-sub", "Rp 520.000", { fontWeight: 600 })],
             },
             {
               id: "row-disc",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("lbl-disc", "Diskon Member (10%)"), text("val-disc", "-Rp 52.000", { fontWeight: 600, textColor: "#059669" })],
             },
             {
               id: "row-ppn",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("lbl-ppn", "PPN 11% (Sudah Termasuk)"), text("val-ppn", "Rp 46.378")],
             },
             {
               id: "row-tot",
               type: "Row",
               style: { justifyContent: "space-between", borderWidth: "border-t", padding: "pt-1" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("lbl-tot", "TOTAL PEMBAYARAN", { fontWeight: 700 }), text("val-tot", "Rp 468.000", { fontWeight: 700, fontSize: "text-sm" })],
             },
           ],
@@ -1021,6 +1052,7 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
           id: "tui-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-tui", "← Kembali ke Console", "/console/school-abc/dashboard"),
             text("tui-badge", "Status Tagihan: Terbit (Active Bill)", { fontSize: "text-xs", fontWeight: 700, textColor: "#0284c7" }),
@@ -1040,6 +1072,7 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
           id: "tui-student-info",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "tui-c1",
@@ -1081,6 +1114,7 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
           id: "tui-total-box",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "#f0fdf4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             text("tui-terbilang", "Terbilang: Sembilan Ratus Ribu Rupiah", { fontSize: "text-xs", italic: true }),
             text("tui-total-nom", "TOTAL TAGIHAN: Rp 900.000", { fontSize: "text-base", fontWeight: 700, textColor: "#15803d" }),
@@ -1090,6 +1124,7 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
           id: "tui-signs",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "flex-end", padding: "pt-6", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "tui-bendahara",
@@ -1162,6 +1197,7 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
           id: "wo-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-wo", "← Kembali ke Console", "/console/factory-abc/dashboard"),
             text("wo-stat-badge", "Status: Released to Production (WIP)", { fontSize: "text-xs", fontWeight: 700, textColor: "#d97706" }),
@@ -1181,6 +1217,7 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
           id: "wo-meta",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "wo-c1",
@@ -1245,6 +1282,7 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
           id: "wo-footer",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-4", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             text("wo-ppic", "Disetujui PPIC: Ir. Agus Setiawan", { fontSize: "text-xs", fontWeight: 600 }),
             text("wo-mgr", "Manajer Produksi: Bambang Haryadi, S.T.", { fontSize: "text-xs", fontWeight: 600 }),
@@ -1280,6 +1318,7 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
           id: "roast-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-roast", "← Kembali ke Console", "/console/food-roasters/dashboard"),
             text("roast-grade-badge", "SCA SPECIALTY GRADE 1 (SCORE: 88.25)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
@@ -1299,6 +1338,7 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
           id: "roast-meta",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "roast-c1",
@@ -1339,6 +1379,7 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
           id: "roast-signs",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", padding: "pt-4", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             text("r-roaster", "Head Roaster: Dimas Anggoro (ID #R04)", { fontSize: "text-xs", fontWeight: 600 }),
             text("r-qgrader", "Certified Q-Arabica Grader: Lisa Permata (CQI #40921)", { fontSize: "text-xs", fontWeight: 700 }),
@@ -1372,6 +1413,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
           id: "bast-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-bast", "← Kembali ke Console", "/console/epc-contractor/dashboard"),
             text("bast-appr-badge", "STATUS BAST: APPROVED & VERIFIED", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
@@ -1392,6 +1434,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
           id: "bast-proj-info",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "bast-c1",
@@ -1446,6 +1489,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
           id: "bast-signs",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-6", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "sign-kontraktor",
@@ -1510,6 +1554,7 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
           id: "quote-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-quo", "← Kembali ke Console", "/console/crm-pipeline/dashboard"),
             text("quo-valid-badge", "Proposal Valid s/d 15 Maret 2027", { fontSize: "text-xs", fontWeight: 700, textColor: "#0284c7" }),
@@ -1529,6 +1574,7 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
           id: "quote-meta",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "q-c1",
@@ -1575,24 +1621,28 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
               id: "q-r1",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("ql-sub", "Subtotal Bruto"), text("qv-sub", "Rp 225.000.000", { fontWeight: 600 })],
             },
             {
               id: "q-r2",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("ql-disc", "Diskon Multi-Year Contract (15%)"), text("qv-disc", "-Rp 33.750.000", { fontWeight: 600, textColor: "#059669" })],
             },
             {
               id: "q-r3",
               type: "Row",
               style: { justifyContent: "space-between" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("ql-ppn", "PPN 11%"), text("qv-ppn", "Rp 21.037.500")],
             },
             {
               id: "q-r4",
               type: "Row",
               style: { justifyContent: "space-between", borderWidth: "border-t", padding: "pt-1" },
+              props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [text("ql-tot", "TOTAL NILAI KONTRAK", { fontWeight: 700 }), text("qv-tot", "Rp 212.287.500", { fontWeight: 700, fontSize: "text-sm", textColor: "#059669" })],
             },
           ],
@@ -1601,6 +1651,7 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
           id: "quote-signs",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", padding: "pt-4", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             text("q-rep", "Sales Director: Randy Gunawan", { fontSize: "text-xs", fontWeight: 700 }),
             {
@@ -1643,6 +1694,7 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
           id: "inc-nav",
           type: "Row",
           style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border-b", padding: "pb-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-inc", "← Kembali ke Console", "/console/helpdesk/dashboard"),
             text("inc-sla-badge", "SLA COMPLIANCE: 100% (MTTR 48 MINS < 60 MINS)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
@@ -1662,6 +1714,7 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
           id: "inc-meta",
           type: "Row",
           style: { justifyContent: "space-between", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
               id: "i-c1",
@@ -1712,6 +1765,7 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
           id: "inc-footer",
           type: "Row",
           style: { justifyContent: "space-between", padding: "pt-4", textAlign: "center" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             text("inc-sre", "Lead SRE: Fahmi Aziz", { fontSize: "text-xs", fontWeight: 600 }),
             text("inc-vp", "VP of Engineering Support: Ir. Gunawan Pratama", { fontSize: "text-xs", fontWeight: 700 }),

@@ -87,3 +87,60 @@ describe("Document Layout and Container Constraints", () => {
     expect(shell?.className).toContain("p-6");
   });
 });
+
+describe("Row and Column lay out their children", () => {
+  const rendered = (root: UIDLDocument["root"]) => {
+    const doc: UIDLDocument = { version: "1.0.0", id: "flex-default", name: "Flex default", root };
+    const { container } = render(<UIDocumentRenderer document={doc} />);
+    return (id: string) => Array.from(container.querySelector(`[data-node-id="${id}"]`)?.classList ?? []);
+  };
+
+  it("lays out a Row as a flex row and a Column as a flex column by default", () => {
+    const classes = rendered({
+      id: "page",
+      type: "Column",
+      children: [
+        { id: "bar", type: "Row", children: [{ id: "a", type: "Text", props: { value: "A" } }, { id: "b", type: "Text", props: { value: "B" } }] },
+      ],
+    });
+    expect(classes("page")).toEqual(expect.arrayContaining(["flex", "flex-col"]));
+    expect(classes("bar")).toEqual(expect.arrayContaining(["flex", "flex-row"]));
+  });
+
+  it("keeps the display and direction a document gives them", () => {
+    const classes = rendered({
+      id: "page",
+      type: "Column",
+      props: { className: "grid grid-cols-2 gap-4" },
+      children: [
+        { id: "stacked", type: "Row", props: { className: "flex-col md:flex-row" } },
+        { id: "hidden", type: "Row", props: { className: "hidden md:flex" } },
+        { id: "styled", type: "Column", style: { display: "grid" } },
+      ],
+    });
+    expect(classes("page")).toEqual(expect.arrayContaining(["grid", "grid-cols-2", "gap-4"]));
+    expect(classes("page")).not.toContain("flex");
+    expect(classes("stacked")).toEqual(expect.arrayContaining(["flex", "flex-col", "md:flex-row"]));
+    expect(classes("stacked")).not.toContain("flex-row");
+    expect(classes("hidden")).toEqual(expect.arrayContaining(["hidden", "md:flex"]));
+    expect(classes("hidden")).not.toContain("flex");
+    expect(classes("styled")).toContain("grid");
+    expect(classes("styled")).not.toContain("flex");
+  });
+
+  it("lets a Spacer keep the size a document gives it", () => {
+    const classes = rendered({
+      id: "page",
+      type: "Column",
+      children: [
+        { id: "sign", type: "Spacer", style: { height: "h-14" } },
+        { id: "fixed", type: "Spacer", props: { className: "flex-none" } },
+      ],
+    });
+    // flex-1 would set flex-basis 0, which ignores the height in a flex column.
+    expect(classes("sign")).toEqual(expect.arrayContaining(["flex-auto", "h-14"]));
+    expect(classes("sign")).not.toContain("flex-1");
+    expect(classes("fixed")).toContain("flex-none");
+    expect(classes("fixed")).not.toContain("flex-auto");
+  });
+});

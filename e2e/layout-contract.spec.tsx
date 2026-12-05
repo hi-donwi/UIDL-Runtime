@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; projected?: string };
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; projected?: string };
 // Common host integration: action-button styling must not turn a pager into a tall sliver.
 const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
 
@@ -36,6 +36,20 @@ for (const width of [320, 768, 1440]) {
     expect(Math.abs(next!.y - bounds!.y)).toBeLessThanOrEqual(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await test.info().attach("pagination", { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
+for (const width of [320, 1440]) {
+  test(`signature spaces keep their height inside a Row of Columns at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 600 });
+    await page.setContent(`<style>${stylesheet}</style>${fixtures.signatures}`);
+    for (const id of ["maker", "checker"]) {
+      const space = await page.locator(`[data-node-id="${id}-space"]`).boundingBox();
+      const label = await page.locator(`[data-node-id="${id}-label"]`).boundingBox();
+      const name = await page.locator(`[data-node-id="${id}-name"]`).boundingBox();
+      expect(space!.height).toBeGreaterThanOrEqual(56);
+      expect(name!.y - (label!.y + label!.height)).toBeGreaterThanOrEqual(56);
+    }
   });
 }
 

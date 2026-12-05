@@ -136,16 +136,24 @@ export interface RowProps extends HTMLAttributes<HTMLDivElement> {
   children?: ReactNode;
 }
 
-export function Row({ children, ...props }: RowProps) {
-  return <div {...props}>{children}</div>;
+/**
+ * A flex row (ADR-0023). A display or direction the document gives it wins: `grid` or `hidden`
+ * replaces `flex`, and `flex-col` replaces `flex-row`.
+ */
+export function Row({ children, className, ...props }: RowProps) {
+  return <div {...props} className={cn("flex flex-row", className)}>{children}</div>;
 }
 
 export interface ColumnProps extends HTMLAttributes<HTMLDivElement> {
   children?: ReactNode;
 }
 
-export function Column({ children, ...props }: ColumnProps) {
-  return <div {...props}>{children}</div>;
+/**
+ * A flex column (ADR-0023). It stretches its children across its width, as a block stretched
+ * block children; a document's own display or direction wins, as on a Row.
+ */
+export function Column({ children, className, ...props }: ColumnProps) {
+  return <div {...props} className={cn("flex flex-col", className)}>{children}</div>;
 }
 
 export interface StackProps extends HTMLAttributes<HTMLDivElement> {
@@ -158,8 +166,12 @@ export function Stack({ children, ...props }: StackProps) {
 
 export type SpacerProps = HTMLAttributes<HTMLDivElement>;
 
+/**
+ * Takes the free space of a flex Row or Column, and keeps a height or width the document gives it
+ * (ADR-0023). `flex-1` would set flex-basis 0, which ignores that size.
+ */
 export function Spacer(props: SpacerProps) {
-  return <div {...props} className={cn("flex-1", props.className)} />;
+  return <div {...props} className={cn("flex-auto", props.className)} />;
 }
 
 export type DividerProps = HTMLAttributes<HTMLHRElement>;

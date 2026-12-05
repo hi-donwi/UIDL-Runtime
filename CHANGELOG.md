@@ -8,6 +8,20 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `Row` lays out as a flex row and `Column` as a flex column by default (ADR-0023), as the
+  Flutter runtime lays them out. They rendered a plain `<div>`, so a `Row` that named no display
+  stacked its children, and a `gap` without one spaced nothing. A display or direction the
+  document gives still wins (`grid`, `hidden`, `flex-col`). A document that relied on a `Row`
+  stacking its children gives it `flex-col`. A `Column` stretches an inline child, such as a
+  button, across its width unless the document aligns it.
+  - No box of the JSON documents the package ships moves. In the reference app the gaps of the
+    `Column` nodes under 121 ids now apply, and the print formats lay out their rows as written.
+  - `Spacer` takes the free space with `flex-auto` in place of `flex-1`, so it keeps a height or
+    width the document gives it, which `flex-1` ignores in a flex Row or Column: the signature
+    spaces of the print formats keep their height.
+  - On a narrow screen the print formats wrap the 47 rows that spread their children to both
+    ends, and the settings tabs wrap. The buttons of the dashboard's invoice cards keep their
+    width.
 - The package is built for the browsers of Baseline Widely Available on 2026-01-01: Chrome and
   Edge 111, Firefox 114, Safari and iOS 16.4 (ADR-0022). 0.2.0 was built for Chrome 87, Edge 88,
   Firefox 78 and Safari 14, yet the stylesheet, which Tailwind CSS 4 builds, keeps 95.5% of its
