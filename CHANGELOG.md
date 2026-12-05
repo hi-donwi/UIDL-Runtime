@@ -38,9 +38,20 @@ All notable changes to this project are documented here. The format follows
     module's top level. The suite passes unchanged.
   - Apps and tests: Vite 8.4.1 and `@vitejs/plugin-react` 6.3.1. The reference and
     workspace-control apps build with them, and Vitest transforms the tests with them.
-  - The bundle budget check bundles each case with Vite 8, so with Rolldown where it used Rollup,
-    and with esbuild 0.28.2, which the repository now names as a dev dependency of its own:
-    Vite 8 takes esbuild only as an optional peer.
+  - The bundle budget check bundles each case three ways: with Vite 8, so with Rolldown; with
+    Rollup 4, which Vite 7 and before bundle with; and with esbuild 0.28.2. The repository names
+    esbuild, Rollup and `@rollup/plugin-node-resolve` as dev dependencies of their own: Vite 8
+    takes esbuild only as an optional peer and does not bundle with Rollup.
+  - The Vite and Vitest configurations move to `vite.config.mts` and `vitest.config.mts`. Every
+    build and every test run warned that its configuration could not load under
+    `configLoader: 'native'`, which Vite plans to make its default: the root package is not
+    `"type": "module"`, so Node reads a `.ts` file of it as CommonJS. An `.mts` file is an ES
+    module either way, and the Vite configuration no longer reads `__dirname`, which an ES module
+    does not have.
+  - CI: the workflow pins `actions/setup-java`, `subosito/flutter-action` and
+    `actions/upload-artifact` to a commit, as it pinned its other actions already. Each is the
+    commit its tag, `v4`, `v2` and `v4`, names today, of releases v4.9.1, v2.23.0 and v4.6.2,
+    so CI runs what it ran; a tag that moves no longer changes that.
   - Types: TypeScript 6.0.3, which checks the code and writes the declarations; the build is
     byte for byte the one TypeScript 5.6 gave. `tsconfig.json` drops `baseUrl`, which TypeScript
     6 deprecates; every `paths` entry is relative already. It names `"types": ["node"]`, since
