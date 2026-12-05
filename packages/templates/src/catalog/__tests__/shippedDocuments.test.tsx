@@ -110,13 +110,13 @@ function unappliedStyle(document: UIDLDocument, shippedClasses: Set<string>): st
   return found;
 }
 
-/** The displays under which `gap` spaces an element's children. */
-const GAP_DISPLAYS = /^(flex|inline-flex|grid|inline-grid)$/;
+/** The displays a class can give a Row or Column: under the first, `gap` spaces nothing. */
+const BLOCK_DISPLAYS = /^(block|inline-block|inline|flow-root|contents|list-item|table)$/;
+const OTHER_DISPLAYS = /^(flex|inline-flex|grid|inline-grid|hidden)$/;
 
 /**
- * Row and Column render as a plain element, so a document gives them their layout. One that sets
- * a gap and no flex or grid display lays out as a block: the gap spaces nothing, and a Row stacks
- * its children one under another.
+ * Row and Column lay out as flex unless a document gives them another display (ADR-0023). One
+ * that sets a gap and a block or inline display spaces nothing with it.
  */
 function gapsWithoutLayout(document: UIDLDocument): string[] {
   const found: string[] = [];
@@ -128,8 +128,11 @@ function gapsWithoutLayout(document: UIDLDocument): string[] {
         .flatMap((value) => value.split(/\s+/));
       const inline = (node.props?.style ?? {}) as Record<string, unknown>;
       const gap = classes.some((name) => name.startsWith("gap-")) || inline.gap !== undefined;
-      const laidOut = classes.some((name) => GAP_DISPLAYS.test(name)) || GAP_DISPLAYS.test(String(inline.display ?? ""));
-      if (gap && !laidOut) found.push(`${node.id}: a ${node.type} with a gap and no flex or grid display`);
+      const displays = classes.filter((name) => BLOCK_DISPLAYS.test(name) || OTHER_DISPLAYS.test(name));
+      const display = inline.display !== undefined ? String(inline.display) : displays.pop();
+      if (gap && display !== undefined && BLOCK_DISPLAYS.test(display)) {
+        found.push(`${node.id}: a ${node.type} with a gap and a ${display} display`);
+      }
     }
     node.children?.forEach(visit);
     for (const slotNodes of Object.values(node.slots ?? {})) slotNodes.forEach(visit);

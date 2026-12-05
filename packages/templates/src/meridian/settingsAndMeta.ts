@@ -114,6 +114,9 @@ export function buildSettingsDocument(): UIDLDocument {
     id: "settings-tabs",
     type: "Row",
     style: { gap: "gap-1", padding: "p-4", borderColor: "{primitives.color.border}", borderWidth: "border-b" },
+    // A Row lays out as a flex row (ADR-0023): on a narrow screen the tabs wrap rather than
+    // run past its edge.
+    props: { className: "flex-wrap" },
     children: SETTINGS_TABS.map((tab) => ({
       id: `tab-btn-${tab.id}`,
       type: "Button",

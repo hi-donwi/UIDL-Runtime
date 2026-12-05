@@ -79,7 +79,7 @@ test("full journey: sidebar accordion, list -> open -> pre-filled form -> save -
   // SalesInvoice's list is now $query-backed DataTable, not the hand-composed
   // whole-row-clickable Row list other Meridian doctypes still use — it navigates via a per-row
   // "Open" action instead (README §Row actions (DataTable)), scoped to the row's data-row-id.
-  await page.locator("[data-row-id='SINV-2027-00001']").getByRole("button", { name: "Open" }).click();
+  await page.locator("[data-row-id='SINV-2027-00001']").getByRole("button", { name: "Open", exact: true }).click();
   await expect(page).toHaveURL(/\/meridian\/edit\/SalesInvoice\/SINV-2027-00001$/);
   await expect(page.getByText("Grand Total Rp 34.132.500")).toBeVisible();
 

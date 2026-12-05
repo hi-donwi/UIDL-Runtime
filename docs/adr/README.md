@@ -41,3 +41,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0020](0020-a-long-data-table-renders-the-rows-near-the-screen.md) | A long DataTable renders the rows near the screen | Accepted | 2026-12-04 |
 | [0021](0021-an-app-bundles-only-the-modules-it-uses.md) | An app bundles only the modules it uses | Accepted | 2026-12-04 |
 | [0022](0022-the-package-is-built-for-baseline-widely-available.md) | The package is built for the browsers of Baseline Widely Available | Accepted | 2026-12-05 |
+| [0023](0023-row-and-column-lay-out-as-flex-by-default.md) | Row and Column lay out as flex by default | Accepted | 2026-12-05 |

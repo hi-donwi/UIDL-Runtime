@@ -136,16 +136,24 @@ export interface RowProps extends HTMLAttributes<HTMLDivElement> {
   children?: ReactNode;
 }
 
-export function Row({ children, ...props }: RowProps) {
-  return <div {...props}>{children}</div>;
+/**
+ * A flex row (ADR-0023). A display or direction the document gives it wins: `grid` or `hidden`
+ * replaces `flex`, and `flex-col` replaces `flex-row`.
+ */
+export function Row({ children, className, ...props }: RowProps) {
+  return <div {...props} className={cn("flex flex-row", className)}>{children}</div>;
 }
 
 export interface ColumnProps extends HTMLAttributes<HTMLDivElement> {
   children?: ReactNode;
 }
 
-export function Column({ children, ...props }: ColumnProps) {
-  return <div {...props}>{children}</div>;
+/**
+ * A flex column (ADR-0023). It stretches its children across its width, as a block stretched
+ * block children; a document's own display or direction wins, as on a Row.
+ */
+export function Column({ children, className, ...props }: ColumnProps) {
+  return <div {...props} className={cn("flex flex-col", className)}>{children}</div>;
 }
 
 export interface StackProps extends HTMLAttributes<HTMLDivElement> {

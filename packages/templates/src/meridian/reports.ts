@@ -670,6 +670,7 @@ function unpaidInvoicesWidget(id: string, title: string, invoices: Array<{ statu
   const { paid, unpaid, count } = paidUnpaidSummary(invoices);
   const total = paid + unpaid;
   const paidShare = total > 0 ? Math.round((paid / total) * 100) : 0;
+  const view = button(`${id}-view`, `View ${title}`, listRoute);
 
   return {
     id,
@@ -693,7 +694,8 @@ function unpaidInvoicesWidget(id: string, title: string, invoices: Array<{ statu
         style: { width: "w-full", background: "{primitives.color.border}" },
         children: count > 0 ? [{ id: `${id}-bar-fill`, type: "Row", props: { style: { width: `${paidShare}%`, height: "100%", background: barColor } }, children: [] }] : [],
       },
-      button(`${id}-view`, `View ${title}`, listRoute),
+      // A Column stretches its children (ADR-0023); the button keeps its own width.
+      { ...view, props: { ...view.props, style: { alignSelf: "flex-start" } } },
     ],
   };
 }
