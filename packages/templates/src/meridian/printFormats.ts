@@ -1,4 +1,4 @@
-import type { UIDLDocument } from "~/types";
+import type { UIDLDocument, UIDLNode } from "~/types";
 import { formatIDR, text, button } from "./buildDocument";
 import { formatTerbilang } from "~/utils/i18n";
 import {
@@ -16,6 +16,25 @@ import {
  * each; these rows wrap their children onto a second line instead.
  */
 const WRAP_ON_A_NARROW_SCREEN = "flex-wrap gap-x-4 gap-y-1";
+
+/**
+ * Colour as text on paper. The theme's success and error colours read on the white page, so
+ * they are named as tokens. In a shaded box success falls below 3:1; there it is mixed with
+ * the text colour, which also gives the darker green that a few lines ask for. The theme's
+ * accent and warning colours do not read on paper at all, so blue and amber are written out.
+ * The pale green fill is mixed from the success token, so that it follows a dark theme too.
+ */
+const SUCCESS = "{primitives.color.success}";
+const ERROR = "{primitives.color.error}";
+const INFO_INK = { color: "#0284c7" };
+const WARNING_INK = { color: "#d97706" };
+const SUCCESS_INK = { color: "color-mix(in srgb, var(--color-success) 60%, var(--color-text-primary))" };
+const SUCCESS_TINT = { backgroundColor: "color-mix(in srgb, var(--color-success) 8%, transparent)" };
+
+/** CSS that StyleIntent has no field or value for, set on the element as it is. */
+function withCss(node: UIDLNode, css: Record<string, string>): UIDLNode {
+  return { ...node, props: { ...node.props, style: { ...(node.props?.style as Record<string, string> | undefined), ...css } } };
+}
 
 export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | undefined {
   const inv = salesInvoices.find((i) => i.id === invoiceId) ?? purchaseInvoices.find((i) => i.id === invoiceId);
@@ -49,9 +68,10 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
         padding: "p-6",
         maxWidth: "max-w-4xl",
         margin: "mx-auto",
-        background: "#ffffff",
+        background: "{primitives.color.background}",
+        color: "{primitives.color.text-primary}",
         borderWidth: "border",
-        borderColor: "#d1d5db",
+        borderColor: "{primitives.color.border}",
         borderRadius: "rounded-lg",
         shadow: "shadow-md",
       },
@@ -78,7 +98,8 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
         {
           id: "faktur-header",
           type: "Column",
-          style: { alignItems: "center", textAlign: "center", gap: "gap-1", borderWidth: "border-b", padding: "pb-4" },
+          style: { alignItems: "center", gap: "gap-1", borderWidth: "border-b", padding: "pb-4" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("fp-title", "FAKTUR PAJAK", { fontSize: "text-2xl", fontWeight: 700, letterSpacing: "tracking-wide" }),
             text("fp-serial", `Kode dan Nomor Seri Faktur Pajak : 010.027-27.${inv.id.replace(/\D/g, "").padStart(8, "0")}`, { fontSize: "text-sm", fontWeight: 600, color: "{primitives.color.text-primary}" }),
@@ -88,7 +109,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
         {
           id: "pkp-penjual",
           type: "Column",
-          style: { gap: "gap-1", borderWidth: "border", borderColor: "#e5e7eb", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          style: { gap: "gap-1", borderWidth: "border", borderColor: "{primitives.color.border}", padding: "p-3", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
           children: [
             text("penjual-title", "PENGUSAHA KENA PAJAK (PENJUAL)", { fontSize: "text-xs", fontWeight: 700, color: "{primitives.color.text-secondary}" }),
             text("penjual-nama", "Nama : PT Meridian Trading Nusantara", { fontSize: "text-sm", fontWeight: 600 }),
@@ -100,7 +121,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
         {
           id: "pkp-pembeli",
           type: "Column",
-          style: { gap: "gap-1", borderWidth: "border", borderColor: "#e5e7eb", padding: "p-3", borderRadius: "rounded-md" },
+          style: { gap: "gap-1", borderWidth: "border", borderColor: "{primitives.color.border}", padding: "p-3", borderRadius: "rounded-md" },
           children: [
             text("pembeli-title", "PEMBELI BARANG KENA PAJAK / PENERIMA JASA KENA PAJAK", { fontSize: "text-xs", fontWeight: 700, color: "{primitives.color.text-secondary}" }),
             text("pembeli-nama", `Nama : ${partyName}`, { fontSize: "text-sm", fontWeight: 600 }),
@@ -129,7 +150,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
         {
           id: "faktur-totals",
           type: "Column",
-          style: { gap: "gap-2", borderWidth: "border", borderColor: "#e5e7eb", padding: "p-4", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
+          style: { gap: "gap-2", borderWidth: "border", borderColor: "{primitives.color.border}", padding: "p-4", borderRadius: "rounded-md", background: "{primitives.color.surface}" },
           children: [
             {
               id: "row-dpp",
@@ -154,7 +175,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
             {
               id: "row-grand",
               type: "Row",
-              style: { justifyContent: "space-between", borderWidth: "border-t", borderColor: "#d1d5db", padding: "pt-2" },
+              style: { justifyContent: "space-between", borderWidth: "border-t", borderColor: "{primitives.color.border}", padding: "pt-2" },
               props: { className: WRAP_ON_A_NARROW_SCREEN },
               children: [
                 text("lbl-grand", "Total Nilai Transaksi Termasuk PPN :", { fontSize: "text-base", fontWeight: 700 }),
@@ -167,7 +188,7 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
         {
           id: "signature-block",
           type: "Row",
-          style: { justifyContent: "space-between", alignItems: "flex-end", padding: "pt-6" },
+          style: { justifyContent: "space-between", alignItems: "end", padding: "pt-6" },
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             {
@@ -183,21 +204,22 @@ export function buildTaxInvoicePrintDocument(invoiceId: string): UIDLDocument | 
                     size: 80,
                   },
                 },
-                text("terbilang-text", `Terbilang: ${formatTerbilang(inv.total)}`, { fontSize: "text-xs", fontWeight: 600, fontStyle: "italic" }),
+                withCss(text("terbilang-text", `Terbilang: ${formatTerbilang(inv.total)}`, { fontSize: "text-xs", fontWeight: 600 }), { fontStyle: "italic" }),
                 text("qr-note", "Sesuai dengan ketentuan perpajakan Republik Indonesia (UU HPP & PMK No. 65/2022).", { fontSize: "text-xs", color: "{primitives.color.text-muted}" }),
-                text("qr-valid", "Faktur Pajak ini sah dan telah teregistrasi di DJP e-Faktur.", { fontSize: "text-xs", color: "#10b981", fontWeight: 600 }),
+                text("qr-valid", "Faktur Pajak ini sah dan telah teregistrasi di DJP e-Faktur.", { fontSize: "text-xs", color: SUCCESS, fontWeight: 600 }),
               ],
             },
             {
               id: "sign-penjual",
               type: "Column",
-              style: { alignItems: "center", textAlign: "center", gap: "gap-1" },
+              style: { alignItems: "center", gap: "gap-1" },
+              props: { style: { textAlign: "center" } },
               children: [
                 text("sign-loc", `Jakarta, ${inv.date}`, { fontSize: "text-xs" }),
                 text("sign-company", "PT Meridian Trading Nusantara", { fontSize: "text-xs", fontWeight: 600 }),
                 { id: "sign-space", type: "Spacer", style: { height: "h-14" } },
-                text("sign-name", "HENDRA WIJAYA, S.E.", { fontSize: "text-xs", fontWeight: 700, textDecoration: "underline" }),
-                text("sign-title", "Kuasa Direksi / Tax Manager", { fontSize: "text-[10px]", color: "{primitives.color.text-secondary}" }),
+                withCss(text("sign-name", "HENDRA WIJAYA, S.E.", { fontSize: "text-xs", fontWeight: 700 }), { textDecoration: "underline" }),
+                withCss(text("sign-title", "Kuasa Direksi / Tax Manager", { color: "{primitives.color.text-secondary}" }), { fontSize: "10px" }),
               ],
             },
           ],
@@ -223,9 +245,10 @@ export function buildDeliveryNotePrintDocument(dnId: string): UIDLDocument | und
         padding: "p-6",
         maxWidth: "max-w-4xl",
         margin: "mx-auto",
-        background: "#ffffff",
+        background: "{primitives.color.background}",
+        color: "{primitives.color.text-primary}",
         borderWidth: "border",
-        borderColor: "#d1d5db",
+        borderColor: "{primitives.color.border}",
         borderRadius: "rounded-lg",
         shadow: "shadow-md",
       },
@@ -243,7 +266,8 @@ export function buildDeliveryNotePrintDocument(dnId: string): UIDLDocument | und
         {
           id: "dn-header",
           type: "Column",
-          style: { alignItems: "center", textAlign: "center", gap: "gap-1", borderWidth: "border-b", padding: "pb-4" },
+          style: { alignItems: "center", gap: "gap-1", borderWidth: "border-b", padding: "pb-4" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("dn-title", "SURAT JALAN & PENGANTAR BARANG", { fontSize: "text-2xl", fontWeight: 700 }),
             text("dn-number", `Nomor Surat Jalan : ${dn.id} | Resi: ${dn.trackingNo}`, { fontSize: "text-sm", fontWeight: 600 }),
@@ -352,9 +376,10 @@ export function buildPurchaseOrderPrintDocument(poId: string): UIDLDocument | un
         padding: "p-6",
         maxWidth: "max-w-4xl",
         margin: "mx-auto",
-        background: "#ffffff",
+        background: "{primitives.color.background}",
+        color: "{primitives.color.text-primary}",
         borderWidth: "border",
-        borderColor: "#d1d5db",
+        borderColor: "{primitives.color.border}",
         borderRadius: "rounded-lg",
         shadow: "shadow-md",
       },
@@ -372,7 +397,8 @@ export function buildPurchaseOrderPrintDocument(poId: string): UIDLDocument | un
         {
           id: "po-header",
           type: "Column",
-          style: { alignItems: "center", textAlign: "center", gap: "gap-1", borderWidth: "border-b", padding: "pb-4" },
+          style: { alignItems: "center", gap: "gap-1", borderWidth: "border-b", padding: "pb-4" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("po-title", "PURCHASE ORDER (PO)", { fontSize: "text-2xl", fontWeight: 700 }),
             text("po-no", `Nomor PO : ${po.id} | Tanggal: ${po.date} | Kirim: ${po.deliveryDate}`, { fontSize: "text-sm", fontWeight: 600 }),
@@ -408,7 +434,7 @@ export function buildPurchaseOrderPrintDocument(poId: string): UIDLDocument | un
         {
           id: "po-totals",
           type: "Column",
-          style: { gap: "gap-1", alignItems: "flex-end", padding: "p-3" },
+          style: { gap: "gap-1", alignItems: "end", padding: "p-3" },
           children: [
             text("po-sub", `Subtotal: ${formatIDR(po.subtotal)}`, { fontSize: "text-sm" }),
             text("po-tax", `PPN 11%: ${formatIDR(po.tax)}`, { fontSize: "text-sm" }),
@@ -419,8 +445,8 @@ export function buildPurchaseOrderPrintDocument(poId: string): UIDLDocument | un
         {
           id: "po-auth-signs",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-8", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-8" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             {
               id: "po-maker",
@@ -467,7 +493,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
     root: {
       id: "coa-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "coa-nav",
@@ -476,7 +502,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-coa", "← Kembali ke Console", "/console/medical-device/dashboard"),
-            { id: "coa-badge-iso", type: "Text", props: { text: "ISO 13485 & CE Mark Class IIa Certified" }, style: { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" } },
+            { id: "coa-badge-iso", type: "Text", props: { text: "ISO 13485 & CE Mark Class IIa Certified" }, style: { fontSize: "text-xs", fontWeight: 700, color: SUCCESS } },
           ],
         },
         {
@@ -492,7 +518,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
               children: [
                 text("coa-company", "PT MEDTECH PRECISION INDONESIA", { fontSize: "text-xl", fontWeight: 700 }),
                 text("coa-sub", "Kawasan Industri MM2100 Blok B-12, Cikarang Barat | Telp: (021) 8984-2100", { fontSize: "text-xs" }),
-                text("coa-title", "CERTIFICATE OF ANALYSIS (CoA)", { fontSize: "text-2xl", fontWeight: 700, textColor: "#111827" }),
+                text("coa-title", "CERTIFICATE OF ANALYSIS (CoA)", { fontSize: "text-2xl", fontWeight: 700, color: "{primitives.color.text-primary}" }),
                 text("coa-no", `Doc No: CoA-${dhrId} | UDI-DI: 08991234500123`, { fontSize: "text-xs", fontWeight: 600 }),
               ],
             },
@@ -509,7 +535,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
                     size: 64,
                   },
                 },
-                text("lbl-udi-txt", "UDI DataMatrix ISO 13485", { fontSize: "text-[10px]", fontWeight: 600 }),
+                withCss(text("lbl-udi-txt", "UDI DataMatrix ISO 13485", { fontWeight: 600 }), { fontSize: "10px" }),
               ],
             },
           ],
@@ -541,17 +567,18 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
         {
           id: "coa-conclusion",
           type: "Column",
-          style: { padding: "p-3", borderWidth: "border", borderRadius: "rounded-md", background: "#f0fdf4" },
+          style: { padding: "p-3", borderWidth: "border", borderRadius: "rounded-md" },
+          props: { style: SUCCESS_TINT },
           children: [
-            text("coa-conc-title", "KESIMPULAN QA (QUALITY ASSURANCE CONCLUSION):", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
-            text("coa-conc-text", "Seluruh parameter uji memenuhi standar Cara Pembuatan Alat Kesehatan yang Baik (CPAKB) Kemenkes RI dan ISO 13485:2016. Produk dinyatakan LOLOS UJI dan AMAN UNTUK DIDISTRIBUSIKAN.", { fontSize: "text-xs", textColor: "#065f46" }),
+            withCss(text("coa-conc-title", "KESIMPULAN QA (QUALITY ASSURANCE CONCLUSION):", { fontSize: "text-xs", fontWeight: 700 }), SUCCESS_INK),
+            withCss(text("coa-conc-text", "Seluruh parameter uji memenuhi standar Cara Pembuatan Alat Kesehatan yang Baik (CPAKB) Kemenkes RI dan ISO 13485:2016. Produk dinyatakan LOLOS UJI dan AMAN UNTUK DIDISTRIBUSIKAN.", { fontSize: "text-xs" }), SUCCESS_INK),
           ],
         },
         {
           id: "coa-signs",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-6", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-6" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             {
               id: "coa-sign-1",
@@ -596,7 +623,7 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
     root: {
       id: "presc-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "presc-nav",
@@ -611,7 +638,8 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
         {
           id: "presc-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("rs-name", "RS MEDIKA NUSANTARA", { fontSize: "text-xl", fontWeight: 700 }),
             text("rs-addr", "Jl. Kesehatan No. 45 Jakarta Selatan | Telp: (021) 7890-1234", { fontSize: "text-xs" }),
@@ -637,7 +665,8 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
             {
               id: "p-col-2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right", alignItems: "flex-end" },
+              style: { gap: "gap-1", alignItems: "end" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 {
                   id: "rm-barcode",
@@ -675,8 +704,8 @@ export function buildMedicalPrescriptionPrintDocument(id: string): UIDLDocument 
         {
           id: "presc-signs",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-6", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-6" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             {
               id: "doc-sign",
@@ -721,7 +750,7 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
     root: {
       id: "akad-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "akad-nav",
@@ -730,17 +759,18 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-akad", "← Kembali ke Console", "/console/koperasi-bmt/dashboard"),
-            text("akad-dps", "Dewan Pengawas Syariah (DPS) Terakreditasi DSN-MUI", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            text("akad-dps", "Dewan Pengawas Syariah (DPS) Terakreditasi DSN-MUI", { fontSize: "text-xs", fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "akad-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("bmt-title", "KOPERASI & BMT SYARIAH MANDIRI", { fontSize: "text-xl", fontWeight: 700 }),
             text("bmt-sub", "SK Kemenkop & UKM No. 518/BH/MENKOP/2020 | Jakarta Selatan", { fontSize: "text-xs" }),
-            text("akad-title-main", "SURAT PERJANJIAN AKAD PEMBIAYAAN MURABAHAH (JUAL-BELI)", { fontSize: "text-base", fontWeight: 700, textColor: "#111827" }),
+            text("akad-title-main", "SURAT PERJANJIAN AKAD PEMBIAYAAN MURABAHAH (JUAL-BELI)", { fontSize: "text-base", fontWeight: 700, color: "{primitives.color.text-primary}" }),
             text("akad-no", `Nomor Akad: ${akadId} | Tanggal: 14 Februari 2027`, { fontSize: "text-xs", fontWeight: 600 }),
           ],
         },
@@ -752,7 +782,7 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
             text("clause-1", "PIHAK PERTAMA (BMT Mandiri Syariah) sepakat menjual kepada PIHAK KEDUA (Anggota: Ahmad Fauzi, S.T., No. AGT-2024-00892) barang berupa 1 Unit Mesin CNC Router Industri Woodworking.", { fontSize: "text-xs" }),
             text("clause-2", "• Harga Beli Pokok BMT: Rp 35.000.000 (Tiga Puluh Lima Juta Rupiah)", { fontSize: "text-xs", fontWeight: 600 }),
             text("clause-3", "• Margin Keuntungan Disepakati: Rp 7.000.000 (Tujuh Juta Rupiah / Tenor 12 Bulan)", { fontSize: "text-xs", fontWeight: 600 }),
-            text("clause-4", "• Total Harga Jual Murabahah: Rp 42.000.000 (Angsuran Rp 3.500.000 / Bulan)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            withCss(text("clause-4", "• Total Harga Jual Murabahah: Rp 42.000.000 (Angsuran Rp 3.500.000 / Bulan)", { fontSize: "text-xs", fontWeight: 700 }), SUCCESS_INK),
           ],
         },
         {
@@ -773,8 +803,8 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
         {
           id: "akad-signs",
           type: "Row",
-          style: { justifyContent: "space-between", alignItems: "flex-end", padding: "pt-6", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", alignItems: "end", padding: "pt-6" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             {
               id: "sign-p1",
@@ -799,7 +829,7 @@ export function buildAkadMurabahahPrintDocument(id: string): UIDLDocument {
                     size: 68,
                   },
                 },
-                text("lbl-dps-txt", "Verifikasi DPS DSN-MUI", { fontSize: "text-[10px]", fontWeight: 600 }),
+                withCss(text("lbl-dps-txt", "Verifikasi DPS DSN-MUI", { fontWeight: 600 }), { fontSize: "10px" }),
               ],
             },
             {
@@ -834,7 +864,7 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
     root: {
       id: "packing-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "packing-nav",
@@ -843,13 +873,14 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-pack", "← Kembali ke Console", "/console/omnichannel-dist/dashboard"),
-            text("pack-status", "Status: Ready to Ship (Pick & Pack Done)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            text("pack-status", "Status: Ready to Ship (Pick & Pack Done)", { fontSize: "text-xs", fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "packing-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("omni-co", "NUSANTARA OMNICHANNEL DISTRIBUTION", { fontSize: "text-xl", fontWeight: 700 }),
             text("omni-addr", "Fulfillment Hub Jakarta Barat, Kawasan Pergudangan Daan Mogot KM 12", { fontSize: "text-xs" }),
@@ -876,7 +907,8 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
             {
               id: "pack-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right", alignItems: "flex-end" },
+              style: { gap: "gap-1", alignItems: "end" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 {
                   id: "resi-barcode",
@@ -912,8 +944,8 @@ export function buildPackingSlipPrintDocument(id: string): UIDLDocument {
         {
           id: "pack-footer",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-4", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             text("pack-officer", "Picker & Packer: Budi S. (ID #14)", { fontSize: "text-xs" }),
             text("pack-time", "Packed Time: 2027-02-14 11:20:45", { fontSize: "text-xs" }),
@@ -939,7 +971,7 @@ export function buildPosReceiptPrintDocument(id: string): UIDLDocument {
     root: {
       id: "pos-page",
       type: "Column",
-      style: { gap: "gap-3", padding: "p-6", maxWidth: "max-w-md", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-3", padding: "p-6", maxWidth: "max-w-md", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "pos-nav",
@@ -948,19 +980,20 @@ export function buildPosReceiptPrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-pos", "← Kembali ke Console", "/console/shoe-company/dashboard"),
-            text("pos-paid-badge", "PAID (LUNAS)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            text("pos-paid-badge", "PAID (LUNAS)", { fontSize: "text-xs", fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "pos-head",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-0.5", alignItems: "center" },
+          style: { gap: "gap-0.5", alignItems: "center" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("pos-co", "TOKO SEPATU NUSANTARA", { fontSize: "text-lg", fontWeight: 700 }),
             text("pos-addr", "Grand Indonesia Mall Lt. 3 Unit 12, Jakarta", { fontSize: "text-xs" }),
             text("pos-title", "STRUK KASIR & BUKTI TRANSAKSI POS", { fontSize: "text-xs", fontWeight: 700 }),
             text("pos-no", `No Transaksi: ${receiptId}`, { fontSize: "text-xs", fontWeight: 600 }),
-            text("pos-date", "14 Feb 2027 15:42 WIB | Kasir: Cindy P.", { fontSize: "text-[11px]" }),
+            withCss(text("pos-date", "14 Feb 2027 15:42 WIB | Kasir: Cindy P."), { fontSize: "11px" }),
           ],
         },
         {
@@ -993,7 +1026,7 @@ export function buildPosReceiptPrintDocument(id: string): UIDLDocument {
               type: "Row",
               style: { justifyContent: "space-between" },
               props: { className: WRAP_ON_A_NARROW_SCREEN },
-              children: [text("lbl-disc", "Diskon Member (10%)"), text("val-disc", "-Rp 52.000", { fontWeight: 600, textColor: "#059669" })],
+              children: [text("lbl-disc", "Diskon Member (10%)"), text("val-disc", "-Rp 52.000", { fontWeight: 600, color: SUCCESS })],
             },
             {
               id: "row-ppn",
@@ -1024,8 +1057,8 @@ export function buildPosReceiptPrintDocument(id: string): UIDLDocument {
                 size: 72,
               },
             },
-            text("pos-qris-txt", "Pembayaran: QRIS (Sukses)", { fontSize: "text-[10px]", fontWeight: 600 }),
-            text("pos-thanks", "Terima kasih telah berbelanja di Toko Sepatu Nusantara", { fontSize: "text-[11px]", textAlign: "center" }),
+            withCss(text("pos-qris-txt", "Pembayaran: QRIS (Sukses)", { fontWeight: 600 }), { fontSize: "10px" }),
+            withCss(text("pos-thanks", "Terima kasih telah berbelanja di Toko Sepatu Nusantara"), { fontSize: "11px", textAlign: "center" }),
           ],
         },
       ],
@@ -1049,7 +1082,7 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
     root: {
       id: "tuition-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "tui-nav",
@@ -1058,13 +1091,14 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-tui", "← Kembali ke Console", "/console/school-abc/dashboard"),
-            text("tui-badge", "Status Tagihan: Terbit (Active Bill)", { fontSize: "text-xs", fontWeight: 700, textColor: "#0284c7" }),
+            withCss(text("tui-badge", "Status Tagihan: Terbit (Active Bill)", { fontSize: "text-xs", fontWeight: 700 }), INFO_INK),
           ],
         },
         {
           id: "tui-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("sch-name", "SEKOLAH ISLAM TERPADU ABC", { fontSize: "text-xl", fontWeight: 700 }),
             text("sch-addr", "Jl. Pendidikan No. 45, Cibubur, Jakarta Timur | Telp. (021) 8775-9920", { fontSize: "text-xs" }),
@@ -1090,11 +1124,12 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
             {
               id: "tui-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right" },
+              style: { gap: "gap-1" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 text("stu-wali", "Wali Murid: Bpk. Hendra Gunawan", { fontSize: "text-xs" }),
-                text("stu-va", "Virtual Account: 88029-2027010412", { fontSize: "text-xs", fontWeight: 700, textColor: "#0284c7" }),
-                text("stu-due", "Jatuh Tempo: 10 Maret 2027", { fontSize: "text-xs", textColor: "#dc2626", fontWeight: 600 }),
+                withCss(text("stu-va", "Virtual Account: 88029-2027010412", { fontSize: "text-xs", fontWeight: 700 }), INFO_INK),
+                text("stu-due", "Jatuh Tempo: 10 Maret 2027", { fontSize: "text-xs", color: ERROR, fontWeight: 600 }),
               ],
             },
           ],
@@ -1116,18 +1151,18 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
         {
           id: "tui-total-box",
           type: "Row",
-          style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md", background: "#f0fdf4" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", alignItems: "center", borderWidth: "border", padding: "p-3", borderRadius: "rounded-md" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: SUCCESS_TINT },
           children: [
-            text("tui-terbilang", "Terbilang: Sembilan Ratus Ribu Rupiah", { fontSize: "text-xs", italic: true }),
-            text("tui-total-nom", "TOTAL TAGIHAN: Rp 900.000", { fontSize: "text-base", fontWeight: 700, textColor: "#15803d" }),
+            withCss(text("tui-terbilang", "Terbilang: Sembilan Ratus Ribu Rupiah", { fontSize: "text-xs" }), { fontStyle: "italic" }),
+            withCss(text("tui-total-nom", "TOTAL TAGIHAN: Rp 900.000", { fontSize: "text-base", fontWeight: 700 }), SUCCESS_INK),
           ],
         },
         {
           id: "tui-signs",
           type: "Row",
-          style: { justifyContent: "space-between", alignItems: "flex-end", padding: "pt-6", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", alignItems: "end", padding: "pt-6" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             {
               id: "tui-bendahara",
@@ -1152,7 +1187,7 @@ export function buildTuitionInvoicePrintDocument(id: string): UIDLDocument {
                     size: 64,
                   },
                 },
-                text("tui-qr-lbl", "Scan QRIS Pembayaran", { fontSize: "text-[10px]", fontWeight: 600 }),
+                withCss(text("tui-qr-lbl", "Scan QRIS Pembayaran", { fontWeight: 600 }), { fontSize: "10px" }),
               ],
             },
             {
@@ -1194,7 +1229,7 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
     root: {
       id: "wo-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "wo-nav",
@@ -1203,13 +1238,14 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-wo", "← Kembali ke Console", "/console/factory-abc/dashboard"),
-            text("wo-stat-badge", "Status: Released to Production (WIP)", { fontSize: "text-xs", fontWeight: 700, textColor: "#d97706" }),
+            withCss(text("wo-stat-badge", "Status: Released to Production (WIP)", { fontSize: "text-xs", fontWeight: 700 }), WARNING_INK),
           ],
         },
         {
           id: "wo-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("mfg-co", "PT PABRIK NUSANTARA MANUFAKTUR", { fontSize: "text-xl", fontWeight: 700 }),
             text("mfg-addr", "Kawasan Industri MM2100 Blok C-12, Cikarang Barat, Bekasi", { fontSize: "text-xs" }),
@@ -1235,7 +1271,8 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
             {
               id: "wo-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right", alignItems: "flex-end" },
+              style: { gap: "gap-1", alignItems: "end" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 {
                   id: "wo-barcode",
@@ -1284,8 +1321,8 @@ export function buildWorkOrderPrintDocument(id: string): UIDLDocument {
         {
           id: "wo-footer",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-4", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             text("wo-ppic", "Disetujui PPIC: Ir. Agus Setiawan", { fontSize: "text-xs", fontWeight: 600 }),
             text("wo-mgr", "Manajer Produksi: Bambang Haryadi, S.T.", { fontSize: "text-xs", fontWeight: 600 }),
@@ -1315,7 +1352,7 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
     root: {
       id: "roast-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "roast-nav",
@@ -1324,13 +1361,14 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-roast", "← Kembali ke Console", "/console/food-roasters/dashboard"),
-            text("roast-grade-badge", "SCA SPECIALTY GRADE 1 (SCORE: 88.25)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            text("roast-grade-badge", "SCA SPECIALTY GRADE 1 (SCORE: 88.25)", { fontSize: "text-xs", fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "roast-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("roast-co", "NUSANTARA SPECIALTY COFFEE ROASTERS", { fontSize: "text-xl", fontWeight: 700 }),
             text("roast-sub", "Roastery & SCA Certified Lab | Jl. Senopati No. 88, Jakarta Selatan", { fontSize: "text-xs" }),
@@ -1356,10 +1394,11 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
             {
               id: "roast-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right" },
+              style: { gap: "gap-1" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 text("r-machine", "Mesin Roasting: Giesen W6A (Batch 5.0 Kg)", { fontSize: "text-xs", fontWeight: 600 }),
-                text("r-agtron", "Agtron Gourmet: 62 / 78 (Medium Light Filter)", { fontSize: "text-xs", fontWeight: 700, textColor: "#d97706" }),
+                withCss(text("r-agtron", "Agtron Gourmet: 62 / 78 (Medium Light Filter)", { fontSize: "text-xs", fontWeight: 700 }), WARNING_INK),
                 text("r-drop", "First Crack: 8:45 (198°C) | Drop Time: 10:30 (208°C)", { fontSize: "text-xs" }),
               ],
             },
@@ -1381,8 +1420,8 @@ export function buildRoastingProfilePrintDocument(id: string): UIDLDocument {
         {
           id: "roast-signs",
           type: "Row",
-          style: { justifyContent: "space-between", alignItems: "center", padding: "pt-4", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", alignItems: "center", padding: "pt-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             text("r-roaster", "Head Roaster: Dimas Anggoro (ID #R04)", { fontSize: "text-xs", fontWeight: 600 }),
             text("r-qgrader", "Certified Q-Arabica Grader: Lisa Permata (CQI #40921)", { fontSize: "text-xs", fontWeight: 700 }),
@@ -1410,7 +1449,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
     root: {
       id: "bast-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "bast-nav",
@@ -1419,13 +1458,14 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-bast", "← Kembali ke Console", "/console/epc-contractor/dashboard"),
-            text("bast-appr-badge", "STATUS BAST: APPROVED & VERIFIED", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            text("bast-appr-badge", "STATUS BAST: APPROVED & VERIFIED", { fontSize: "text-xs", fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "bast-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("epc-co", "PT MAHAKARYA KONSTRUKSI EPC INDONESIA", { fontSize: "text-xl", fontWeight: 700 }),
             text("epc-sub", "General Contractor, Engineering & Industrial Plant Construction", { fontSize: "text-xs" }),
@@ -1452,11 +1492,12 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
             {
               id: "bast-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right" },
+              style: { gap: "gap-1" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 text("p-contract", "No Kontrak: EPC-2026-CTR-088", { fontSize: "text-xs", fontWeight: 600 }),
                 text("p-val", "Nilai Kontrak Total: Rp 45.000.000.000", { fontSize: "text-xs", fontWeight: 700 }),
-                text("p-prog", "Progres Kumulatif: 83.50% (Termin Ke-3)", { fontSize: "text-xs", textColor: "#059669", fontWeight: 700 }),
+                withCss(text("p-prog", "Progres Kumulatif: 83.50% (Termin Ke-3)", { fontSize: "text-xs", fontWeight: 700 }), SUCCESS_INK),
               ],
             },
           ],
@@ -1483,16 +1524,16 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
           children: [
             text("fin-title", "Rincian Finansial Pembayaran Termin:", { fontWeight: 700 }),
             text("fin-1", "• Nilai Klaim Termin 3 (Progres 83.5%): Rp 12.500.000.000", { fontWeight: 600 }),
-            text("fin-2", "• Potongan Retensi Pemeliharaan (5%): -Rp 625.000.000", { textColor: "#6b7280" }),
-            text("fin-3", "• Potongan PPh Final Jasa Konstruksi (2.65%): -Rp 314.687.500", { textColor: "#6b7280" }),
-            text("fin-4", "• Jumlah Bersih Pembayaran (Net Payable): Rp 11.560.312.500", { fontWeight: 700, textColor: "#059669" }),
+            text("fin-2", "• Potongan Retensi Pemeliharaan (5%): -Rp 625.000.000", { color: "{primitives.color.text-secondary}" }),
+            text("fin-3", "• Potongan PPh Final Jasa Konstruksi (2.65%): -Rp 314.687.500", { color: "{primitives.color.text-secondary}" }),
+            text("fin-4", "• Jumlah Bersih Pembayaran (Net Payable): Rp 11.560.312.500", { fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "bast-signs",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-6", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-6" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             {
               id: "sign-kontraktor",
@@ -1502,7 +1543,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
                 text("lbl-k", "Pihak Kontraktor (EPC)", { fontSize: "text-xs" }),
                 { id: "sp-k", type: "Spacer", style: { height: "h-12" } },
                 text("nm-k", "Ir. Hartono Wibowo", { fontSize: "text-xs", fontWeight: 700 }),
-                text("pos-k", "Project Director", { fontSize: "text-[11px]" }),
+                withCss(text("pos-k", "Project Director"), { fontSize: "11px" }),
               ],
             },
             {
@@ -1513,7 +1554,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
                 text("lbl-ks", "Konsultan Pengawas", { fontSize: "text-xs" }),
                 { id: "sp-ks", type: "Spacer", style: { height: "h-12" } },
                 text("nm-ks", "Ir. Dani Santoso, IPM", { fontSize: "text-xs", fontWeight: 700 }),
-                text("pos-ks", "Lead Supervision Eng.", { fontSize: "text-[11px]" }),
+                withCss(text("pos-ks", "Lead Supervision Eng."), { fontSize: "11px" }),
               ],
             },
             {
@@ -1524,7 +1565,7 @@ export function buildBastPrintDocument(id: string): UIDLDocument {
                 text("lbl-o", "Pemilik Proyek (Owner)", { fontSize: "text-xs" }),
                 { id: "sp-o", type: "Spacer", style: { height: "h-12" } },
                 text("nm-o", "Drs. Hendri Tanjung", { fontSize: "text-xs", fontWeight: 700 }),
-                text("pos-o", "VP Engineering & Ops", { fontSize: "text-[11px]" }),
+                withCss(text("pos-o", "VP Engineering & Ops"), { fontSize: "11px" }),
               ],
             },
           ],
@@ -1551,7 +1592,7 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
     root: {
       id: "quote-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "quote-nav",
@@ -1560,13 +1601,14 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-quo", "← Kembali ke Console", "/console/crm-pipeline/dashboard"),
-            text("quo-valid-badge", "Proposal Valid s/d 15 Maret 2027", { fontSize: "text-xs", fontWeight: 700, textColor: "#0284c7" }),
+            withCss(text("quo-valid-badge", "Proposal Valid s/d 15 Maret 2027", { fontSize: "text-xs", fontWeight: 700 }), INFO_INK),
           ],
         },
         {
           id: "quote-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("crm-co", "ENTERPRISE CRM PIPELINE & CLOUD SOLUTIONS", { fontSize: "text-xl", fontWeight: 700 }),
             text("crm-sub", "Pacific Century Place Lt. 29, SCBD Lot 10, Jl. Jend. Sudirman, Jakarta", { fontSize: "text-xs" }),
@@ -1592,7 +1634,8 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
             {
               id: "q-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right" },
+              style: { gap: "gap-1" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 text("q-ae", "Account Exec: Maya Kusuma, S.Kom.", { fontSize: "text-xs", fontWeight: 600 }),
                 text("q-email", "Email: enterprise-sales@crmpipeline.io", { fontSize: "text-xs" }),
@@ -1632,7 +1675,7 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
               type: "Row",
               style: { justifyContent: "space-between" },
               props: { className: WRAP_ON_A_NARROW_SCREEN },
-              children: [text("ql-disc", "Diskon Multi-Year Contract (15%)"), text("qv-disc", "-Rp 33.750.000", { fontWeight: 600, textColor: "#059669" })],
+              children: [text("ql-disc", "Diskon Multi-Year Contract (15%)"), text("qv-disc", "-Rp 33.750.000", { fontWeight: 600, color: SUCCESS })],
             },
             {
               id: "q-r3",
@@ -1646,15 +1689,15 @@ export function buildCommercialQuotationPrintDocument(id: string): UIDLDocument 
               type: "Row",
               style: { justifyContent: "space-between", borderWidth: "border-t", padding: "pt-1" },
               props: { className: WRAP_ON_A_NARROW_SCREEN },
-              children: [text("ql-tot", "TOTAL NILAI KONTRAK", { fontWeight: 700 }), text("qv-tot", "Rp 212.287.500", { fontWeight: 700, fontSize: "text-sm", textColor: "#059669" })],
+              children: [text("ql-tot", "TOTAL NILAI KONTRAK", { fontWeight: 700 }), text("qv-tot", "Rp 212.287.500", { fontWeight: 700, fontSize: "text-sm", color: SUCCESS })],
             },
           ],
         },
         {
           id: "quote-signs",
           type: "Row",
-          style: { justifyContent: "space-between", alignItems: "center", padding: "pt-4", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", alignItems: "center", padding: "pt-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             text("q-rep", "Sales Director: Randy Gunawan", { fontSize: "text-xs", fontWeight: 700 }),
             {
@@ -1691,7 +1734,7 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
     root: {
       id: "incident-page",
       type: "Column",
-      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "#ffffff", borderWidth: "border", borderColor: "#d1d5db", borderRadius: "rounded-lg", shadow: "shadow-md" },
+      style: { gap: "gap-4", padding: "p-6", maxWidth: "max-w-4xl", margin: "mx-auto", background: "{primitives.color.background}", color: "{primitives.color.text-primary}", borderWidth: "border", borderColor: "{primitives.color.border}", borderRadius: "rounded-lg", shadow: "shadow-md" },
       children: [
         {
           id: "inc-nav",
@@ -1700,13 +1743,14 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-inc", "← Kembali ke Console", "/console/helpdesk/dashboard"),
-            text("inc-sla-badge", "SLA COMPLIANCE: 100% (MTTR 48 MINS < 60 MINS)", { fontSize: "text-xs", fontWeight: 700, textColor: "#059669" }),
+            text("inc-sla-badge", "SLA COMPLIANCE: 100% (MTTR 48 MINS < 60 MINS)", { fontSize: "text-xs", fontWeight: 700, color: SUCCESS }),
           ],
         },
         {
           id: "inc-header",
           type: "Column",
-          style: { textAlign: "center", gap: "gap-1" },
+          style: { gap: "gap-1" },
+          props: { style: { textAlign: "center" } },
           children: [
             text("help-co", "CLOUDDESK GLOBAL SUPPORT CENTER", { fontSize: "text-xl", fontWeight: 700 }),
             text("help-sub", "24/7 Enterprise Tier-3 Support Operations | ISO 20000 / ITIL Certified", { fontSize: "text-xs" }),
@@ -1726,17 +1770,18 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
               children: [
                 text("i-no", `Nomor Tiket: ${ticketId}`, { fontSize: "text-sm", fontWeight: 700 }),
                 text("i-cust", "Klien / Pelanggan: FinTech Nusantara Corp", { fontSize: "text-xs", fontWeight: 600 }),
-                text("i-sev", "Tingkat Keparahan: P1 - Critical Service Degraded", { fontSize: "text-xs", textColor: "#dc2626", fontWeight: 700 }),
+                text("i-sev", "Tingkat Keparahan: P1 - Critical Service Degraded", { fontSize: "text-xs", color: ERROR, fontWeight: 700 }),
               ],
             },
             {
               id: "i-c2",
               type: "Column",
-              style: { gap: "gap-1", textAlign: "right" },
+              style: { gap: "gap-1" },
+              props: { style: { marginLeft: "auto", textAlign: "right" } },
               children: [
                 text("i-lead", "Incident Commander: Fahmi Aziz (Lead SRE)", { fontSize: "text-xs", fontWeight: 600 }),
-                text("i-csat", "Customer CSAT Score: ★★★★★ 5.0 / 5.0", { fontSize: "text-xs", fontWeight: 700, textColor: "#d97706" }),
-                text("i-res", "Status Resolusi: Closed & Permanently Mitigated", { fontSize: "text-xs", textColor: "#059669", fontWeight: 600 }),
+                withCss(text("i-csat", "Customer CSAT Score: ★★★★★ 5.0 / 5.0", { fontSize: "text-xs", fontWeight: 700 }), WARNING_INK),
+                withCss(text("i-res", "Status Resolusi: Closed & Permanently Mitigated", { fontSize: "text-xs", fontWeight: 600 }), SUCCESS_INK),
               ],
             },
           ],
@@ -1761,14 +1806,14 @@ export function buildSlaIncidentReportPrintDocument(id: string): UIDLDocument {
             text("rca-t", "Root-Cause Analysis & Tindakan Pencegahan:", { fontWeight: 700 }),
             text("rca-1", "• Akar Masalah: Lonjakan webhook batch settlement menyebabkan koneksi database pool jenuh.", { fontWeight: 600 }),
             text("rca-2", "• Mitigasi Permanen: Penambahan auto-scaling pool 500 koneksi + Redis token-bucket rate limiter."),
-            text("rca-3", "• Audit Kepuasan: Pelanggan mengonfirmasi SLA response dan recovery tercapai sesuai target kontrak Gold.", { textColor: "#059669", fontWeight: 600 }),
+            text("rca-3", "• Audit Kepuasan: Pelanggan mengonfirmasi SLA response dan recovery tercapai sesuai target kontrak Gold.", { color: SUCCESS, fontWeight: 600 }),
           ],
         },
         {
           id: "inc-footer",
           type: "Row",
-          style: { justifyContent: "space-between", padding: "pt-4", textAlign: "center" },
-          props: { className: WRAP_ON_A_NARROW_SCREEN },
+          style: { justifyContent: "space-between", padding: "pt-4" },
+          props: { className: WRAP_ON_A_NARROW_SCREEN, style: { textAlign: "center" } },
           children: [
             text("inc-sre", "Lead SRE: Fahmi Aziz", { fontSize: "text-xs", fontWeight: 600 }),
             text("inc-vp", "VP of Engineering Support: Ir. Gunawan Pratama", { fontSize: "text-xs", fontWeight: 700 }),
