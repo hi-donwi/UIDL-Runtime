@@ -66,16 +66,22 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      # The wrapper downloads its own jar, and then Maven, the first time it runs, each in one
-      # request. One refused or dropped request would fail the job, so both are fetched here,
-      # again until they arrive.
+      # The wrapper downloads its own jar, and then Maven, the first time it runs. A jar that
+      # arrives empty or cut short stays where it is: every later run finds it, skips the
+      # download, and fails with "Could not find or load main class ...MavenWrapperMain". So each
+      # attempt starts without the jar, and a failed one lists what it left. MVNW_VERBOSE makes
+      # the wrapper show the error of its download, which it hides otherwise.
       - name: Fetch the Maven wrapper and Maven
+        env:
+          MVNW_VERBOSE: 'true'
         run: |
           for module in server/uidl-generator server/uidl-server runtime-android; do
             for attempt in 1 2 3 4 5; do
+              rm -f "$module/.mvn/wrapper/maven-wrapper.jar"
               (cd "$module" && chmod +x ./mvnw && ./mvnw --version) && continue 2
               echo "::warning::$module: the Maven wrapper failed, attempt $attempt of 5"
-              sleep $((attempt * 15))
+              ls -l "$module/.mvn/wrapper"
+              sleep $((attempt * 10))
             done
             exit 1
           done

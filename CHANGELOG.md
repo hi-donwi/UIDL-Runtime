@@ -92,9 +92,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- CI fetches the jar of the Maven wrapper, and Maven itself, before the Java tests, and again
-  until they arrive. One refused download failed a run with `Could not find or load main class
-  org.apache.maven.wrapper.MavenWrapperMain`.
+- CI runs each Maven wrapper before the Java tests, again with a fresh jar when it fails, and
+  shows what the wrapper's download did. A jar that arrives empty or cut short stays where it
+  is, and every later run of the wrapper fails with `Could not find or load main class
+  org.apache.maven.wrapper.MavenWrapperMain`, as several CI runs did on 2026-12-05.
 - The delivery note of the Meridian reference app sets its two address blocks and its three
   signatures side by side where they fit, A4 paper included, and stacks them on a phone. It
   named the grid columns in `style`, which has no field for them, so both grids stacked.
