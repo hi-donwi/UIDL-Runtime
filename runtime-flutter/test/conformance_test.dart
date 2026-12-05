@@ -69,6 +69,111 @@ void main() {
       }
     });
 
+    // The shared `action` cases ask a runtime to accept an action (conformance/README.md). This
+    // one also runs each of them, with an event as input and handlers that record what a host
+    // receives, so that a runtime reading other keys than the case holds cannot pass.
+    group('action received by a host', () {
+      const event = <String, dynamic>{'id': 'INV-1', 'value': 'Ada'};
+      final expected = <String, ({List<Object?> calls, Map<String, dynamic> state})>{
+        'api': (
+          calls: [
+            ['api', '/api/users', 'GET'],
+          ],
+          state: {},
+        ),
+        'command': (
+          calls: [
+            ['command', 'exportReport', {'format': 'pdf'}],
+          ],
+          state: {},
+        ),
+        'download-resolvable': (
+          calls: [
+            ['download', 'https://reports.example.com/invoice-march.xlsx', 'invoice-march.xlsx'],
+          ],
+          state: {'downloadStatus': 'success', 'downloadError': null},
+        ),
+        'mutate-resolvable': (
+          calls: [
+            ['mutate', {'operation': 'update', 'collection': 'invoices', 'id': 'INV-1', 'payload': event}],
+          ],
+          state: {},
+        ),
+        'navigate': (
+          calls: [
+            ['navigate', '/dashboard'],
+          ],
+          state: {},
+        ),
+        'query-target': (
+          calls: [
+            ['query', 'invoices', <String, dynamic>{}],
+          ],
+          state: {},
+        ),
+        // Its condition is outside the grammar of expressions.md, so it holds no value.
+        'sequence-if': (calls: [], state: {}),
+        'set-state': (
+          calls: [],
+          state: {
+            'form': {'name': 'Ada'},
+          },
+        ),
+        'show-dialog': (
+          calls: [
+            ['showDialog', 'Confirm', 'Are you sure?'],
+          ],
+          state: {},
+        ),
+        'show-snackbar': (
+          calls: [
+            ['showSnackbar', 'Operation completed'],
+          ],
+          state: {},
+        ),
+        // This runtime has no form validation yet: `validate` runs and does nothing.
+        'validate': (calls: [], state: {}),
+      };
+      final actionCases = activeCases.where((c) => c['class'] == 'action').toList();
+
+      test('expects something of every active action case', () {
+        expect(expected.keys.toSet(), actionCases.map((c) => c['id']).toSet());
+      });
+
+      for (final c in actionCases) {
+        test('runs ${c['id']}', () async {
+          final calls = <Object?>[];
+          final state = <String, dynamic>{};
+          final dispatcher = ActionDispatcher(
+            state: state,
+            scope: <String, dynamic>{'state': state},
+            onNavigate: (route, params) => calls.add(['navigate', route]),
+            onSnackbar: (message) => calls.add(['showSnackbar', message]),
+            onMutationRequest: (request) async => calls.add(['mutate', request.toMap()]),
+            onCommand: (name, payload) async => calls.add(['command', name, payload]),
+            onDownload: (url, filename) async => calls.add(['download', url, filename]),
+            onApi: (url, method, body, headers) async {
+              calls.add(['api', url, method]);
+              return <String, dynamic>{};
+            },
+            onQuery: (target, params) async {
+              calls.add(['query', target, params]);
+              return <Map<String, dynamic>>[];
+            },
+            onConfirm: (title, message, confirmLabel, cancelLabel) async {
+              calls.add(['showDialog', title, message]);
+              return true;
+            },
+          );
+
+          await dispatcher.execute(c['input'], event);
+
+          expect(calls, expected[c['id']]?.calls);
+          expect(state, expected[c['id']]?.state);
+        });
+      }
+    });
+
     group('action-exec', () {
       final execCases = activeCases.where((c) => c['class'] == 'action-exec');
       for (final c in execCases) {

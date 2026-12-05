@@ -6,6 +6,7 @@ class UidlErrorCodes {
   static const String unknownComponent = 'UNKNOWN_COMPONENT';
   static const String invalidState = 'INVALID_STATE';
   static const String evaluationError = 'EVALUATION_ERROR';
+  static const String runtime = 'RUNTIME';
 }
 
 class UidlException implements Exception {

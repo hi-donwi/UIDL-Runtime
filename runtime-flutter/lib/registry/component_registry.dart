@@ -252,7 +252,13 @@ class ComponentRegistry {
     });
 
     register('Spacer', (context, node, props, children, onEvent) {
-      return const Spacer();
+      // The spec's documents size it in `style` (`h-14`), the documents of this runtime in `props`.
+      final height = ThemeResolver.parseDimension(node.style?['height'] ?? props['height'], 'h');
+      final width = ThemeResolver.parseDimension(node.style?['width'] ?? props['width'], 'w');
+      if (height == null && width == null) return const Spacer();
+      // A size the document gives is reserved as it is. A flexible space cannot hold one, and
+      // cannot lay out at all where the room along its axis is unbounded.
+      return SizedBox(key: ValueKey(node.id), width: width, height: height);
     });
 
     register('Divider', (context, node, props, children, onEvent) {

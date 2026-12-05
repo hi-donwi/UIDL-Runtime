@@ -18,6 +18,7 @@ class UidlRenderer extends StatefulWidget {
   final NavigationHandler? onNavigate;
   final SnackbarHandler? onSnackbar;
   final MutationHandler? onMutate;
+  final MutationRequestHandler? onMutationRequest;
   final CommandHandler? onCommand;
   final DownloadHandler? onDownload;
   final ApiHandler? onApi;
@@ -40,6 +41,7 @@ class UidlRenderer extends StatefulWidget {
     this.onNavigate,
     this.onSnackbar,
     this.onMutate,
+    this.onMutationRequest,
     this.onCommand,
     this.onDownload,
     this.onApi,
@@ -84,6 +86,7 @@ class _UidlRendererState extends State<UidlRenderer> {
           onNavigate: widget.onNavigate,
           onSnackbar: widget.onSnackbar,
           onMutate: widget.onMutate,
+          onMutationRequest: widget.onMutationRequest,
           onCommand: widget.onCommand,
           onDownload: widget.onDownload,
           onApi: widget.onApi,

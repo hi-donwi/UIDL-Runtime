@@ -29,7 +29,7 @@ token references they emit.
 
 Existing `action` cases remain schema-accept. Additive `action-exec` cases (2) execute `setState` write and `$data` reject.
 
-Action fixtures assert vocabulary/schema accept, not execution. Render fixtures: React produces an element; Flutter pumps a `UidlRenderer` and finds the document's text; Android Compose produces a `UidlRenderedNode` tree for `Column`/`Text`.
+Action fixtures assert vocabulary/schema accept, not execution. The Flutter runner also runs each of them, with an event as input, and compares what its host handlers receive and what its state holds (`validate` does nothing there yet). Render fixtures: React produces an element; Flutter pumps a `UidlRenderer` and finds the document's text; Android Compose produces a `UidlRenderedNode` tree for `Column`/`Text`.
 
 ---
 

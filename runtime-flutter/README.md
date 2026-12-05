@@ -108,6 +108,10 @@ UidlRenderer(
 
 ### Query Action
 
+`{"query": {"target": "invoices"}}` runs the `$query` source the document declares under
+`dataSources.invoices`; `params` is that query, with its bindings resolved. The rows appear under
+`data.invoices`, and the status under `state.$data.invoices`.
+
 ```dart
 UidlRenderer(
   document: doc,
@@ -117,6 +121,24 @@ UidlRenderer(
   },
 );
 ```
+
+### Mutate Action
+
+```dart
+UidlRenderer(
+  document: doc,
+  onMutationRequest: (request) async {
+    final response = await backend.write(request.toMap());
+    if (!response.ok) {
+      throw ActionException(response.message, fields: response.fieldMessages);
+    }
+    return response.record;
+  },
+);
+```
+
+A failure is written to the action's `statusPath`, `errorPath` and `fieldErrorsPath`, passed to
+`onError`, and shown through `onSnackbar`. An action whose handler is missing fails the same way.
 
 ### Theme Integration
 
