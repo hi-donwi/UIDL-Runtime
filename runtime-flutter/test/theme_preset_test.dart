@@ -38,7 +38,7 @@ void main() {
     });
 
     test('toMap converts preset into valid map with hex colors', () {
-      final preset = UidlPresets.defaultLight;
+      const preset = UidlPresets.defaultLight;
       final map = preset.toMap();
 
       expect(map['id'], equals('preset-light'));

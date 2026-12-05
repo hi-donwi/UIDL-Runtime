@@ -323,5 +323,230 @@ void main() {
       expect(find.text('Assets'), findsOneWidget);
       expect(find.text('Cash'), findsOneWidget);
     });
+
+    testWidgets('Card and Chip render with click handling', (tester) async {
+      String? executedCommand;
+      const doc = UidlDocument(
+        version: '1.0.0',
+        id: 'card-chip-screen',
+        name: 'Cards and Chips',
+        root: UidlNode(
+          id: 'root',
+          type: 'Column',
+          children: [
+            UidlNode(
+              id: 'card_1',
+              type: 'Card',
+              props: {
+                'payload': 'card_clicked',
+              },
+              events: {
+                'onClick': {
+                  'command': {'name': 'select_card'},
+                },
+              },
+              children: [
+                UidlNode(
+                  id: 'card_text',
+                  type: 'Text',
+                  props: {'value': 'Card Title'},
+                ),
+              ],
+            ),
+            UidlNode(
+              id: 'chip_1',
+              type: 'Chip',
+              props: {
+                'label': 'Discount',
+                'value': 'chip_val',
+              },
+              events: {
+                'onClick': {
+                  'command': {'name': 'select_chip'},
+                },
+              },
+            ),
+            UidlNode(
+              id: 'btn_outline',
+              type: 'Button',
+              props: {
+                'label': 'Outlined',
+                'variant': 'outline',
+              },
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: doc,
+              onCommand: (command, params) async {
+                executedCommand = command;
+              },
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Card Title'), findsOneWidget);
+      expect(find.text('Discount'), findsOneWidget);
+      expect(find.text('Outlined'), findsOneWidget);
+
+      await tester.tap(find.text('Card Title'));
+      await tester.pump();
+      expect(executedCommand, 'select_card');
+
+      await tester.tap(find.text('Discount'));
+      await tester.pump();
+      expect(executedCommand, 'select_chip');
+    });
+
+    testWidgets('Button variants map to Material buttons, and children replace the label', (tester) async {
+      const doc = UidlDocument(
+        version: '1.0.0',
+        id: 'button-variants',
+        name: 'Button variants',
+        root: UidlNode(
+          id: 'root',
+          type: 'Column',
+          children: [
+            UidlNode(id: 'b_outline', type: 'Button', props: {'label': 'Outline', 'variant': 'outline'}),
+            UidlNode(id: 'b_text', type: 'Button', props: {'label': 'Plain', 'variant': 'text'}),
+            UidlNode(id: 'b_tonal', type: 'Button', props: {'label': 'Tonal', 'variant': 'tonal'}),
+            UidlNode(id: 'b_primary', type: 'Button', props: {'label': 'Primary', 'variant': 'primary'}),
+            UidlNode(
+              id: 'b_children',
+              type: 'Button',
+              children: [
+                UidlNode(id: 'b_child', type: 'Text', props: {'value': 'From child'}),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(document: doc),
+          ),
+        ),
+      );
+
+      expect(find.widgetWithText(OutlinedButton, 'Outline'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Plain'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Tonal'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'Primary'), findsOneWidget);
+      expect(find.widgetWithText(FilledButton, 'From child'), findsOneWidget);
+      expect(find.text('Button'), findsNothing);
+    });
+
+    testWidgets('Container draws its size, border and radius, and handles onClick', (tester) async {
+      String? executedCommand;
+      const doc = UidlDocument(
+        version: '1.0.0',
+        id: 'container-decoration',
+        name: 'Container decoration',
+        root: UidlNode(
+          id: 'root',
+          type: 'Column',
+          children: [
+            UidlNode(
+              id: 'box',
+              type: 'Container',
+              props: {
+                'width': 120,
+                'height': 48,
+                'backgroundColor': '#00FF00',
+                'borderRadius': 8,
+                'borderColor': '#FF0000',
+                'borderWidth': 2,
+              },
+              events: {
+                'onClick': {
+                  'command': {'name': 'open_box'},
+                },
+              },
+              children: [
+                UidlNode(id: 'box_text', type: 'Text', props: {'value': 'Box'}),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: doc,
+              onCommand: (command, params) async {
+                executedCommand = command;
+              },
+            ),
+          ),
+        ),
+      );
+
+      final container = tester.widget<Container>(
+        find.byWidgetPredicate((widget) => widget is Container && widget.key == const ValueKey('box')),
+      );
+      final decoration = container.decoration! as BoxDecoration;
+      expect(container.constraints, const BoxConstraints.tightFor(width: 120, height: 48));
+      expect(decoration.color, const Color(0xFF00FF00));
+      expect(decoration.borderRadius, BorderRadius.circular(8));
+      expect(decoration.border, Border.all(color: const Color(0xFFFF0000), width: 2));
+
+      await tester.tap(find.text('Box'));
+      await tester.pump();
+      expect(executedCommand, 'open_box');
+    });
+
+    testWidgets('Panel takes its elevation and padding', (tester) async {
+      const doc = UidlDocument(
+        version: '1.0.0',
+        id: 'panel-props',
+        name: 'Panel props',
+        root: UidlNode(
+          id: 'root',
+          type: 'Column',
+          children: [
+            UidlNode(
+              id: 'panel',
+              type: 'Panel',
+              props: {'elevation': 3, 'padding': 16},
+              children: [
+                UidlNode(id: 'panel_text', type: 'Text', props: {'value': 'Inside'}),
+              ],
+            ),
+          ],
+        ),
+      );
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(document: doc),
+          ),
+        ),
+      );
+
+      final card = tester.widget<Card>(
+        find.byWidgetPredicate((widget) => widget is Card && widget.key == const ValueKey('panel')),
+      );
+      expect(card.elevation, 3);
+      expect(
+        find.ancestor(
+          of: find.text('Inside'),
+          matching: find.byWidgetPredicate(
+            (widget) => widget is Padding && widget.padding == const EdgeInsets.all(16),
+          ),
+        ),
+        findsWidgets,
+      );
+    });
   });
 }

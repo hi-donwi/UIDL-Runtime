@@ -32,9 +32,9 @@ void main() {
       final completer = Completer<void>();
 
       stream.listen(
-        (event) => events.add(event),
-        onDone: () => completer.complete(),
-        onError: (err) => completer.completeError(err),
+        events.add,
+        onDone: completer.complete,
+        onError: completer.completeError,
       );
 
       await completer.future.timeout(const Duration(seconds: 5));
@@ -65,7 +65,7 @@ void main() {
       final completer = Completer<dynamic>();
       stream.listen(
         (_) {},
-        onError: (err) => completer.complete(err),
+        onError: completer.complete,
       );
 
       final error = await completer.future.timeout(const Duration(seconds: 5));

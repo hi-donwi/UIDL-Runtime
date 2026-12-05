@@ -7,31 +7,31 @@ void main() {
     test('parses hex color correctly', () {
       final red = ThemeResolver.parseColor('#FF0000');
       expect(red, isNotNull);
-      expect(red!.red, 255);
-      expect(red.green, 0);
-      expect(red.blue, 0);
+      expect((red!.r * 255.0).round(), 255);
+      expect((red.g * 255.0).round(), 0);
+      expect((red.b * 255.0).round(), 0);
 
       final green = ThemeResolver.parseColor('#00FF00');
       expect(green, isNotNull);
-      expect(green!.green, 255);
+      expect((green!.g * 255.0).round(), 255);
 
       final blue = ThemeResolver.parseColor('#0000FF');
       expect(blue, isNotNull);
-      expect(blue!.blue, 255);
+      expect((blue!.b * 255.0).round(), 255);
 
       final withAlpha = ThemeResolver.parseColor('#80FF0000');
       expect(withAlpha, isNotNull);
-      expect(withAlpha!.alpha, 128);
+      expect((withAlpha!.a * 255.0).round(), 128);
     });
 
     test('parses rgb/rgba color correctly', () {
       final red = ThemeResolver.parseColor('rgb(255, 0, 0)');
       expect(red, isNotNull);
-      expect(red!.red, 255);
+      expect((red!.r * 255.0).round(), 255);
 
       final green = ThemeResolver.parseColor('rgba(0, 255, 0, 0.5)');
       expect(green, isNotNull);
-      expect(green!.green, 255);
+      expect((green!.g * 255.0).round(), 255);
     });
 
     test('returns null for invalid color', () {
@@ -63,8 +63,8 @@ void main() {
       final theme = UidlThemeAdapter.toFlutterTheme(uidlTheme);
 
       expect(theme.brightness, Brightness.light);
-      expect(theme.colorScheme.primary.red, 33);
-      expect(theme.colorScheme.secondary.red, 255);
+      expect((theme.colorScheme.primary.r * 255.0).round(), 33);
+      expect((theme.colorScheme.secondary.r * 255.0).round(), 255);
     });
 
     test('handles dark theme', () {
