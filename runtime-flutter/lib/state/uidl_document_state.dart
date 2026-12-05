@@ -17,6 +17,7 @@ class UidlDocumentState extends ChangeNotifier {
   NavigationHandler? onNavigate;
   SnackbarHandler? onSnackbar;
   MutationHandler? onMutate;
+  MutationRequestHandler? onMutationRequest;
   CommandHandler? onCommand;
   DownloadHandler? onDownload;
   ApiHandler? onApi;
@@ -36,6 +37,7 @@ class UidlDocumentState extends ChangeNotifier {
     this.onNavigate,
     this.onSnackbar,
     this.onMutate,
+    this.onMutationRequest,
     this.onCommand,
     this.onDownload,
     this.onApi,
@@ -58,6 +60,8 @@ class UidlDocumentState extends ChangeNotifier {
       onNavigate: onNavigate,
       onSnackbar: onSnackbar,
       onMutate: onMutate,
+      onMutationRequest: onMutationRequest,
+      dataSources: document.dataSources,
       onCommand: onCommand,
       onDownload: onDownload,
       onApi: onApi,

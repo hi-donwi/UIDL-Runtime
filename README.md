@@ -73,7 +73,7 @@ The runtime and its reference suite are functional, extensively tested, and auto
 
 - **Web / TypeScript**: 195 test files, 2,262 tests, one typecheck, one lint pass
 - **Android Native (Kotlin 2.1 / Java 21)**: 98 tests covering parser, expression evaluator, binding resolver, theme resolver, Compose widget abstractions, and the shared conformance cases
-- **Flutter Native (Dart 3.11, Flutter stable)**: 204 tests covering widget rendering, expression evaluator, native widget tree, and the shared conformance cases
+- **Flutter Native (Dart 3.11, Flutter stable)**: 251 tests covering widget rendering, expression evaluator, native widget tree, actions, and the shared conformance cases
 - **Server Generator & REST API (Java 21 / Quarkus)**: 48 tests, 34 across model generators and 14 on the REST endpoints
 - **Multi-Platform Conformance Suite**: the shared cases in `conformance/cases/` pass on the TypeScript, Android and Flutter runtimes in CI; [docs/conformance-matrix.md](docs/conformance-matrix.md) lists the domains and what each runtime asserts
 - **Interactive Conformance Explorer**: In-browser test evaluator and multi-runtime showcase at `/conformance`

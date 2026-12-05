@@ -56,6 +56,21 @@ class ThemeResolver {
     return null;
   }
 
+  /// A `style.height` or `style.width` in logical pixels: a number, or a spacing class of the
+  /// reference renderer (`h-14` is 56), `h-px` or `h-[40px]`. [prefix] is `h` or `w`. A
+  /// responsive value is read at its `base`. Anything else is `null`.
+  static double? parseDimension(dynamic value, String prefix) {
+    if (value is Map) return parseDimension(value['base'], prefix);
+    if (value is num) return value >= 0 && value.isFinite ? value.toDouble() : null;
+    if (value is! String || !value.startsWith('$prefix-')) return null;
+    final size = value.substring(prefix.length + 1);
+    if (size == 'px') return 1;
+    final pixels = RegExp(r'^\[(\d+(?:\.\d+)?)px\]$').firstMatch(size);
+    if (pixels != null) return double.parse(pixels.group(1)!);
+    final steps = RegExp(r'^\d+(?:\.\d+)?$').hasMatch(size) ? double.parse(size) : null;
+    return steps == null ? null : steps * 4;
+  }
+
   static EdgeInsets? parsePadding(dynamic value) {
     if (value == null) return null;
     if (value is num) return EdgeInsets.all(value.toDouble());

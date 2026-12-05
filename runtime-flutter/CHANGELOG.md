@@ -5,6 +5,12 @@
 * **Button**: the `outline`, `text` and `tonal` variants; children in place of the label; `onClick` carries the `payload` or `value` prop.
 * **Panel**: `elevation`, `color` or `backgroundColor`, `margin` and `padding`.
 * **Command Action**: reads the spec's `{"command": {"name": ..., "payload": ...}}` and resolves `$bind` and `$expr` in both against the event. The `command` and `params` keys it read before still work.
+* **Mutate Action**: a `mutate` with `operation` and `collection`, as the spec writes it, goes to the new `onMutationRequest` handler as a `MutationRequest`. The `mutation` and `payload` shape still goes to `onMutate`.
+* **Results and failures**: `mutate`, `command` and `download` write `statusPath`, `errorPath` and `resultPath` (`mutate` also `fieldErrorsPath`) and run `onSuccess` or `onError`. A host throws `ActionException` to give a failure a code and messages for fields.
+* **Query Action**: runs the `$query` source the document declares for its `target`, and writes its lifetime into `state.$data.<target>` and its rows into `data.<target>`. A `query` with `params` or `resultPath` still runs without a declared source.
+* **Other actions**: `api` writes `dataSource`; `download` and `api` resolve their address against the event; `navigate` takes `{"name": ..., "params": ...}` and a bound route; `showDialog` shows `content`; `setState` with a `null` value takes the event's value.
+* **Changed behaviour**: an action refused for a missing handler, or failed by the host, is now reported through its paths, `onError` and `onSnackbar`, and thrown (`RUNTIME` for a refusal) only when none of them can report it. A state path that is empty, writes `state.$data`, or names `__proto__`, `constructor` or `prototype` throws `INVALID_STATE` before anything is written. A `query` for an undeclared target is refused, and `navigate` ignores an empty route.
+* **Spacer**: keeps a height or width given in `style` (`h-14`, a number of pixels) or in `props`, as a fixed box. It ignored both, so the two example documents did not lay out.
 * **Icons**: `place`, `storefront`, `radar`, `sensors`, `qr_code`, `directions`, `navigation`, `discount`.
 * **Current Flutter APIs**: the tests read colour channels through `Color.r`, `g`, `b` and `a`. `RadioListTile` keeps `groupValue` and `onChanged`, which Flutter deprecates, until the runtime moves to `RadioGroup`.
 
