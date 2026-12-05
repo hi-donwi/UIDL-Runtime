@@ -41,6 +41,10 @@ All notable changes to this project are documented here. The format follows
   - The bundle budget check bundles each case with Vite 8, so with Rolldown where it used Rollup,
     and with esbuild 0.28.2, which the repository now names as a dev dependency of its own:
     Vite 8 takes esbuild only as an optional peer.
+  - CI: the workflow pins `actions/setup-java`, `subosito/flutter-action` and
+    `actions/upload-artifact` to a commit, as it pinned its other actions already. Each is the
+    commit its tag, `v4`, `v2` and `v4`, names today, of releases v4.9.1, v2.23.0 and v4.6.2,
+    so CI runs what it ran; a tag that moves no longer changes that.
   - Types: TypeScript 6.0.3, which checks the code and writes the declarations; the build is
     byte for byte the one TypeScript 5.6 gave. `tsconfig.json` drops `baseUrl`, which TypeScript
     6 deprecates; every `paths` entry is relative already. It names `"types": ["node"]`, since
