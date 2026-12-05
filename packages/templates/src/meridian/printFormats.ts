@@ -252,7 +252,9 @@ export function buildDeliveryNotePrintDocument(dnId: string): UIDLDocument | und
         {
           id: "dn-info-grid",
           type: "GridView",
-          style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: "gap-4" },
+          style: { display: "grid", gap: "gap-4" },
+          // StyleIntent has no field for grid tracks, so they go in `props.style`.
+          props: { style: { gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))" } },
           children: [
             {
               id: "dn-sender",
@@ -282,7 +284,8 @@ export function buildDeliveryNotePrintDocument(dnId: string): UIDLDocument | und
         {
           id: "dn-signs",
           type: "GridView",
-          style: { display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: "gap-4", padding: "pt-8", textAlign: "center" },
+          style: { display: "grid", gap: "gap-4", padding: "pt-8" },
+          props: { style: { gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", textAlign: "center" } },
           children: [
             {
               id: "sign-gudang",

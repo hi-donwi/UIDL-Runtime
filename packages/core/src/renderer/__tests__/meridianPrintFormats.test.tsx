@@ -55,6 +55,14 @@ describe("meridian demo print formats & tax invoices", () => {
     expect(screen.getByText("Diterima Dengan Baik Oleh")).toBeInTheDocument();
   });
 
+  it("gives the delivery note's address blocks and signatures their grid columns", () => {
+    const doc = buildDeliveryNotePrintDocument("DN-2027-00001")!;
+    const { container } = render(<>{renderUIDocument(doc, { theme: defaultLightTheme, dataSources: doc.dataSources })}</>);
+    const columns = (id: string) => container.querySelector<HTMLElement>(`[data-node-id="${id}"]`)!.style.gridTemplateColumns;
+    expect(columns("dn-info-grid")).toBe("repeat(auto-fit, minmax(260px, 1fr))");
+    expect(columns("dn-signs")).toBe("repeat(auto-fit, minmax(180px, 1fr))");
+  });
+
   it("builds and renders Purchase Order slip print format", () => {
     const doc = buildPurchaseOrderPrintDocument("PO-2027-00031");
     expect(doc).toBeDefined();

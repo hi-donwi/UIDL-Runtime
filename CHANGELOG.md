@@ -92,6 +92,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The delivery note of the Meridian reference app sets its two address blocks and its three
+  signatures side by side where they fit, A4 paper included, and stacks them on a phone. It
+  named the grid columns in `style`, which has no field for them, so both grids stacked.
 - The SaaS metrics dashboard of the catalog shows the conversion and churn rates its state
   holds, 4.8% and 0.8%, where its cards said 4.82% and 0.84%, and its audit list names a
   made-up organisation instead of a real one.
