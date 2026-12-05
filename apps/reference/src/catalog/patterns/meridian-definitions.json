@@ -55,7 +55,7 @@
     "style": {
       "display": "flex",
       "justifyContent": "space-between",
-      "alignItems": "items-center",
+      "alignItems": "center",
       "gap": "gap-3",
       "padding": "p-3",
       "borderColor": "{primitives.color.border}",
@@ -73,8 +73,8 @@
     "type": "Toolbar",
     "style": {
       "display": "flex",
-      "justifyContent": "flex-end",
-      "alignItems": "items-center",
+      "justifyContent": "end",
+      "alignItems": "center",
       "gap": "gap-2",
       "padding": "p-2"
     },
@@ -155,10 +155,14 @@
   "posLayout": {
     "id": "pos-layout-template",
     "type": "GridView",
+    "props": {
+      "style": {
+        "gridTemplateColumns": "repeat(auto-fit, minmax(280px, 1fr))"
+      }
+    },
     "style": {
       "display": "grid",
-      "gap": "gap-4",
-      "gridTemplateColumns": "repeat(auto-fit, minmax(280px, 1fr))"
+      "gap": "gap-4"
     },
     "slots": {
       "catalog": [],

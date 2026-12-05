@@ -34,13 +34,13 @@
     "filterBar": {
       "id": "filter-bar-template",
       "type": "Toolbar",
-      "style": { "display": "flex", "justifyContent": "space-between", "alignItems": "items-center", "gap": "gap-3", "padding": "p-3", "borderColor": "{primitives.color.border}", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" },
+      "style": { "display": "flex", "justifyContent": "space-between", "alignItems": "center", "gap": "gap-3", "padding": "p-3", "borderColor": "{primitives.color.border}", "borderWidth": "border", "borderRadius": "rounded-lg", "background": "{primitives.color.surface}" },
       "slots": { "filters": [], "actions": [] }
     },
     "actionToolbar": {
       "id": "action-toolbar-template",
       "type": "Toolbar",
-      "style": { "display": "flex", "justifyContent": "flex-end", "alignItems": "items-center", "gap": "gap-2", "padding": "p-2" },
+      "style": { "display": "flex", "justifyContent": "end", "alignItems": "center", "gap": "gap-2", "padding": "p-2" },
       "slots": { "actions": [] }
     },
     "reportLayout": {
