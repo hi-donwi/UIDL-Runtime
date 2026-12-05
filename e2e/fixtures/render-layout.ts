@@ -34,10 +34,26 @@ function admin(theme: Theme): string {
     style: { padding: "16px", background: theme.primitives.color.background, minHeight: "100vh" } },
     renderUIDocument(document, { theme })));
 }
+// Two signature blocks side by side: a Row stretches its Columns to one height, and a Spacer that
+// reserves room to sign must keep that room.
+function signatures(): string {
+  const block = (id: string) => ({
+    id, type: "Column", style: { alignItems: "center", gap: "gap-1" }, children: [
+      { id: `${id}-label`, type: "Text", props: { value: "Signed by" } },
+      { id: `${id}-space`, type: "Spacer", style: { height: "h-14" } },
+      { id: `${id}-name`, type: "Text", props: { value: "A. Signer" } },
+    ],
+  });
+  const document: UIDLDocument = {
+    version: "1.0.0", id: "signatures", name: "Signatures",
+    root: { id: "signs", type: "Row", style: { justifyContent: "space-between" }, children: [block("maker"), block("checker")] },
+  };
+  return renderToStaticMarkup(createElement("main", null, renderUIDocument(document, { theme: meridianLightTheme })));
+}
 const projectedPath = process.env.UIDL_LAYOUT_DOCUMENT;
 const projectedDocument = projectedPath ? JSON.parse(readFileSync(projectedPath, "utf8")) as UIDLDocument : undefined;
 // Static geometry only: asynchronous query/adapter behavior has separate integration coverage.
 if (projectedDocument) delete projectedDocument.dataSources;
 const projected = projectedPath ? renderToStaticMarkup(createElement("main", { className: "meridian-ui", style: { padding: "16px" } },
   renderUIDocument(projectedDocument!, { theme: meridianLightTheme }))) : undefined;
-process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), projected }));
+process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), projected }));

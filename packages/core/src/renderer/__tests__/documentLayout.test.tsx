@@ -127,4 +127,20 @@ describe("Row and Column lay out their children", () => {
     expect(classes("styled")).toContain("grid");
     expect(classes("styled")).not.toContain("flex");
   });
+
+  it("lets a Spacer keep the size a document gives it", () => {
+    const classes = rendered({
+      id: "page",
+      type: "Column",
+      children: [
+        { id: "sign", type: "Spacer", style: { height: "h-14" } },
+        { id: "fixed", type: "Spacer", props: { className: "flex-none" } },
+      ],
+    });
+    // flex-1 would set flex-basis 0, which ignores the height in a flex column.
+    expect(classes("sign")).toEqual(expect.arrayContaining(["flex-auto", "h-14"]));
+    expect(classes("sign")).not.toContain("flex-1");
+    expect(classes("fixed")).toContain("flex-none");
+    expect(classes("fixed")).not.toContain("flex-auto");
+  });
 });

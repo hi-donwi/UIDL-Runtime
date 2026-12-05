@@ -15,7 +15,10 @@ All notable changes to this project are documented here. The format follows
   stacking its children gives it `flex-col`. A `Column` stretches an inline child, such as a
   button, across its width unless the document aligns it.
   - No box of the JSON documents the package ships moves. In the reference app the gaps of the
-    `Column` nodes under 71 ids now apply, and the print formats lay out their rows as written.
+    `Column` nodes under 121 ids now apply, and the print formats lay out their rows as written.
+  - `Spacer` takes the free space with `flex-auto` in place of `flex-1`, so it keeps a height or
+    width the document gives it, which `flex-1` ignores in a flex Row or Column: the signature
+    spaces of the print formats keep their height.
   - On a narrow screen the print formats wrap the 47 rows that spread their children to both
     ends, and the settings tabs wrap. The buttons of the dashboard's invoice cards keep their
     width.

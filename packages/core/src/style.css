@@ -104,7 +104,7 @@
   --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.4), 0 1px 2px -1px rgb(0 0 0 / 0.4);
 }
 
-@source inline("flex flex-1 flex-col flex-shrink-0 inline-flex grid grid-cols-2 items-center justify-between space-y-2 space-y-4");
+@source inline("flex flex-1 flex-auto flex-col flex-shrink-0 inline-flex grid grid-cols-2 items-center justify-between space-y-2 space-y-4");
 @source inline("h-full h-screen h-2 w-2 w-12 w-64 w-80 w-full max-w-4xl");
 @source inline("gap-1 gap-1.5 gap-2 gap-4 p-2 p-3 p-4 p-8 px-2 px-3 px-4 py-1 py-1.5 py-2 py-3 mb-1 mb-2 mb-4 mt-1 mx-auto");
 @source inline("border border-b border-b-2 border-r border-border border-border-hover border-accent");

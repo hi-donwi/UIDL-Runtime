@@ -166,8 +166,12 @@ export function Stack({ children, ...props }: StackProps) {
 
 export type SpacerProps = HTMLAttributes<HTMLDivElement>;
 
+/**
+ * Takes the free space of a flex Row or Column, and keeps a height or width the document gives it
+ * (ADR-0023). `flex-1` would set flex-basis 0, which ignores that size.
+ */
 export function Spacer(props: SpacerProps) {
-  return <div {...props} className={cn("flex-1", props.className)} />;
+  return <div {...props} className={cn("flex-auto", props.className)} />;
 }
 
 export type DividerProps = HTMLAttributes<HTMLHRElement>;
