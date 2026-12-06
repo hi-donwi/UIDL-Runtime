@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; projected?: string };
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; landing: string; projected?: string };
 // Common host integration: action-button styling must not turn a pager into a tall sliver.
 const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
 
@@ -181,6 +181,28 @@ for (const [theme, fixture] of [["a theme", "shell"], ["no theme", "shellUntheme
     expect(main.y).toBe(side.y + side.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await test.info().attach("shell-phone", { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
+for (const width of [390, 1280]) {
+  test(`landing page sets its hero and feature cards side by side only where they fit at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.setContent(`<style>${stylesheet}</style>${fixtures.landing}`);
+    const box = async (id: string) => (await page.locator(`[data-node-id="${id}"]`).boundingBox())!;
+    const [copy, panel] = [await box("hero-copy"), await box("hero-panel")];
+    const cards = [await box("feature-1"), await box("feature-2"), await box("feature-3")];
+    if (width < 768) {
+      expect(panel.y).toBeGreaterThanOrEqual(copy.y + copy.height);
+      expect(cards[1]!.y).toBeGreaterThanOrEqual(cards[0]!.y + cards[0]!.height);
+      expect(cards[2]!.y).toBeGreaterThanOrEqual(cards[1]!.y + cards[1]!.height);
+    } else {
+      expect(panel.x).toBeGreaterThanOrEqual(copy.x + copy.width);
+      expect(cards[1]!.x).toBeGreaterThanOrEqual(cards[0]!.x + cards[0]!.width);
+      expect(cards[2]!.x).toBeGreaterThanOrEqual(cards[1]!.x + cards[1]!.width);
+      expect(Math.abs(cards[2]!.y - cards[0]!.y)).toBeLessThanOrEqual(1);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await test.info().attach("landing", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
   });
 }
 

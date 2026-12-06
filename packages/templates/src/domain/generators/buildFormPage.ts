@@ -159,9 +159,9 @@ function buildFormControlNode(
 
   const baseProps: Record<string, unknown> = {
     "aria-label": field.label[lang] ?? field.key,
-    size: "small",
     ...(isReadOnly ? { disabled: true } : {}),
-    ...(isCheckbox ? {} : { error: { $bind: `state.formErrors.${field.key}` } }),
+    // Checkbox and Switch have no size and show no error of their own.
+    ...(isCheckbox ? {} : { size: "small", error: { $bind: `state.formErrors.${field.key}` } }),
   };
 
   if (isCheckbox) {

@@ -38,7 +38,7 @@
         {
           "id": "hero",
           "type": "GridView",
-          "props": { "style": { "gridTemplateColumns": "repeat(2, minmax(0, 1fr))" } },
+          "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 20rem), 1fr))" } },
           "style": { "display": "grid", "gap": "gap-10", "padding": "px-8 py-16", "alignItems": "center" },
           "children": [
             {
@@ -71,7 +71,7 @@
         {
           "id": "features",
           "type": "GridView",
-          "props": { "style": { "gridTemplateColumns": "repeat(3, minmax(0, 1fr))" } },
+          "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 16rem), 1fr))" } },
           "style": { "display": "grid", "gap": "gap-5", "padding": "px-8 py-12" },
           "children": [
             { "id": "feature-1", "type": "Container", "componentId": "featureCard", "slots": { "content": [{ "id": "feature-1-title", "type": "Text", "props": { "value": "Reusable Patterns" }, "style": { "fontWeight": "font-semibold" } }, { "id": "feature-1-body", "type": "Text", "props": { "value": "Cards, grids, testimonials, forms, and pricing sections become reusable UIDL definitions." } }] } },
