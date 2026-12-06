@@ -6,155 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
-
-- `Row` lays out as a flex row and `Column` as a flex column by default (ADR-0023), as the
-  Flutter runtime lays them out. They rendered a plain `<div>`, so a `Row` that named no display
-  stacked its children, and a `gap` without one spaced nothing. A display or direction the
-  document gives still wins (`grid`, `hidden`, `flex-col`). A document that relied on a `Row`
-  stacking its children gives it `flex-col`. A `Column` stretches an inline child, such as a
-  button, across its width unless the document aligns it.
-  - No box of the JSON documents the package ships moves. In the reference app the gaps of the
-    `Column` nodes under 121 ids now apply, and the print formats lay out their rows as written.
-  - `Spacer` takes the free space with `flex-auto` in place of `flex-1`, so it keeps a height or
-    width the document gives it, which `flex-1` ignores in a flex Row or Column: the signature
-    spaces of the print formats keep their height.
-  - On a narrow screen the print formats wrap the 47 rows that spread their children to both
-    ends, and the settings tabs wrap. The buttons of the dashboard's invoice cards keep their
-    width.
-- The package is built for the browsers of Baseline Widely Available on 2026-01-01: Chrome and
-  Edge 111, Firefox 114, Safari and iOS 16.4 (ADR-0022). 0.2.0 was built for Chrome 87, Edge 88,
-  Firefox 78 and Safari 14, yet the stylesheet, which Tailwind CSS 4 builds, keeps 95.5% of its
-  bytes in cascade layers, which none of those browsers has. The package supports Chrome and
-  Edge 111, Firefox 128, the Firefox Tailwind CSS 4 names, and Safari 16.4, or later. An app
-  that supports an older browser must transpile the package itself.
-  - The build no longer lowers class fields, logical assignment and optional chaining: 20 of
-    the 105 JavaScript files no longer parse as ES2020. The four helper modules under
-    `dist/_virtual/` that lowered class fields are gone.
-  - The ES build is 519,186 bytes in place of 529,895, and the CommonJS build 388,930 in place
-    of 395,469. Bundled with Vite, an app that imports only the state store takes 2.0 kB in
-    place of 2.7 kB, and one that renders documents 186.9 kB in place of 189.1 kB. The
-    declarations and the stylesheet do not change.
-- The package is built with Vite 8, which bundles with Rolldown and transforms and minifies with
-  Oxc, where Vite 6 used Rollup and esbuild; `vite-plugin-dts` 5 writes the declarations. What
-  the package exports and its declarations stay as they were:
-  - Built for 0.2.0's browsers, the ES build is 14% smaller, 529,895 bytes in place of 618,597:
-    it keeps fewer comments, and its code is 8% shorter. The change of browsers above takes it
-    to 519,186. `actions/`, `editor/` and `presentation/` each gain the `index.mjs` that
-    re-exports their modules.
-  - In the CommonJS build, the code the two entries share moves from `recipes.js`, which
-    `uidl-runtime.js` required, into a chunk of its own that both require.
-  - The declarations differ only in the quotes of `import('react')`. The entry files
-    `uidl-runtime.mjs`, `recipes.mjs` and `recipes.js` hold only imports and exports, and come
-    without a source map.
-- The development toolchain moves to the next major release of each tool. None of these
-  changes the published package.
-  - Tests: jsdom 31.0.1, which parses CSS and matches selectors with an engine of its own
-    instead of `css-tree`, `@asamuzakjp/dom-selector` and `@asamuzakjp/css-color`. It
-    substitutes `var()` in computed values, as a browser does, where jsdom 30 returned the
-    reference as written; the three tests that read a `var()` from the computed style now read
-    the inline declaration.
-  - Tests: Vitest 5.1.2, with `@testing-library/jest-dom` 8.0.0, the release of jest-dom for
-    Vitest 5. Vitest 5 clears the calls every mock has recorded before each test, fails a test
-    that does not await an asynchronous assertion, and throws for a `vi.mock` call outside a
-    module's top level. The suite passes unchanged.
-  - Apps and tests: Vite 8.4.1 and `@vitejs/plugin-react` 6.3.1. The reference and
-    workspace-control apps build with them, and Vitest transforms the tests with them.
-  - The bundle budget check bundles each case three ways: with Vite 8, so with Rolldown; with
-    Rollup 4, which Vite 7 and before bundle with; and with esbuild 0.28.2. The repository names
-    esbuild, Rollup and `@rollup/plugin-node-resolve` as dev dependencies of their own: Vite 8
-    takes esbuild only as an optional peer and does not bundle with Rollup.
-  - The Vite and Vitest configurations move to `vite.config.mts` and `vitest.config.mts`. Every
-    build and every test run warned that its configuration could not load under
-    `configLoader: 'native'`, which Vite plans to make its default: the root package is not
-    `"type": "module"`, so Node reads a `.ts` file of it as CommonJS. An `.mts` file is an ES
-    module either way, and the Vite configuration no longer reads `__dirname`, which an ES module
-    does not have.
-  - CI: the workflow pins `actions/setup-java`, `subosito/flutter-action` and
-    `actions/upload-artifact` to a commit, as it pinned its other actions already. Each is the
-    commit its tag, `v4`, `v2` and `v4`, names today, of releases v4.9.1, v2.23.0 and v4.6.2,
-    so CI runs what it ran; a tag that moves no longer changes that.
-  - Types: TypeScript 7.0.2, the native compiler, checks the code: `tsc`, so `pnpm typecheck`
-    and the build's `tsc -b`. It checks the same 1,194 files as TypeScript 6 in about a sixth of
-    the time: 8.4 s in place of 49 s, the medians of three rounds on a shared machine. The one
-    file more than before is the declaration file of `@typescript/typescript6`, which re-exports
-    TypeScript 6's. TypeScript 7.0 has no stable JavaScript API, so the declarations are still
-    written through TypeScript 6's: as the TypeScript 7.0 release recommends, the dev dependency
-    `typescript` is `@typescript/typescript6`, which installs TypeScript 6.0.3, and
-    `@typescript/native` is TypeScript 7. `vite-plugin-dts`, typescript-eslint, the style
-    safelist test and the mock server import the TypeScript 6 API, and `tsc6` runs TypeScript 6.
-    Neither move, from TypeScript 5.6 to 6 nor from 6 to 7, changes a byte of the build.
-    `tsconfig.json` drops `baseUrl`, which TypeScript 6 deprecates and 7 removes; every `paths`
-    entry is relative already. It names `"types": ["node"]`, since neither includes every
-    package under `node_modules/@types` by default. pnpm warns that
-    `@typescript-eslint/typescript-estree` 8.74.0 wants TypeScript 7.1 as `@typescript/native`:
-    that is for its experimental tsgo backend, which the lint configuration does not turn on.
-
-### Fixed
-
-- A renderer given no theme applies a node's `style` classes as it does with one. It read only
-  the plain strings of the layout fields, so `color`, `fontSize`, `fontWeight`, the border
-  fields, `borderRadius`, `shadow`, `opacity`, `zIndex` and every responsive value, such as
-  `{ "base": "column", "md": "row" }`, were silently left out. A page rendered without a theme
-  now shows these styles. A token reference still needs the theme that names it, and a
-  `background` one no longer becomes an unusable `bg-[{...}]` class. A border colour is the
-  exception: without a theme it falls back to the stylesheet's `--color-border`.
-- The coloured text of the 14 print formats of the Meridian reference app meets WCAG AA
-  contrast in the light and the dark theme. 29 lines of the light theme and 7 of the dark one
-  fell short, such as the ISO 13485 badge of the certificate of analysis at 3.1:1 and the tax
-  amount of the tax invoice at 2.6:1.
-- `wrapInShell` lays its sidebar beside the page from the `md` breakpoint up, and across the
-  top of the page below it. In 0.1.13 and 0.1.18 the sidebar lay above the page at every
-  width, as the shell's root `Row` named no display. With `Row` a flex row by default
-  (above), it sat beside the page but was squeezed below its width, stopped short of the
-  page's height, and made a phone scroll sideways. An app that overrides the shell's layout
-  in its own CSS can drop the override.
-- `uidl-runtime/style.css` has `ps-4`, the start padding that `compileFormPage` and
-  `compileSettingsPage` give their field labels. A host that copied the stylesheet showed
-  those labels without it.
-- The certificate of analysis print format of the Meridian reference app shows its ISO 13485
-  and CE Mark badge, which was empty: it gave `Text` a `text` prop, and `Text` reads `value`.
-- The loading line of the reference app's queried lists takes the secondary text colour: its
-  token was misspelled.
-- The 14 print formats of the Meridian reference app render the style they declare. The
-  renderer left out 109 of their declarations: `textAlign` and `textColor`, which `style` has
-  no field for, `flex-end` for `end`, and hex colours, which are no classes of the
-  stylesheet. Ten arbitrary font sizes showed only because the reference app's stylesheet has
-  more classes than `uidl-runtime/style.css`; they are inline styles now. Letterheads,
-  right-hand columns and signatures are now aligned, and status lines are coloured.
-  - Backgrounds, borders, ink, success and error colours are theme tokens, and each page names
-    its text colour with its background. Blue and amber stay as written, because the theme's
-    accent and warning colours are below 3:1 as text on paper. Success text in a shaded box
-    is mixed darker, for the same reason.
-  - A page now takes the theme's background, which is white in the Meridian light theme and
-    grey in the default light theme. Under a dark theme the pages are dark: give them the
-    stylesheet's `dark` class on an ancestor as well, or their tables keep the light theme's
-    text on the dark page.
-- The Meridian workspace and the website landing documents, and the pattern catalog, apply
-  their alignment: they wrote class names (`items-center`) and CSS values (`flex-end`) where
-  `style` takes `center` and `end`, and the catalog's POS layout its grid columns, which
-  `style` has no field for.
-- CI runs each Maven wrapper before the Java tests, again with a fresh jar when it fails, and
-  shows what the wrapper's download did. A jar that arrives empty or cut short stays where it
-  is, and every later run of the wrapper fails with `Could not find or load main class
-  org.apache.maven.wrapper.MavenWrapperMain`, as several CI runs did on 2026-12-05.
-- The delivery note of the Meridian reference app sets its two address blocks and its three
-  signatures side by side where they fit, A4 paper included, and stacks them on a phone. It
-  named the grid columns in `style`, which has no field for them, so both grids stacked.
-- The SaaS metrics dashboard of the catalog shows the conversion and churn rates its state
-  holds, 4.8% and 0.8%, where its cards said 4.82% and 0.84%, and its audit list names a
-  made-up organisation instead of a real one.
-- 59 `Row` and `Column` nodes, in 23 of the 33 documents the package ships, set a gap and no
-  display. The renderer draws both as a plain element, so they laid out as a block: the gap
-  spaced nothing, and the three Rows stacked their children one under another. Each now sets
-  `"display": "flex"` and the `flexDirection` of its type, as the slide deck's Columns did
-  already, and `shippedDocuments.test.tsx` holds every shipped document to it. A flex column
-  stretches its children, so the six Buttons placed directly in those Columns set
-  `alignSelf: flex-start` in their `props.style` and keep the width of their label.
-
-## [0.2.0] - 2026-12-04
+## [0.2.0] - 2026-12-06
 
 ### Added
+
 - Add `ActionInterpreter.updateContext`, which replaces the host's side of an interpreter's
   context (session, route, data, handlers, data sources and `api` limits) and keeps its event
   bus, its state store and its count of `api` calls in flight. Export the `ActionContext` and
@@ -219,6 +74,88 @@ All notable changes to this project are documented here. The format follows
   `command`, `download`, `query` or `api` is answered as before and is not told to `onError`.
 
 ### Changed
+
+- `Row` lays out as a flex row and `Column` as a flex column by default (ADR-0023), as the
+  Flutter runtime lays them out. They rendered a plain `<div>`, so a `Row` that named no display
+  stacked its children, and a `gap` without one spaced nothing. A display or direction the
+  document gives still wins (`grid`, `hidden`, `flex-col`). A document that relied on a `Row`
+  stacking its children gives it `flex-col`. A `Column` stretches an inline child, such as a
+  button, across its width unless the document aligns it.
+  - No box of the JSON documents the package ships moves. In the reference app the gaps of the
+    `Column` nodes under 121 ids now apply, and the print formats lay out their rows as written.
+  - `Spacer` takes the free space with `flex-auto` in place of `flex-1`, so it keeps a height or
+    width the document gives it, which `flex-1` ignores in a flex Row or Column: the signature
+    spaces of the print formats keep their height.
+  - On a narrow screen the print formats wrap the 47 rows that spread their children to both
+    ends, and the settings tabs wrap. The buttons of the dashboard's invoice cards keep their
+    width.
+- The package is built for the browsers of Baseline Widely Available on 2026-01-01: Chrome and
+  Edge 111, Firefox 114, Safari and iOS 16.4 (ADR-0022). 0.1.18 was built for Chrome 87, Edge
+  88, Firefox 78 and Safari 14, yet the stylesheet, which Tailwind CSS 4 builds, keeps 95.5%
+  of its bytes in cascade layers, which none of those browsers has. The package supports
+  Chrome and Edge 111, Firefox 128, the Firefox Tailwind CSS 4 names, and Safari 16.4, or
+  later. An app that supports an older browser must transpile the package itself.
+  - The build no longer lowers class fields, logical assignment and optional chaining: 20 of
+    the 105 JavaScript files no longer parse as ES2020. The four helper modules under
+    `dist/_virtual/` that lowered class fields are gone.
+  - From the same sources, the ES build is 519,186 bytes in place of 529,895, and the CommonJS
+    build 388,930 in place of 395,469. Bundled with Vite, an app that imports only the state
+    store takes 2.0 kB in place of 2.7 kB, and one that renders documents 186.9 kB in place of
+    189.1 kB. The declarations and the stylesheet do not change.
+- The package is built with Vite 8, which bundles with Rolldown and transforms and minifies with
+  Oxc, where Vite 6 used Rollup and esbuild; `vite-plugin-dts` 5 writes the declarations. What
+  the package exports and its declarations stay as they were:
+  - Built from the same sources for the browsers of 0.1.18, the ES build is 14% smaller,
+    529,895 bytes in place of 618,597: it keeps fewer comments, and its code is 8% shorter.
+    The change of browsers above takes it to 519,186. `actions/`, `editor/` and
+    `presentation/` each gain the `index.mjs` that re-exports their modules.
+  - In the CommonJS build, the code the two entries share moves from `recipes.js`, which
+    `uidl-runtime.js` required, into a chunk of its own that both require.
+  - The declarations differ only in the quotes of `import('react')`. The entry files
+    `uidl-runtime.mjs`, `recipes.mjs` and `recipes.js` hold only imports and exports, and come
+    without a source map.
+- The development toolchain moves to the next major release of each tool. None of these
+  changes the published package.
+  - Tests: jsdom 31.0.1, which parses CSS and matches selectors with an engine of its own
+    instead of `css-tree`, `@asamuzakjp/dom-selector` and `@asamuzakjp/css-color`. It
+    substitutes `var()` in computed values, as a browser does, where jsdom 30 returned the
+    reference as written; the three tests that read a `var()` from the computed style now read
+    the inline declaration.
+  - Tests: Vitest 5.1.2, with `@testing-library/jest-dom` 8.0.0, the release of jest-dom for
+    Vitest 5. Vitest 5 clears the calls every mock has recorded before each test, fails a test
+    that does not await an asynchronous assertion, and throws for a `vi.mock` call outside a
+    module's top level. The suite passes unchanged.
+  - Apps and tests: Vite 8.4.1 and `@vitejs/plugin-react` 6.3.1. The reference and
+    workspace-control apps build with them, and Vitest transforms the tests with them.
+  - The bundle budget check bundles each case three ways: with Vite 8, so with Rolldown; with
+    Rollup 4, which Vite 7 and before bundle with; and with esbuild 0.28.2. The repository names
+    esbuild, Rollup and `@rollup/plugin-node-resolve` as dev dependencies of their own: Vite 8
+    takes esbuild only as an optional peer and does not bundle with Rollup.
+  - The Vite and Vitest configurations move to `vite.config.mts` and `vitest.config.mts`. Every
+    build and every test run warned that its configuration could not load under
+    `configLoader: 'native'`, which Vite plans to make its default: the root package is not
+    `"type": "module"`, so Node reads a `.ts` file of it as CommonJS. An `.mts` file is an ES
+    module either way, and the Vite configuration no longer reads `__dirname`, which an ES module
+    does not have.
+  - CI: the workflow pins `actions/setup-java`, `subosito/flutter-action` and
+    `actions/upload-artifact` to a commit, as it pinned its other actions already. Each is the
+    commit its tag, `v4`, `v2` and `v4`, names today, of releases v4.9.1, v2.23.0 and v4.6.2,
+    so CI runs what it ran; a tag that moves no longer changes that.
+  - Types: TypeScript 7.0.2, the native compiler, checks the code: `tsc`, so `pnpm typecheck`
+    and the build's `tsc -b`. It checks the same 1,194 files as TypeScript 6 in about a sixth of
+    the time: 8.4 s in place of 49 s, the medians of three rounds on a shared machine. The one
+    file more than before is the declaration file of `@typescript/typescript6`, which re-exports
+    TypeScript 6's. TypeScript 7.0 has no stable JavaScript API, so the declarations are still
+    written through TypeScript 6's: as the TypeScript 7.0 release recommends, the dev dependency
+    `typescript` is `@typescript/typescript6`, which installs TypeScript 6.0.3, and
+    `@typescript/native` is TypeScript 7. `vite-plugin-dts`, typescript-eslint, the style
+    safelist test and the mock server import the TypeScript 6 API, and `tsc6` runs TypeScript 6.
+    Neither move, from TypeScript 5.6 to 6 nor from 6 to 7, changes a byte of the build.
+    `tsconfig.json` drops `baseUrl`, which TypeScript 6 deprecates and 7 removes; every `paths`
+    entry is relative already. It names `"types": ["node"]`, since neither includes every
+    package under `node_modules/@types` by default. pnpm warns that
+    `@typescript-eslint/typescript-estree` 8.74.0 wants TypeScript 7.1 as `@typescript/native`:
+    that is for its experimental tsgo backend, which the lint configuration does not turn on.
 - A host with an error boundary of its own around `UIDocumentRenderer` no longer receives
   what the document throws while it renders. It sees the fallback of the runtime instead, and
   hands the error on to its boundary by throwing `report.cause` from `errorFallback`.
@@ -344,6 +281,60 @@ All notable changes to this project are documented here. The format follows
   a release of the Flutter package skips it.
 
 ### Fixed
+
+- A renderer given no theme applies a node's `style` classes as it does with one. It read only
+  the plain strings of the layout fields, so `color`, `fontSize`, `fontWeight`, the border
+  fields, `borderRadius`, `shadow`, `opacity`, `zIndex` and every responsive value, such as
+  `{ "base": "column", "md": "row" }`, were silently left out. A page rendered without a theme
+  now shows these styles. A token reference still needs the theme that names it, and a
+  `background` one no longer becomes an unusable `bg-[{...}]` class. A border colour is the
+  exception: without a theme it falls back to the stylesheet's `--color-border`.
+- `wrapInShell` lays its sidebar beside the page from the `md` breakpoint up, and across the
+  top of the page below it. In 0.1.13 and 0.1.18 the sidebar lay above the page at every
+  width, as the shell's root `Row` named no display. An app that overrides the shell's layout
+  in its own CSS can drop the override.
+- `uidl-runtime/style.css` has `ps-4`, the start padding that `compileFormPage` and
+  `compileSettingsPage` give their field labels. A host that copied the stylesheet showed
+  those labels without it.
+- The certificate of analysis print format of the Meridian reference app shows its ISO 13485
+  and CE Mark badge, which was empty: it gave `Text` a `text` prop, and `Text` reads `value`.
+- The loading line of the reference app's queried lists takes the secondary text colour: its
+  token was misspelled.
+- The 14 print formats of the Meridian reference app render the style they declare. The
+  renderer left out 109 of their declarations: `textAlign` and `textColor`, which `style` has
+  no field for, `flex-end` for `end`, and hex colours, which are no classes of the stylesheet.
+  Ten arbitrary font sizes showed only because the reference app's stylesheet has more classes
+  than `uidl-runtime/style.css`; they are inline styles now. Letterheads, right-hand columns
+  and signatures are now aligned, and status lines are coloured, in colours that meet WCAG AA
+  contrast as text in the light and the dark theme.
+  - Backgrounds, borders and ink are theme tokens, and each page names its text colour with
+    its background. Coloured text is mixed toward that text colour; blue and amber are written
+    out, because the theme's accent and warning colours are too pale for that.
+  - A page now takes the theme's background, which is white in the Meridian light theme and
+    grey in the default light theme. Under a dark theme the pages are dark: give them the
+    stylesheet's `dark` class on an ancestor as well, or their tables keep the light theme's
+    text on the dark page.
+- The Meridian workspace and the website landing documents, and the pattern catalog, apply
+  their alignment: they wrote class names (`items-center`) and CSS values (`flex-end`) where
+  `style` takes `center` and `end`, and the catalog's POS layout its grid columns, which
+  `style` has no field for.
+- CI runs each Maven wrapper before the Java tests, again with a fresh jar when it fails, and
+  shows what the wrapper's download did. A jar that arrives empty or cut short stays where it
+  is, and every later run of the wrapper fails with `Could not find or load main class
+  org.apache.maven.wrapper.MavenWrapperMain`, as several CI runs did on 2026-12-05.
+- The delivery note of the Meridian reference app sets its two address blocks and its three
+  signatures side by side where they fit, A4 paper included, and stacks them on a phone. It
+  named the grid columns in `style`, which has no field for them, so both grids stacked.
+- The SaaS metrics dashboard of the catalog shows the conversion and churn rates its state
+  holds, 4.8% and 0.8%, where its cards said 4.82% and 0.84%, and its audit list names a
+  made-up organisation instead of a real one.
+- 59 `Row` and `Column` nodes, in 23 of the 33 documents the package ships, set a gap and no
+  display. The renderer drew both as a plain element, so they laid out as a block: the gap
+  spaced nothing, and the three Rows stacked their children one under another. Each now sets
+  `"display": "flex"` and the `flexDirection` of its type, as the slide deck's Columns did
+  already, and `shippedDocuments.test.tsx` holds every shipped document to it. A flex column
+  stretches its children, so the six Buttons placed directly in those Columns set
+  `alignSelf: flex-start` in their `props.style` and keep the width of their label.
 - Render under React 18 again. The published bundle carried its own copy of React 19's
   `react/jsx-runtime`, so 0.1.18 threw on the first render under React 18 (`Cannot read
   properties of undefined (reading 'recentlyCreatedOwnerStacks')`). `react`, `react-dom` and
@@ -526,14 +517,15 @@ All notable changes to this project are documented here. The format follows
   of its tick ("1.5 K"); a `formatY` from the host is called as before. `prefixFormat` takes
   that step as an optional second argument, and without it rounds as it did.
 - Space the slides of the slide deck example (`slide-deck`). Its root and its slide template
-  are `Column` nodes, which render as a plain block, so their `gap-8` and `gap-6` did nothing
-  and the slides touched. Both now lay out as flex columns.
+  are `Column` nodes, which rendered as a plain block, so their `gap-8` and `gap-6` did
+  nothing and the slides touched. Both now lay out as flex columns.
 - Draw the monthly revenue of the SaaS metrics dashboard in the gallery
   (`saas-metrics-dashboard`) as an area chart, where it showed the text "Interactive Chart
   Visualization Active". Its last month is the $124,592 of the revenue card, 18.2% above the
   month before, as the card's badge says.
 
 ### Security
+
 - Refuse `__proto__`, `constructor` and `prototype` as segments of a state path. A document
   action such as `setState` with the path `__proto__.x` wrote to `Object.prototype` and changed
   every object on the host page. A write to such a path now throws the exported
