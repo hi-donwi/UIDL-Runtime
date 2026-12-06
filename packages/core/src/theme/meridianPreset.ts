@@ -54,7 +54,8 @@ const meridianLightPrimitives: PrimitiveTokens = {
     border: gray[200],
     "border-hover": gray[300],
     "text-primary": "#1E293B",
-    "text-secondary": gray[600],
+    // gray-600 (#7C7C7C) is 4.17:1 on white, below WCAG AA; gray-700 is 7.81:1.
+    "text-secondary": gray[700],
     "text-muted": gray[500],
     "text-inverse": "#FFFFFF",
     accent: "#33A1FF",

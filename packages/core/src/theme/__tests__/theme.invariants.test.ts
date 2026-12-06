@@ -168,6 +168,31 @@ describe("theme invariants (design-tokens contract)", () => {
     }
   });
 
+  // WCAG 2.2 AA, 1.4.3: 4.5:1 for text below 18pt. `text-muted` is left out: no shipped theme
+  // reaches 4.5:1 with it, and which text may use it is a decision of its own.
+  it("gives primary and secondary text 4.5:1 on the canvas and on every surface", () => {
+    const grounds = [
+      "background",
+      "surface",
+      "surface-container-low",
+      "surface-container",
+      "surface-container-high",
+      "surface-elevated",
+    ] as const;
+    const contrast = (a: string, b: string) => {
+      const [light, dark] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (light! + 0.05) / (dark! + 0.05);
+    };
+    for (const [name, theme] of themes) {
+      for (const text of ["text-primary", "text-secondary"] as const) {
+        for (const ground of grounds) {
+          const ratio = contrast(theme.primitives.color[text] as string, theme.primitives.color[ground] as string);
+          expect(ratio, `${name}: ${text} on ${ground}`).toBeGreaterThanOrEqual(4.5);
+        }
+      }
+    }
+  });
+
   it("matches the conformance-case schema's shipped class list", () => {
     const schema = JSON.parse(
       readFileSync(join(REPO_ROOT, "conformance", "schema", "conformance-case.schema.json"), "utf8"),

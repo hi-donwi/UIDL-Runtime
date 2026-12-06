@@ -307,24 +307,39 @@ export function withDocumentLayout(rendered: React.ReactNode, layout?: LayoutCon
   );
 }
 
+/** What a theme puts on the element of a document's root. */
+export interface RootTheming {
+  style: Record<string, unknown>;
+  className?: string;
+}
+
 /**
- * CSS custom properties for the theme's tokens are set once on the root element so
+ * The theme's tokens as CSS custom properties, set once on the root element so
  * `var(--color-primary)`-style references (from ThemeEngine.resolveInlineStyle) resolve for
- * every descendant, without needing a global stylesheet or build-time Tailwind support.
+ * every descendant, without needing a global stylesheet or build-time Tailwind support. A dark
+ * theme adds the `dark` class: the widgets' `dark:` classes apply under it, so they follow the
+ * theme as its tokens do.
  */
+export function rootThemingOf(theme: Theme): RootTheming {
+  const style = themeToCssVariablesMap(theme);
+  return theme.mode === "dark" ? { style, className: "dark" } : { style };
+}
+
 export function withThemeCssVariables(rendered: React.ReactNode, theme: Theme | undefined): React.ReactNode {
-  if (theme && React.isValidElement(rendered)) return withStyleUnder(rendered, themeToCssVariablesMap(theme));
+  if (theme && React.isValidElement(rendered)) return withRootTheming(rendered, rootThemingOf(theme));
   return rendered;
 }
 
 /**
- * `rendered` with `style` under its own style: what both set, its own wins. Anything but an
- * element (nothing, a list of the items of a `repeat`) is returned as it is.
+ * `rendered` with the theme's style under its own style, and the theme's class before its own
+ * classes: what both set, its own wins. Anything but an element (nothing, a list of the items
+ * of a `repeat`) is returned as it is.
  */
-export function withStyleUnder(rendered: React.ReactNode, style: Record<string, unknown>): React.ReactNode {
+export function withRootTheming(rendered: React.ReactNode, { style, className }: RootTheming): React.ReactNode {
   if (!React.isValidElement(rendered)) return rendered;
-  const existingStyle = (rendered.props as { style?: Record<string, unknown> }).style;
-  return React.cloneElement(rendered as React.ReactElement<{ style?: Record<string, unknown> }>, {
-    style: { ...style, ...existingStyle },
+  const own = rendered.props as { style?: Record<string, unknown>; className?: string };
+  return React.cloneElement(rendered as React.ReactElement<{ style?: Record<string, unknown>; className?: string }>, {
+    style: { ...style, ...own.style },
+    ...(className ? { className: own.className ? `${className} ${own.className}` : className } : {}),
   });
 }

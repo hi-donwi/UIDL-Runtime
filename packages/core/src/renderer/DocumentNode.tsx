@@ -7,7 +7,7 @@ import { hasOwn } from "../utils/hasOwn";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import type { DocumentErrorReport } from "./documentErrors";
 import { instantiateComponent } from "./instantiateComponent";
-import { withStyleUnder, type DataScopeOf } from "./renderDocument";
+import { withRootTheming, type DataScopeOf, type RootTheming } from "./renderDocument";
 import {
   componentDefinition,
   leaveOut,
@@ -61,13 +61,13 @@ function useLiveDocument(): LiveDocument {
 
 /**
  * The nodes of a mounted document, each a component of its own (ADR-0019). A node renders
- * again when what it shows changes, not whenever the state does. `rootStyle` goes under the
- * style of the root's element.
+ * again when what it shows changes, not whenever the state does. `rootTheming` goes on the
+ * root's element.
  */
-export function DocumentTree({ live, root, rootStyle }: { live: LiveDocument; root: UIDLNode; rootStyle?: Record<string, unknown> }) {
+export function DocumentTree({ live, root, rootTheming }: { live: LiveDocument; root: UIDLNode; rootTheming?: RootTheming }) {
   return (
     <LiveDocumentContext.Provider value={live}>
-      {liveNode(root, undefined, undefined, rootStyle)}
+      {liveNode(root, undefined, undefined, rootTheming)}
     </LiveDocumentContext.Provider>
   );
 }
@@ -76,25 +76,25 @@ interface NodeProps {
   node: UIDLNode;
   local: Record<string, unknown> | undefined;
   componentStack: string[] | undefined;
-  /** Put under the style of the node's element: the theme's CSS variables, on the root. */
-  outerStyle?: Record<string, unknown>;
+  /** Put on the node's element, under its own style and classes: the theme's, on the root. */
+  rootTheming?: RootTheming;
 }
 
 function liveNode(
   node: UIDLNode,
   local: Record<string, unknown> | undefined,
   componentStack: string[] | undefined,
-  outerStyle?: Record<string, unknown>,
+  rootTheming?: RootTheming,
 ): React.ReactNode {
   return node.componentId ? (
-    <InstanceNode node={node} local={local} componentStack={componentStack} outerStyle={outerStyle} />
+    <InstanceNode node={node} local={local} componentStack={componentStack} rootTheming={rootTheming} />
   ) : (
-    <ElementNode node={node} local={local} componentStack={componentStack} outerStyle={outerStyle} />
+    <ElementNode node={node} local={local} componentStack={componentStack} rootTheming={rootTheming} />
   );
 }
 
 /** A node that names a component: renders the instance of its definition in its place. */
-const InstanceNode = memo(function InstanceNode({ node, local, componentStack, outerStyle }: NodeProps) {
+const InstanceNode = memo(function InstanceNode({ node, local, componentStack, rootTheming }: NodeProps) {
   const live = useLiveDocument();
   const expansion = useMemo(
     () => expansionOf(node, live.definitions, componentStack),
@@ -103,7 +103,7 @@ const InstanceNode = memo(function InstanceNode({ node, local, componentStack, o
   useEffect(() => live.flushFindings());
 
   if ("failure" in expansion) return leaveOut(node, live, expansion.failure.code, expansion.failure.message);
-  return liveNode(expansion.instance, local, expansion.stack, outerStyle);
+  return liveNode(expansion.instance, local, expansion.stack, rootTheming);
 });
 
 /**
@@ -122,7 +122,7 @@ function expansionOf(
 }
 
 /** A node of the registry, or a custom node: its widget, and its children as nodes of their own. */
-const ElementNode = memo(function ElementNode({ node, local, componentStack, outerStyle }: NodeProps) {
+const ElementNode = memo(function ElementNode({ node, local, componentStack, rootTheming }: NodeProps) {
   const live = useLiveDocument();
   const normalized = useMemo(() => normalizeNodeResponsive(node), [node]);
   const scope = useMemo<RenderScope>(
@@ -164,7 +164,7 @@ const ElementNode = memo(function ElementNode({ node, local, componentStack, out
       />
     ),
   });
-  return outerStyle ? withStyleUnder(element, outerStyle) : element;
+  return rootTheming ? withRootTheming(element, rootTheming) : element;
 });
 
 interface RepeatItemProps {

@@ -6,6 +6,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A document rendered with a dark theme puts the `dark` class on its root's element, beside the
+  theme's CSS variables. The widgets' `dark:` classes apply under that class, so a table, for
+  one, stayed light under a dark theme unless the host put `dark` on an ancestor itself.
+  `UIDocumentRenderer` and `renderUIDocument` both do it. The menu of a `DataTable` row, which
+  renders outside the root in a portal, still follows only an ancestor's class.
+- A border that names no colour takes the border token (`--color-border`): the theme's on a
+  themed document, the stylesheet's own otherwise, and the dark one under `.dark`. Tailwind 4
+  draws such a border in the text colour, and the rule that was meant to soften it set a
+  variable Tailwind 4 does not read. A colour class or an inline colour still wins.
+- The Meridian light theme's `text-secondary` is gray-700 (`#525252`, 7.81:1 on white). It was
+  gray-600 (`#7C7C7C`), 4.17:1 on white and 3.76:1 on its `surface-container-high`, below the
+  4.5:1 WCAG AA asks of text that size. A test now holds `text-primary` and `text-secondary` of
+  every shipped theme to 4.5:1 on its canvas and every surface.
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
