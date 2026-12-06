@@ -7,7 +7,8 @@ import { createDocumentState } from "../state/createDocumentState";
 import { ActionInterpreter } from "../actions/interpreter";
 import { Snackbar, Dialog } from "../components/primitives";
 import { DocumentSchema, DesignTokensSchema, ThemePresetsSchema } from "../schemas/document";
-import { resolveClassName, resolveVisibility } from "../utils/tailwind";
+import { resolveVisibility } from "../utils/tailwind";
+import { resolveClassName } from "../theme/themeless";
 import { flattenResponsive, normalizeNodeResponsive } from "../utils/responsive";
 import {
   createThemeEngine,
@@ -80,7 +81,6 @@ describe("tailwind resolvers", () => {
   it("resolveClassName merges style props", () => {
     const classes = resolveClassName(
       { gap: "gap-4", padding: "p-2", flexDirection: "row" },
-      {},
     );
     expect(classes).toContain("gap-4");
     expect(classes).toContain("p-2");

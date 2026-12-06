@@ -2,7 +2,8 @@ import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { createThemeEngine } from "../engine";
 import { defaultLightTheme } from "../presets";
-import { resolveClassName, resolvePosition } from "../../utils/tailwind";
+import { resolveClassName } from "../themeless";
+import { resolvePosition } from "../../utils/tailwind";
 import { renderNode } from "../../renderer/RenderNode";
 import type { UIDLNode } from "../../types";
 

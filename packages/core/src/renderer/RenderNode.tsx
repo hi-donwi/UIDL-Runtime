@@ -3,7 +3,8 @@ import type { ComponentRegistry, ComponentVariant, UIDLNode, Theme } from "../ty
 import { defaultRegistry } from "../registry/registry";
 import { themeEngineOf, type ThemeEngine } from "../theme/engine";
 import { normalizeNodeResponsive } from "../utils/responsive";
-import { resolveClassName, resolveVisibility as resolveBreakpointVisibility } from "../utils/tailwind";
+import { resolveVisibility as resolveBreakpointVisibility } from "../utils/tailwind";
+import { resolveClassName, resolveThemelessInlineStyle } from "../theme/themeless";
 import { cn } from "../utils/cn";
 import { hasOwn } from "../utils/hasOwn";
 import { evaluate, type RenderScope as ExprRenderScope } from "../expr/evaluate";
@@ -269,7 +270,9 @@ export function renderView(
   const styleClassName = themeEngine
     ? themeEngine.resolveStyleIntent(mergedStyle as never)
     : resolveClassName(mergedStyle);
-  const inlineStyle = themeEngine ? themeEngine.resolveInlineStyle(mergedStyle as never) : {};
+  const inlineStyle = themeEngine
+    ? themeEngine.resolveInlineStyle(mergedStyle as never)
+    : resolveThemelessInlineStyle(mergedStyle);
 
   const breakpointVisibilityClassName = resolveBreakpointVisibility(node.visibility);
 
