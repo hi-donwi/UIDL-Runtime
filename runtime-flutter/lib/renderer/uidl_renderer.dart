@@ -17,6 +17,7 @@ class UidlRenderer extends StatefulWidget {
   final ComponentRegistry? registry;
   final NavigationHandler? onNavigate;
   final SnackbarHandler? onSnackbar;
+  @Deprecated(onMutateDeprecation)
   final MutationHandler? onMutate;
   final MutationRequestHandler? onMutationRequest;
   final CommandHandler? onCommand;
@@ -40,7 +41,7 @@ class UidlRenderer extends StatefulWidget {
     this.registry,
     this.onNavigate,
     this.onSnackbar,
-    this.onMutate,
+    @Deprecated(onMutateDeprecation) this.onMutate,
     this.onMutationRequest,
     this.onCommand,
     this.onDownload,

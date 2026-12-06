@@ -16,6 +16,7 @@ class UidlDocumentState extends ChangeNotifier {
 
   NavigationHandler? onNavigate;
   SnackbarHandler? onSnackbar;
+  @Deprecated(onMutateDeprecation)
   MutationHandler? onMutate;
   MutationRequestHandler? onMutationRequest;
   CommandHandler? onCommand;
@@ -36,7 +37,7 @@ class UidlDocumentState extends ChangeNotifier {
     ComponentRegistry? registry,
     this.onNavigate,
     this.onSnackbar,
-    this.onMutate,
+    @Deprecated(onMutateDeprecation) this.onMutate,
     this.onMutationRequest,
     this.onCommand,
     this.onDownload,

@@ -11,7 +11,7 @@ export 'data/in_memory_adapter.dart';
 export 'data/http_adapter.dart';
 export 'data/sse_adapter.dart';
 
-export 'actions/action_dispatcher.dart';
+export 'actions/action_dispatcher.dart' hide onMutateDeprecation;
 export 'registry/component_registry.dart';
 export 'theme/theme_resolver.dart';
 export 'theme/theme_tokens.dart';

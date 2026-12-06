@@ -11,6 +11,7 @@ typedef NavigationHandler = void Function(String route, Map<String, dynamic>? pa
 typedef SnackbarHandler = void Function(String message);
 /// Receives a `mutate` written as `{"mutation": ..., "payload": ...}`, the shape this runtime read
 /// before the spec's. A `mutate` with `operation` and `collection` goes to [MutationRequestHandler].
+/// It goes with `onMutate`, in the first release that may break the API (ADR-0024).
 typedef MutationHandler = Future<dynamic> Function(String mutation, Map<String, dynamic> payload);
 typedef MutationRequestHandler = Future<dynamic> Function(MutationRequest request);
 typedef CommandHandler = Future<dynamic> Function(String command, Map<String, dynamic> params);
@@ -29,11 +30,17 @@ typedef SubscriptionHandler = FutureOr<Stream<dynamic>?> Function(
 });
 typedef UnsubscribeHandler = FutureOr<void> Function(String subscriptionId);
 
+/// Why `onMutate` is deprecated, wherever a host can pass it.
+const String onMutateDeprecation =
+    'Use onMutationRequest. onMutate receives only the mutation and payload shape that the schema '
+    'does not allow, and goes in the first release that may break the API (ADR-0024).';
+
 class ActionDispatcher {
   final Map<String, dynamic> state;
   final Map<String, dynamic> scope;
   final NavigationHandler? onNavigate;
   final SnackbarHandler? onSnackbar;
+  @Deprecated(onMutateDeprecation)
   final MutationHandler? onMutate;
   final MutationRequestHandler? onMutationRequest;
 
@@ -62,7 +69,7 @@ class ActionDispatcher {
     required this.scope,
     this.onNavigate,
     this.onSnackbar,
-    this.onMutate,
+    @Deprecated(onMutateDeprecation) this.onMutate,
     this.onMutationRequest,
     this.dataSources,
     this.onCommand,
