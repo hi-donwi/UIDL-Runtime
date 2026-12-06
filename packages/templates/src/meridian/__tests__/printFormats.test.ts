@@ -1,5 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { rmSync } from "node:fs";
+import { join } from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { UIDLDocument, UIDLNode } from "@uidl-runtime/core";
+import { buildClasses, scratchDirectory, stylesheetSource } from "~/test/shippedStylesheet";
+import { unappliedStyle } from "~/test/unappliedStyle";
 import * as printFormats from "../printFormats";
 
 /** Each print format once, built for a record that its builder holds. */
@@ -20,22 +24,32 @@ const FORMATS: Array<[string, (id: string) => UIDLDocument | undefined, string]>
   ["SLA incident report", printFormats.buildSlaIncidentReportPrintDocument, "TICK-2027-001"],
 ];
 
-function nodesOf(node: UIDLNode): UIDLNode[] {
-  const below = [...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()];
-  return [node, ...below.flatMap(nodesOf)];
-}
+let work = "";
+let shippedClasses = new Set<string>();
+
+beforeAll(() => {
+  work = scratchDirectory("print-formats-");
+  shippedClasses = buildClasses(stylesheetSource, join(work, "style.css"));
+}, 180_000);
+
+afterAll(() => {
+  if (work) rmSync(work, { recursive: true, force: true });
+});
 
 describe.each(FORMATS)("the %s print format", (_name, build, id) => {
-  it("sets grid tracks where the renderer applies them", () => {
+  it("uses only style that the runtime applies", () => {
     const document = build(id);
     expect(document).toBeDefined();
-    // `style` is read as StyleIntent, which has no grid field: a track list there is dropped,
-    // and the grid stacks its children. `props.style` reaches the element as it is.
-    const dropped = nodesOf(document!.root).flatMap((node) =>
-      Object.keys(node.style ?? {})
-        .filter((key) => key.startsWith("grid"))
-        .map((key) => `${node.id}: style.${key}`),
-    );
-    expect(dropped).toEqual([]);
+    const definitions = Object.values(document!.definitions ?? {}) as UIDLNode[];
+    expect(unappliedStyle([document!.root, ...definitions], shippedClasses)).toEqual([]);
+  });
+
+  it("names the text colour of the page together with its background", () => {
+    // Text with no colour of its own inherits the host's, so a page that takes its background
+    // from the theme has to take its text colour from there too.
+    expect(build(id)!.root.style).toMatchObject({
+      background: "{primitives.color.background}",
+      color: "{primitives.color.text-primary}",
+    });
   });
 });

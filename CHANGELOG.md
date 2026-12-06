@@ -92,6 +92,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The 14 print formats of the Meridian reference app render the style they declare. The
+  renderer left out 119 of their declarations: `textAlign` and `textColor`, which `style` has
+  no field for, `flex-end` for `end`, and hex colours and arbitrary font sizes, which are no
+  classes of the stylesheet. Letterheads, right-hand columns and signatures are now aligned,
+  and status lines are coloured.
+  - Backgrounds, borders, ink, success and error colours are theme tokens, and each page names
+    its text colour with its background. Blue and amber stay as written, because the theme's
+    accent and warning colours are below 3:1 as text on paper. Success text in a shaded box
+    is mixed darker, for the same reason.
+  - A page now takes the theme's background, which is white in the Meridian light theme and
+    grey in the default light theme. Under a dark theme the pages are dark: give them the
+    stylesheet's `dark` class on an ancestor as well, or their tables keep the light theme's
+    text on the dark page.
 - The Meridian workspace and the website landing documents, and the pattern catalog, apply
   their alignment: they wrote class names (`items-center`) and CSS values (`flex-end`) where
   `style` takes `center` and `end`, and the catalog's POS layout its grid columns, which
