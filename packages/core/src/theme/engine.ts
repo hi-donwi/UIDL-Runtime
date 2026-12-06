@@ -1,4 +1,5 @@
 import type { Theme, StyleIntent, ComponentVariant, TypographyToken, ResponsiveValue } from "../types/theme";
+import { resolveAlign, resolveFlexDirection, resolveJustify, resolvePosition } from "../utils/tailwind";
 
 export interface ThemeEngine {
   resolveToken(path: string): unknown;
@@ -45,7 +46,7 @@ const PASSTHROUGH_STYLE_FIELDS = [
   "shadow",
 ] as const satisfies readonly (keyof StyleIntent)[];
 
-function isTokenRef(value: unknown): value is string {
+export function isTokenRef(value: unknown): value is string {
   return typeof value === "string" && value.startsWith("{") && value.endsWith("}");
 }
 
@@ -77,8 +78,129 @@ function getValueByPath(obj: Record<string, unknown>, path: string): unknown {
   return current;
 }
 
-function isResponsiveValue(value: unknown): value is ResponsiveValue<unknown> {
+export function isResponsiveValue(value: unknown): value is ResponsiveValue<unknown> {
   return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function resolveValue(value: unknown): string | undefined {
+  if (value === undefined || value === null) return undefined;
+  // Token references (e.g. "{primitives.color.primary}") resolve to CSS custom
+  // properties via resolveInlineStyle, not Tailwind classes — never emit them here.
+  if (isTokenRef(value)) return undefined;
+  if (typeof value === "string") return value;
+  if (typeof value === "number") return String(value);
+  return undefined;
+}
+
+function resolveResponsiveSuffix<T extends string | number>(
+  value: T | ResponsiveValue<T>,
+  suffix: string,
+): string[] {
+  if (!isResponsiveValue(value)) {
+    return [`${suffix}${resolveValue(value)}`].filter(Boolean);
+  }
+
+  const responsive = value as Record<string, T | undefined>;
+  const classes: string[] = [];
+
+  if (responsive.base !== undefined) {
+    const resolved = resolveValue(responsive.base);
+    if (resolved) classes.push(`${suffix}${resolved}`);
+  }
+
+  for (const [breakpoint, val] of Object.entries(responsive)) {
+    if (breakpoint === "base" || val === undefined) continue;
+    const resolved = resolveValue(val);
+    if (resolved) classes.push(`${breakpoint}:${suffix}${resolved}`);
+  }
+
+  return classes;
+}
+
+function resolveResponsive<T extends string | number>(
+  value: T | ResponsiveValue<T>,
+): string[] {
+  if (!isResponsiveValue(value)) {
+    return [resolveValue(value) || ""].filter(Boolean);
+  }
+
+  const responsive = value as Record<string, T | undefined>;
+  const classes: string[] = [];
+
+  if (responsive.base !== undefined) {
+    const resolved = resolveValue(responsive.base);
+    if (resolved) classes.push(resolved);
+  }
+
+  for (const [breakpoint, val] of Object.entries(responsive)) {
+    if (breakpoint === "base" || val === undefined) continue;
+    const prefix = `${breakpoint}:`;
+    const resolved = resolveValue(val);
+    if (resolved) classes.push(`${prefix}${resolved}`);
+  }
+
+  return classes;
+}
+
+function resolveResponsiveEnum<T extends string>(
+  value: T | ResponsiveValue<T>,
+  toClass: (value: unknown) => string | undefined,
+): string[] {
+  if (!isResponsiveValue(value)) {
+    return [toClass(value) || ""].filter(Boolean);
+  }
+
+  const responsive = value as Record<string, T | undefined>;
+  const classes: string[] = [];
+
+  if (responsive.base !== undefined) {
+    const mapped = toClass(responsive.base);
+    if (mapped) classes.push(mapped);
+  }
+
+  for (const [breakpoint, val] of Object.entries(responsive)) {
+    if (breakpoint === "base" || val === undefined) continue;
+    const mapped = toClass(val);
+    if (mapped) classes.push(`${breakpoint}:${mapped}`);
+  }
+
+  return classes;
+}
+
+/**
+ * The classes of every `style` field that means the same with and without a theme. A
+ * `typography` token is the theme's to resolve, so `resolveStyleIntent` adds it.
+ */
+export function resolveStyleClasses(style: StyleIntent): string {
+  const classes: string[] = [];
+
+  if (style.display) {
+    classes.push(...resolveResponsive(style.display));
+  }
+  if (style.flexDirection) {
+    classes.push(...resolveResponsiveEnum(style.flexDirection, resolveFlexDirection));
+  }
+  if (style.justifyContent) {
+    classes.push(...resolveResponsiveEnum(style.justifyContent, resolveJustify));
+  }
+  if (style.alignItems) {
+    classes.push(...resolveResponsiveEnum(style.alignItems, resolveAlign));
+  }
+  if (style.position) {
+    classes.push(...resolveResponsiveEnum(style.position, resolvePosition));
+  }
+  for (const field of PASSTHROUGH_STYLE_FIELDS) {
+    const value = style[field];
+    if (value) classes.push(...resolveResponsive(value).filter(Boolean));
+  }
+  if (style.opacity !== undefined) {
+    classes.push(...resolveResponsiveSuffix(style.opacity, "opacity-").filter(Boolean));
+  }
+  if (style.zIndex !== undefined) {
+    classes.push(...resolveResponsiveSuffix(style.zIndex, "z-").filter(Boolean));
+  }
+
+  return classes.join(" ");
 }
 
 /** The engine of every theme object rendered so far. */
@@ -187,74 +309,9 @@ export function createThemeEngine(theme: Theme): ThemeEngine {
     );
   }
 
-  function resolveValue(value: unknown): string | undefined {
-    if (value === undefined || value === null) return undefined;
-    // Token references (e.g. "{primitives.color.primary}") resolve to CSS custom
-    // properties via resolveInlineStyle, not Tailwind classes — never emit them here.
-    if (isTokenRef(value)) return undefined;
-    if (typeof value === "string") return value;
-    if (typeof value === "number") return String(value);
-    return undefined;
-  }
-
   function resolveStyleIntent(style: StyleIntent): string {
-    const classes: string[] = [];
-
-    if (style.display) {
-      classes.push(...resolveResponsive(style.display));
-    }
-    if (style.flexDirection) {
-      classes.push(...resolveResponsiveEnum(style.flexDirection, {
-        row: "flex-row",
-        "row-reverse": "flex-row-reverse",
-        column: "flex-col",
-        "column-reverse": "flex-col-reverse",
-      }));
-    }
-    if (style.justifyContent) {
-      classes.push(...resolveResponsiveEnum(style.justifyContent, {
-        start: "justify-start",
-        center: "justify-center",
-        end: "justify-end",
-        "space-between": "justify-between",
-        "space-around": "justify-around",
-        "space-evenly": "justify-evenly",
-      }));
-    }
-    if (style.alignItems) {
-      classes.push(...resolveResponsiveEnum(style.alignItems, {
-        start: "items-start",
-        center: "items-center",
-        end: "items-end",
-        stretch: "items-stretch",
-        baseline: "items-baseline",
-      }));
-    }
-    if (style.position) {
-      classes.push(...resolveResponsiveEnum(style.position, {
-        static: "static",
-        relative: "relative",
-        absolute: "absolute",
-        fixed: "fixed",
-        sticky: "sticky",
-      }));
-    }
-    for (const field of PASSTHROUGH_STYLE_FIELDS) {
-      const value = style[field];
-      if (value) classes.push(...resolveResponsive(value).filter(Boolean));
-    }
-    if (style.opacity !== undefined) {
-      classes.push(...resolveResponsiveSuffix(style.opacity, "opacity-").filter(Boolean));
-    }
-    if (style.zIndex !== undefined) {
-      classes.push(...resolveResponsiveSuffix(style.zIndex, "z-").filter(Boolean));
-    }
-    if (style.typography) {
-      const token = resolveTypographyToken(style.typography);
-      if (token) classes.push(resolveTypography(token));
-    }
-
-    return classes.join(" ");
+    const token = style.typography ? resolveTypographyToken(style.typography) : undefined;
+    return [resolveStyleClasses(style), token ? resolveTypography(token) : ""].filter(Boolean).join(" ");
   }
 
   const INLINE_STYLE_PROPERTIES: Record<string, string> = {
@@ -300,81 +357,6 @@ export function createThemeEngine(theme: Theme): ThemeEngine {
     }
 
     return result;
-  }
-
-  function resolveResponsiveSuffix<T extends string | number>(
-    value: T | ResponsiveValue<T>,
-    suffix: string,
-  ): string[] {
-    if (!isResponsiveValue(value)) {
-      return [`${suffix}${resolveValue(value)}`].filter(Boolean);
-    }
-
-    const responsive = value as Record<string, T | undefined>;
-    const classes: string[] = [];
-
-    if (responsive.base !== undefined) {
-      const resolved = resolveValue(responsive.base);
-      if (resolved) classes.push(`${suffix}${resolved}`);
-    }
-
-    for (const [breakpoint, val] of Object.entries(responsive)) {
-      if (breakpoint === "base" || val === undefined) continue;
-      const resolved = resolveValue(val);
-      if (resolved) classes.push(`${breakpoint}:${suffix}${resolved}`);
-    }
-
-    return classes;
-  }
-
-  function resolveResponsive<T extends string | number>(
-    value: T | ResponsiveValue<T>,
-  ): string[] {
-    if (!isResponsiveValue(value)) {
-      return [resolveValue(value) || ""].filter(Boolean);
-    }
-
-    const responsive = value as Record<string, T | undefined>;
-    const classes: string[] = [];
-
-    if (responsive.base !== undefined) {
-      const resolved = resolveValue(responsive.base);
-      if (resolved) classes.push(resolved);
-    }
-
-    for (const [breakpoint, val] of Object.entries(responsive)) {
-      if (breakpoint === "base" || val === undefined) continue;
-      const prefix = `${breakpoint}:`;
-      const resolved = resolveValue(val);
-      if (resolved) classes.push(`${prefix}${resolved}`);
-    }
-
-    return classes;
-  }
-
-  function resolveResponsiveEnum<T extends string>(
-    value: T | ResponsiveValue<T>,
-    map: Record<string, string>,
-  ): string[] {
-    if (!isResponsiveValue(value)) {
-      return [map[value] || ""].filter(Boolean);
-    }
-
-    const responsive = value as Record<string, T | undefined>;
-    const classes: string[] = [];
-
-    if (responsive.base !== undefined) {
-      const mapped = map[responsive.base] || "";
-      if (mapped) classes.push(mapped);
-    }
-
-    for (const [breakpoint, val] of Object.entries(responsive)) {
-      if (breakpoint === "base" || val === undefined) continue;
-      const mapped = map[val] || "";
-      if (mapped) classes.push(`${breakpoint}:${mapped}`);
-    }
-
-    return classes;
   }
 
   function resolveComponentVariant(
