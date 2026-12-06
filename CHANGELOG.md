@@ -21,6 +21,14 @@ All notable changes to this project are documented here. The format follows
   gray-600 (`#7C7C7C`), 4.17:1 on white and 3.76:1 on its `surface-container-high`, below the
   4.5:1 WCAG AA asks of text that size. A test now holds `text-primary` and `text-secondary` of
   every shipped theme to 4.5:1 on its canvas and every surface.
+- A form that `buildFormPage` builds no longer gives a `Checkbox` or a `Switch` the `size` prop,
+  which neither takes. A test now holds the screens the reference application builds, and the
+  documents of its gallery, to the props their widgets declare; the gallery's `Slider` lost a
+  `readOnly` it did not take, and its active sidebar row the border classes the shipped
+  stylesheet does not have.
+- The `website-landing` document's hero and feature cards fit as many columns as have room. They
+  were two and three columns at every width, under 150 pixels each on a 390 pixel phone, and
+  now stack there. At 1280 pixels they lay out as before.
 
 ## [0.2.0] - 2026-12-06
 

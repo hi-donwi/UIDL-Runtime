@@ -292,7 +292,12 @@ function formDocument(): UIDLDocument {
               events: { onChange: [{ setState: { path: "taxable", value: null } }] },
             }),
             labelled("tg-switch-wrap", "Switch", { id: "tg-switch", type: "Switch", props: { checked: true } }),
-            labelled("tg-slider-wrap", "Slider", { id: "tg-slider", type: "Slider", props: { value: 40, readOnly: true } }),
+            labelled("tg-slider-wrap", "Slider", {
+              id: "tg-slider",
+              type: "Slider",
+              props: { value: { $bind: "state.discount" }, "aria-label": "Discount percent" },
+              events: { onChange: [{ setState: { path: "discount", value: null } }] },
+            }),
             {
               id: "tg-radio",
               type: "RadioGroup",
@@ -311,7 +316,7 @@ function formDocument(): UIDLDocument {
       ]),
     ],
     {
-      state: { customer: "PT Sinar Abadi Jaya", status: "Submitted", terms: "Pembayaran 30 hari.", taxable: true, method: "transfer" },
+      state: { customer: "PT Sinar Abadi Jaya", status: "Submitted", terms: "Pembayaran 30 hari.", taxable: true, discount: 40, method: "transfer" },
     },
   );
 }
@@ -509,9 +514,10 @@ function navigationDocument(): UIDLDocument {
               height: "h-10",
               padding: "px-4",
               fontSize: "text-lg",
+              borderColor: "{primitives.color.text-primary}",
             }),
-            // Sidebar's active row: gray-100 fill plus a 4px gray-800 bar on the start edge.
-            props: { value: "Dashboard", className: "bg-gray-100 border-s-4 border-gray-800 dark:bg-gray-875 dark:border-gray-100" },
+            // Sidebar's active row: gray-100 fill plus a 4px bar in the text colour on the start edge.
+            props: { value: "Dashboard", className: "bg-gray-100 border-s-4 dark:bg-gray-875" },
           },
           text("sidebar-item-2", "Sales", { display: "flex", alignItems: "center", height: "h-10", padding: "px-4", fontSize: "text-lg", color: TEXT_SECONDARY }),
           text("sidebar-item-3", "Purchases", { display: "flex", alignItems: "center", height: "h-10", padding: "px-4", fontSize: "text-lg", color: TEXT_SECONDARY }),

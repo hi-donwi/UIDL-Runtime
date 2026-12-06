@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { UIDLDocument, UIDLNode } from "@uidl-runtime/core";
 import { buildClasses, scratchDirectory, stylesheetSource } from "~/test/shippedStylesheet";
+import { undeclaredProps } from "~/test/undeclaredProps";
 import { unappliedStyle } from "~/test/unappliedStyle";
 import { companies, createConsoleDocument, resolveConsoleModuleRoute } from "../../console";
 import { salesInvoices } from "../mockData";
@@ -91,6 +92,19 @@ describe.each([
     for (const [screen, document] of screens) {
       const definitions = Object.values(document.definitions ?? {}) as UIDLNode[];
       for (const finding of unappliedStyle([document.root, ...definitions], shippedClasses)) {
+        const what = finding.slice(finding.indexOf(": ") + 2);
+        if (!found.has(what)) found.set(what, `${screen}, ${finding}`);
+      }
+    }
+    expect([...found.values()]).toEqual([]);
+  });
+
+  it("pass only props their widgets declare", () => {
+    const screens = build().filter((screen): screen is [string, UIDLDocument] => screen[1] !== undefined);
+    const found = new Map<string, string>();
+    for (const [screen, document] of screens) {
+      const definitions = Object.values(document.definitions ?? {}) as UIDLNode[];
+      for (const finding of undeclaredProps([document.root, ...definitions])) {
         const what = finding.slice(finding.indexOf(": ") + 2);
         if (!found.has(what)) found.set(what, `${screen}, ${finding}`);
       }
