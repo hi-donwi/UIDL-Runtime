@@ -5,7 +5,7 @@ import { defaultRegistry } from "./registry/registry";
  * The version of the `uidl-runtime` package. A test holds it to the root `package.json`, so a
  * release that changes the one changes the other.
  */
-export const UIDL_RUNTIME_VERSION = "0.2.0";
+export const UIDL_RUNTIME_VERSION = "0.2.1";
 
 /**
  * The UIDL *document* specification version this runtime implements (`major.minor`).

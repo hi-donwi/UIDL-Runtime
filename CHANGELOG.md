@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-06
+
 ### Fixed
 
 - A document rendered with a dark theme puts the `dark` class on its root's element, beside the
@@ -819,7 +821,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.1...HEAD
+[0.2.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...uidl-runtime-v0.2.1
 [0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...uidl-runtime-v0.2.0
 [0.1.18]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.17...v0.1.18
 [0.1.17]: https://github.com/hi-donwi/UIDL-Runtime/compare/f664e007f97826119868ad83d60ab91f52c3f2e9...v0.1.17
