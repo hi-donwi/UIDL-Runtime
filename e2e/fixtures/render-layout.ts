@@ -6,6 +6,7 @@ import { compileFormPage, createAdminForm, createAdminHeader, createAdminSection
 import { renderUIDocument } from "../../packages/core/src/renderer/renderDocument";
 import { meridianLightTheme, meridianDarkTheme } from "../../packages/core/src/theme/meridianPreset";
 import { buildDeliveryNotePrintDocument } from "../../packages/templates/src/meridian/printFormats";
+import { PRINT_FORMATS } from "../../packages/templates/src/meridian/__tests__/printRecords";
 import type { Theme, UIDLDocument } from "../../packages/core/src/types";
 
 const pagination = renderToStaticMarkup(createElement("div", { className: "meridian-ui" },
@@ -57,6 +58,13 @@ function deliveryNote(): string {
   return renderToStaticMarkup(createElement("main", null,
     renderUIDocument(document, { theme: meridianLightTheme, dataSources: document.dataSources })));
 }
+// Every print format of the reference app, for what only a browser can say about its colours.
+function prints(theme: Theme): string {
+  return renderToStaticMarkup(createElement("main", null, ...PRINT_FORMATS.map(([name, build, id]) => {
+    const document = build(id)!;
+    return createElement("section", { key: name, "data-format": name }, renderUIDocument(document, { theme, dataSources: document.dataSources }));
+  })));
+}
 // A form inside the application shell, as `compileFormPage` and `wrapInShell` build them.
 function shell(theme?: Theme): string {
   const hostCapabilities = { collections: ["employees"], commands: [] };
@@ -76,4 +84,4 @@ const projectedDocument = projectedPath ? JSON.parse(readFileSync(projectedPath,
 if (projectedDocument) delete projectedDocument.dataSources;
 const projected = projectedPath ? renderToStaticMarkup(createElement("main", { className: "meridian-ui", style: { padding: "16px" } },
   renderUIDocument(projectedDocument!, { theme: meridianLightTheme }))) : undefined;
-process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), shell: shell(meridianLightTheme), shellUnthemed: shell(), projected }));
+process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), prints: { light: prints(meridianLightTheme), dark: prints(meridianDarkTheme) }, shell: shell(meridianLightTheme), shellUnthemed: shell(), projected }));
