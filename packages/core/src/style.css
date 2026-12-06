@@ -66,13 +66,16 @@
  * change, which is why plain `.dark { --color-x: ... }` overrides are enough here.
  */
 
-/* Universal border softening: prevent browser fallback to dark currentColor */
-*, *::before, *::after {
-  --tw-border-color: #e8ecf1;
-}
-
-.dark *, .dark *::before, .dark *::after {
-  --tw-border-color: #262626;
+/*
+ * A border that names no colour takes the border token. Tailwind 4 draws it in `currentColor`,
+ * the text colour; the `--tw-border-color` this rule set before is not read by Tailwind 4. A
+ * theme sets the token on the document's root, and `.dark` below sets the dark one. A colour
+ * class or an inline colour still wins: this sits in the base layer.
+ */
+@layer base {
+  *, ::before, ::after, ::backdrop, ::file-selector-button {
+    border-color: var(--color-border, currentColor);
+  }
 }
 
 @theme {

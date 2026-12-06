@@ -5,11 +5,11 @@ import {
   dataScopeOf,
   hostActionContext,
   resolveDocumentView,
+  rootThemingOf,
   withDocumentLayout,
   withRuntimeMessages,
 } from "./renderDocument";
 import { DocumentTree, type LiveDocument } from "./DocumentNode";
-import { themeToCssVariablesMap } from "../theme/tailwind";
 import {
   useDocumentRuntime,
   useDocumentStateStore,
@@ -292,8 +292,8 @@ function MountedDocument({
       findings,
     ],
   );
-  // The theme's tokens as CSS variables, under the style of the root's element.
-  const cssVariables = useMemo(() => (view.theme ? themeToCssVariablesMap(view.theme) : undefined), [view.theme]);
+  // The theme's tokens as CSS variables under the style of the root's element, and `dark` for a dark theme.
+  const rootTheming = useMemo(() => (view.theme ? rootThemingOf(view.theme) : undefined), [view.theme]);
 
   // After every commit, and not while the pass runs: the host may keep a report in its state.
   useEffect(() => {
@@ -301,7 +301,7 @@ function MountedDocument({
   });
 
   const layoutWrapped = withDocumentLayout(
-    <DocumentTree live={live} root={document.root} rootStyle={cssVariables} />,
+    <DocumentTree live={live} root={document.root} rootTheming={rootTheming} />,
     document.layout,
   );
 

@@ -200,6 +200,22 @@ test("administration layout reflows with doubled text size on a narrow surface",
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+// Tailwind 4 draws a border in `currentColor`, the text colour, until a class names another.
+test("a border that names no colour takes the border token, not the text colour", async ({ page }) => {
+  await page.setContent(`<style>${stylesheet}</style>
+    <div id="unthemed" class="border" style="color:#1e293b">Unthemed</div>
+    <div style="--color-border:#ededed;color:#1e293b"><div id="themed" class="border-b">Themed</div></div>
+    <div class="dark"><div id="dark" class="border" style="color:#fafafa">Dark</div></div>
+    <div id="named" class="border border-accent" style="color:#1e293b">Named</div>`);
+  const color = (id: string) => page.locator(`#${id}`).evaluate(el => getComputedStyle(el).borderBottomColor);
+  // The stylesheet's own token, a theme's token on an ancestor, and the dark token.
+  expect(await color("unthemed")).toBe("rgb(229, 229, 229)");
+  expect(await color("themed")).toBe("rgb(237, 237, 237)");
+  expect(await color("dark")).toBe("rgb(38, 38, 38)");
+  // A colour the document names still wins.
+  expect(await color("named")).toBe("rgb(59, 130, 246)");
+});
+
 test("line-table form composition can use the wider content region", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.setContent(`<style>${stylesheet}</style>${fixtures.light}`);
