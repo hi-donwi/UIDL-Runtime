@@ -99,6 +99,10 @@ All notable changes to this project are documented here. The format follows
   now shows these styles. A token reference still needs the theme that names it, and a
   `background` one no longer becomes an unusable `bg-[{...}]` class. A border colour is the
   exception: without a theme it falls back to the stylesheet's `--color-border`.
+- The coloured text of the 14 print formats of the Meridian reference app meets WCAG AA
+  contrast in the light and the dark theme. 29 lines of the light theme and 7 of the dark one
+  fell short, such as the ISO 13485 badge of the certificate of analysis at 3.1:1 and the tax
+  amount of the tax invoice at 2.6:1.
 - `wrapInShell` lays its sidebar beside the page from the `md` breakpoint up, and across the
   top of the page below it. In 0.1.13 and 0.1.18 the sidebar lay above the page at every
   width, as the shell's root `Row` named no display. With `Row` a flex row by default

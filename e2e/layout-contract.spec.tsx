@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; shell: string; shellUnthemed: string; projected?: string };
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; projected?: string };
 // Common host integration: action-button styling must not turn a pager into a tall sliver.
 const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
 
@@ -103,6 +103,49 @@ for (const theme of ["light", "dark"] as const) {
       await test.info().attach("administration-form", { body: await page.screenshot(), contentType: "image/png" });
     });
   }
+}
+
+// Paper has no hover or zoom: every line of a print format has to meet WCAG AA contrast.
+for (const mode of ["light", "dark"] as const) {
+  test(`print formats keep their text readable in the ${mode} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 1000, height: 1200 });
+    await page.setContent(`<style>${stylesheet}</style>${fixtures.prints[mode]}`);
+    const faint = await page.evaluate(() => {
+      // A canvas turns every CSS colour, `color-mix()` included, into the bytes it paints.
+      const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      const rgba = (value: string) => {
+        canvas.clearRect(0, 0, 1, 1);
+        canvas.fillStyle = value;
+        canvas.fillRect(0, 0, 1, 1);
+        return [...canvas.getImageData(0, 0, 1, 1).data];
+      };
+      const luminance = (color: number[]) => color.slice(0, 3)
+        .map((value) => value / 255)
+        .map((value) => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+        .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index]!, 0);
+      const behind = (element: Element) => {
+        const layers: number[][] = [];
+        for (let each: Element | null = element; each; each = each.parentElement) {
+          const color = rgba(getComputedStyle(each).backgroundColor);
+          if (color[3]! > 0) layers.push(color);
+          if (color[3] === 255) break;
+        }
+        return layers.reverse().reduce((below, layer) => below.map((value, index) => layer[index]! * (layer[3]! / 255) + value * (1 - layer[3]! / 255)), [255, 255, 255]);
+      };
+      const found: string[] = [];
+      for (const element of document.querySelectorAll<HTMLElement>("p[data-node-id], span[data-node-id], h1[data-node-id], h2[data-node-id], h3[data-node-id]")) {
+        if (!element.textContent?.trim() || !element.offsetWidth) continue;
+        const style = getComputedStyle(element);
+        const [light, dark] = [luminance(rgba(style.color)), luminance(behind(element))].sort((a, b) => b - a);
+        const ratio = (light! + 0.05) / (dark! + 0.05);
+        const size = parseFloat(style.fontSize);
+        const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
+        if (ratio < (large ? 3 : 4.5)) found.push(`${element.closest("section")!.dataset.format}: ${element.dataset.nodeId} ${ratio.toFixed(2)}`);
+      }
+      return found;
+    });
+    expect(faint).toEqual([]);
+  });
 }
 
 // A host may render without a theme, which leaves token references unresolved.
