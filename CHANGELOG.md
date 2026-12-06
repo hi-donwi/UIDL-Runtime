@@ -92,6 +92,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `wrapInShell` lays its sidebar beside the page from the `md` breakpoint up, and across the
+  top of the page below it. In 0.1.13 and 0.1.18 the sidebar lay above the page at every
+  width, as the shell's root `Row` named no display. With `Row` a flex row by default
+  (above), it sat beside the page but was squeezed below its width, stopped short of the
+  page's height, and made a phone scroll sideways. An app that overrides the shell's layout
+  in its own CSS can drop the override.
 - `uidl-runtime/style.css` has `ps-4`, the start padding that `compileFormPage` and
   `compileSettingsPage` give their field labels. A host that copied the stylesheet showed
   those labels without it.

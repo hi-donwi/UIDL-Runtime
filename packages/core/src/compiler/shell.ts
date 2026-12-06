@@ -83,7 +83,11 @@ export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapIn
   const sidebar: UIDLNode = {
     id: `${prefix}-sidebar`,
     type: "Sidebar",
-    style: { display: "flex", flexDirection: "column", width: "w-64", padding: "p-4", gap: "gap-1", borderWidth: "border-r", borderColor: BORDER_COLOR },
+    // From `md` up a column beside the page, which keeps its width while the main area gives
+    // way; below `md` it lies across the top. The breakpoint classes are a `className` because a
+    // renderer given no theme reads only the plain values of `style`.
+    props: { className: "w-full md:w-64", style: { flexShrink: 0 } },
+    style: { display: "flex", flexDirection: "column", height: "h-auto", padding: "p-4", gap: "gap-1", borderWidth: { md: "border-r" }, borderColor: BORDER_COLOR },
     children: [
       ...(meta.logo ? [{ id: `${prefix}-logo`, type: "Image", props: { src: meta.logo, alt: say(meta.title) }, style: { height: "h-8" } } as UIDLNode] : []),
       { id: `${prefix}-title`, type: "Text", props: { value: say(meta.title), heading: 2 }, style: { fontSize: "text-lg", fontWeight: 600, marginBottom: "mb-4" } },
@@ -132,13 +136,14 @@ export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapIn
     root: {
       id: `${prefix}-root`,
       type: "Row",
-      style: { minHeight: "min-h-screen", width: "w-full" },
+      props: { className: "flex-col md:flex-row" },
+      style: { display: "flex", minHeight: "min-h-screen", width: "w-full" },
       children: [
         sidebar,
         {
           id: `${prefix}-main`,
           type: "Column",
-          style: { width: "w-full" },
+          style: { width: "w-full", minWidth: "min-w-0" },
           children: [navbar, page.root],
         },
       ],
