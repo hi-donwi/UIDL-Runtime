@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { UIDLDocument, UIDLNode } from "@uidl-runtime/core";
 import { buildClasses, scratchDirectory, stylesheetSource } from "~/test/shippedStylesheet";
 import { unappliedStyle } from "~/test/unappliedStyle";
+import { unreadProps } from "~/test/unreadProps";
 import * as printFormats from "../printFormats";
 
 /** Each print format once, built for a record that its builder holds. */
@@ -42,6 +43,10 @@ describe.each(FORMATS)("the %s print format", (_name, build, id) => {
     expect(document).toBeDefined();
     const definitions = Object.values(document!.definitions ?? {}) as UIDLNode[];
     expect(unappliedStyle([document!.root, ...definitions], shippedClasses)).toEqual([]);
+  });
+
+  it("gives each widget only props that it reads", () => {
+    expect(unreadProps([build(id)!.root])).toEqual([]);
   });
 
   it("names the text colour of the page together with its background", () => {

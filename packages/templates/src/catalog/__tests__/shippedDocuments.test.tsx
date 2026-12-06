@@ -3,10 +3,11 @@ import { render } from "@testing-library/react";
 import { readFileSync, readdirSync, rmSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { UIDocumentRenderer, createThemeEngine, defaultLightTheme, defaultRegistry, validateUidlSemantic } from "@uidl-runtime/core";
+import { UIDocumentRenderer, createThemeEngine, defaultLightTheme, validateUidlSemantic } from "@uidl-runtime/core";
 import type { UIDLDocument, UIDLNode } from "@uidl-runtime/core";
 import { buildClasses, repositoryRoot, scratchDirectory, stylesheetSource } from "~/test/shippedStylesheet";
 import { unappliedStyle } from "~/test/unappliedStyle";
+import { unreadProps } from "~/test/unreadProps";
 
 /**
  * Every document this package ships is written in the runtime's vocabulary. The JSON schema
@@ -55,9 +56,6 @@ function rootsOf(json: UIDLDocument | Record<string, UIDLNode>): UIDLNode[] {
   return [document.root, ...(Object.values(document.definitions ?? {}) as UIDLNode[])];
 }
 
-/** Props the renderer reads for every widget, whatever the widget declares. */
-const RENDERER_PROPS = new Set(["className", "style"]);
-
 /**
  * The nodes a render without a session shows. A node with a `visibility` condition is left
  * out, and everything inside it: whether it shows is the document's to decide (a permission,
@@ -73,25 +71,6 @@ function nodesOf(document: UIDLDocument): UIDLNode[] {
   };
   visit(document.root);
   return nodes;
-}
-
-function undeclaredProps(document: UIDLDocument): string[] {
-  const found: string[] = [];
-  const definitions = Object.values(document.definitions ?? {}) as UIDLNode[];
-  const visit = (node: UIDLNode) => {
-    const widget = node.type === "custom" ? undefined : defaultRegistry.get(node.type);
-    if (widget) {
-      const declared = new Set((widget.propDescriptors ?? []).map((descriptor) => descriptor.name));
-      for (const name of Object.keys(node.props ?? {})) {
-        if (!declared.has(name) && !RENDERER_PROPS.has(name)) found.push(`${node.id}: ${node.type} does not read "${name}"`);
-      }
-    }
-    node.children?.forEach(visit);
-    for (const slotNodes of Object.values(node.slots ?? {})) slotNodes.forEach(visit);
-  };
-  visit(document.root);
-  definitions.forEach(visit);
-  return found;
 }
 
 const themeEngine = createThemeEngine(defaultLightTheme);
@@ -149,7 +128,7 @@ describe.each([...shipped])("%s", (_name, path) => {
   });
 
   it("gives each widget only props that it reads", () => {
-    expect(undeclaredProps(document)).toEqual([]);
+    expect(unreadProps(rootsOf(document))).toEqual([]);
   });
 
   it("uses only style that the runtime applies", () => {

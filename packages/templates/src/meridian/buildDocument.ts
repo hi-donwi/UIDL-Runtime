@@ -119,7 +119,7 @@ export function buildQueryListDocument(params: {
           id: "loading",
           type: "Text",
           props: { value: "Memuat data…" },
-          style: { padding: "p-4", color: "{primitives.color.textSecondary}" },
+          style: { padding: "p-4", color: "{primitives.color.text-secondary}" },
           visibility: { condition: { "==": [{ path: "state.$data.rows.status" }, { literal: "loading" }] } },
         },
         {

@@ -40,10 +40,8 @@ function itemCard(item: (typeof CATALOG_ITEMS)[number]): UIDLNode {
       {
         id: `catalog-${item.id}-thumb`,
         type: "Container",
-        props: { className: "bg-gray-100 dark:bg-gray-850" },
+        props: { className: "bg-gray-100 dark:bg-gray-850", style: { width: "8rem", height: "8rem" } },
         style: {
-          width: "w-32",
-          height: "h-32",
           borderRadius: "rounded-lg",
           display: "flex",
           alignItems: "center",

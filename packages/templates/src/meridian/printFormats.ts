@@ -502,7 +502,7 @@ export function buildCertificateOfAnalysisPrintDocument(id: string): UIDLDocumen
           props: { className: WRAP_ON_A_NARROW_SCREEN },
           children: [
             button("back-btn-coa", "← Kembali ke Console", "/console/medical-device/dashboard"),
-            { id: "coa-badge-iso", type: "Text", props: { text: "ISO 13485 & CE Mark Class IIa Certified" }, style: { fontSize: "text-xs", fontWeight: 700, color: SUCCESS } },
+            { id: "coa-badge-iso", type: "Text", props: { value: "ISO 13485 & CE Mark Class IIa Certified" }, style: { fontSize: "text-xs", fontWeight: 700, color: SUCCESS } },
           ],
         },
         {
