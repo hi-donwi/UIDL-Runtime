@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { PageBar } from "../../packages/core/src/components/primitives";
-import { createAdminForm, createAdminHeader, createAdminSection } from "../../packages/core/src/compiler";
+import { compileFormPage, createAdminForm, createAdminHeader, createAdminSection, wrapInShell } from "../../packages/core/src/compiler";
 import { renderUIDocument } from "../../packages/core/src/renderer/renderDocument";
 import { meridianLightTheme, meridianDarkTheme } from "../../packages/core/src/theme/meridianPreset";
 import { buildDeliveryNotePrintDocument } from "../../packages/templates/src/meridian/printFormats";
@@ -57,10 +57,23 @@ function deliveryNote(): string {
   return renderToStaticMarkup(createElement("main", null,
     renderUIDocument(document, { theme: meridianLightTheme, dataSources: document.dataSources })));
 }
+// A form inside the application shell, as `compileFormPage` and `wrapInShell` build them.
+function shell(theme?: Theme): string {
+  const hostCapabilities = { collections: ["employees"], commands: [] };
+  const page = compileFormPage(
+    { name: "employees", label: { id: "Karyawan", en: "Employee" }, titleField: "name",
+      fields: [{ key: "name", label: { id: "Nama", en: "Name" }, widget: "TextField" }] },
+    "new", { hostCapabilities });
+  const document = wrapInShell(page,
+    { name: "hr", title: { id: "Konsol", en: "Console" },
+      items: [{ id: "employees", label: { id: "Karyawan", en: "Employees" }, route: "/employees" }] },
+    { hostCapabilities });
+  return renderToStaticMarkup(renderUIDocument(document, { theme }) as ReturnType<typeof createElement>);
+}
 const projectedPath = process.env.UIDL_LAYOUT_DOCUMENT;
 const projectedDocument = projectedPath ? JSON.parse(readFileSync(projectedPath, "utf8")) as UIDLDocument : undefined;
 // Static geometry only: asynchronous query/adapter behavior has separate integration coverage.
 if (projectedDocument) delete projectedDocument.dataSources;
 const projected = projectedPath ? renderToStaticMarkup(createElement("main", { className: "meridian-ui", style: { padding: "16px" } },
   renderUIDocument(projectedDocument!, { theme: meridianLightTheme }))) : undefined;
-process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), projected }));
+process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), shell: shell(meridianLightTheme), shellUnthemed: shell(), projected }));

@@ -224,6 +224,7 @@
  * a Container's `className`: the landing page's three-column grid, card corners and hero
  * heading (landing.ts), the dashboard shortcut card's shadow (dashboard.ts), the two panes of
  * the tree and wizard pages (tree.ts, wizard.ts), and the filter controls of list and report
- * pages (list.ts, report.ts).
+ * pages (list.ts, report.ts), and the application shell's sidebar column (shell.ts).
  */
+@source inline("md:w-64 md:border-r");
 @source inline("md:grid-cols-3 rounded-xl text-5xl shadow-sm w-1/3 w-2/3 w-48 w-52 w-56");

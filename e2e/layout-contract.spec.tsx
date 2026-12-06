@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; projected?: string };
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; shell: string; shellUnthemed: string; projected?: string };
 // Common host integration: action-button styling must not turn a pager into a tall sliver.
 const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
 
@@ -104,6 +104,49 @@ for (const theme of ["light", "dark"] as const) {
     });
   }
 }
+
+// A host may render without a theme, which reads fewer of a document's styles.
+for (const [theme, fixture, border] of [["a theme", "shell", "1px"], ["no theme", "shellUnthemed", "0px"]] as const) {
+  for (const width of [768, 1440]) {
+    test(`application shell with ${theme} keeps its sidebar beside the page at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      await page.setContent(`<style>${stylesheet}</style>${fixtures[fixture]}`);
+      const sidebar = page.locator('[data-node-id="shell-hr-sidebar"]');
+      const side = (await sidebar.boundingBox())!;
+      const main = (await page.locator('[data-node-id="shell-hr-main"]').boundingBox())!;
+      expect(side.width).toBe(256);
+      expect(side.height).toBeGreaterThanOrEqual(800);
+      expect(main.x).toBe(side.x + side.width);
+      expect(main.y).toBe(side.y);
+      expect(main.x + main.width).toBeLessThanOrEqual(width);
+      await expect(sidebar).toHaveCSS("border-right-width", border);
+      await expect(page.locator('[data-node-id="row-name-label"]')).toHaveCSS("padding-left", "16px");
+      await test.info().attach("shell", { body: await page.screenshot(), contentType: "image/png" });
+    });
+  }
+
+  test(`application shell with ${theme} stacks its sidebar above the page on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.setContent(`<style>${stylesheet}</style>${fixtures[fixture]}`);
+    const side = (await page.locator('[data-node-id="shell-hr-sidebar"]').boundingBox())!;
+    const main = (await page.locator('[data-node-id="shell-hr-main"]').boundingBox())!;
+    expect(side.width).toBe(390);
+    expect(main.width).toBe(390);
+    expect(main.y).toBe(side.y + side.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await test.info().attach("shell-phone", { body: await page.screenshot(), contentType: "image/png" });
+  });
+}
+
+test("application shell lets a block scroll inside its main area", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await page.setContent(`<style>${stylesheet}</style>${fixtures.shell}`);
+  const main = page.locator('[data-node-id="shell-hr-main"]');
+  // A block that scrolls inside itself, as a wide table or board does.
+  await main.evaluate((el) => el.insertAdjacentHTML("beforeend", '<div><div style="overflow-x:auto"><div style="width:1200px;height:20px"></div></div></div>'));
+  expect((await main.boundingBox())!.width).toBe(512);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
 
 test("administration layout reflows with doubled text size on a narrow surface", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 1000 });
