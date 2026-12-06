@@ -92,11 +92,19 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- `uidl-runtime/style.css` has `ps-4`, the start padding that `compileFormPage` and
+  `compileSettingsPage` give their field labels. A host that copied the stylesheet showed
+  those labels without it.
+- The certificate of analysis print format of the Meridian reference app shows its ISO 13485
+  and CE Mark badge, which was empty: it gave `Text` a `text` prop, and `Text` reads `value`.
+- The loading line of the reference app's queried lists takes the secondary text colour: its
+  token was misspelled.
 - The 14 print formats of the Meridian reference app render the style they declare. The
-  renderer left out 119 of their declarations: `textAlign` and `textColor`, which `style` has
-  no field for, `flex-end` for `end`, and hex colours and arbitrary font sizes, which are no
-  classes of the stylesheet. Letterheads, right-hand columns and signatures are now aligned,
-  and status lines are coloured.
+  renderer left out 109 of their declarations: `textAlign` and `textColor`, which `style` has
+  no field for, `flex-end` for `end`, and hex colours, which are no classes of the
+  stylesheet. Ten arbitrary font sizes showed only because the reference app's stylesheet has
+  more classes than `uidl-runtime/style.css`; they are inline styles now. Letterheads,
+  right-hand columns and signatures are now aligned, and status lines are coloured.
   - Backgrounds, borders, ink, success and error colours are theme tokens, and each page names
     its text colour with its background. Blue and amber stay as written, because the theme's
     accent and warning colours are below 3:1 as text on paper. Success text in a shaded box

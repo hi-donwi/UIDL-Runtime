@@ -17,7 +17,7 @@ import { buildClasses, scratchDirectory, stylesheetSource } from "../test/shippe
 const src = path.dirname(stylesheetSource);
 
 /** The folders whose code writes class names into the DOM or into a document. */
-const SOURCES = ["components", "compiler", "editor", "registry", "renderer"];
+const SOURCES = ["components", "compiler", "editor", "registry", "renderer", "utils"];
 
 /** Words in that code that Tailwind reads as a utility, though no element is given them as a class. */
 const NOT_CLASSES = new Map<string, string>([
