@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { render } from "@testing-library/react";
 import { createThemeEngine } from "../engine";
 import { defaultLightTheme } from "../presets";
-import { resolveClassName } from "../../utils/tailwind";
+import { resolveClassName } from "../themeless";
 import { renderUIDocument } from "../../renderer/renderDocument";
 import { sampleDocument } from "../../../../../packages/templates/src/sample-document";
 

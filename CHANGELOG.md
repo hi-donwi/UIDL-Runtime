@@ -92,6 +92,13 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- A renderer given no theme applies a node's `style` classes as it does with one. It read only
+  the plain strings of the layout fields, so `color`, `fontSize`, `fontWeight`, the border
+  fields, `borderRadius`, `shadow`, `opacity`, `zIndex` and every responsive value, such as
+  `{ "base": "column", "md": "row" }`, were silently left out. A page rendered without a theme
+  now shows these styles. A token reference still needs the theme that names it, and a
+  `background` one no longer becomes an unusable `bg-[{...}]` class. A border colour is the
+  exception: without a theme it falls back to the stylesheet's `--color-border`.
 - `wrapInShell` lays its sidebar beside the page from the `md` breakpoint up, and across the
   top of the page below it. In 0.1.13 and 0.1.18 the sidebar lay above the page at every
   width, as the shell's root `Row` named no display. With `Row` a flex row by default

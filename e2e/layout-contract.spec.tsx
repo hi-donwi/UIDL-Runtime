@@ -105,8 +105,8 @@ for (const theme of ["light", "dark"] as const) {
   }
 }
 
-// A host may render without a theme, which reads fewer of a document's styles.
-for (const [theme, fixture, border] of [["a theme", "shell", "1px"], ["no theme", "shellUnthemed", "0px"]] as const) {
+// A host may render without a theme, which leaves token references unresolved.
+for (const [theme, fixture] of [["a theme", "shell"], ["no theme", "shellUnthemed"]] as const) {
   for (const width of [768, 1440]) {
     test(`application shell with ${theme} keeps its sidebar beside the page at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 });
@@ -119,7 +119,10 @@ for (const [theme, fixture, border] of [["a theme", "shell", "1px"], ["no theme"
       expect(main.x).toBe(side.x + side.width);
       expect(main.y).toBe(side.y);
       expect(main.x + main.width).toBeLessThanOrEqual(width);
-      await expect(sidebar).toHaveCSS("border-right-width", border);
+      await expect(sidebar).toHaveCSS("border-right-width", "1px");
+      // A line, not a rule drawn in the text colour.
+      const [line, ink] = await sidebar.evaluate((el) => [getComputedStyle(el).borderRightColor, getComputedStyle(el).color]);
+      expect(line).not.toBe(ink);
       await expect(page.locator('[data-node-id="row-name-label"]')).toHaveCSS("padding-left", "16px");
       await test.info().attach("shell", { body: await page.screenshot(), contentType: "image/png" });
     });
