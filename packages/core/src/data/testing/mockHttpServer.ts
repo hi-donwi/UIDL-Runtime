@@ -19,10 +19,12 @@ export interface RunningMockHttpServer {
 
 const CODE_TO_STATUS: Record<DataError["code"], number> = {
   validation: 400,
+  unauthorized: 401,
   forbidden: 403,
   not_found: 404,
   conflict: 409,
   timeout: 408,
+  rate_limited: 429,
   network: 502,
   server: 500,
 };

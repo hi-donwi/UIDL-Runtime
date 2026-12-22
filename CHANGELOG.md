@@ -6,8 +6,49 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `HttpAdapter` takes a function for `headers`, sync or async, and calls it before each request,
+  so a host can send a token it has just refreshed. The wait for it counts in `timeoutMs`. When it
+  throws, nothing is sent and the call rejects with the `DataError` it threw, or with `network`.
+  Equal reads that share one request share its headers, so a host whose user changes makes another
+  adapter.
+
+### Changed
+
+- **Public type change:** `DataErrorCode` has two more members, `"unauthorized"` and
+  `"rate_limited"`. A `switch` without a default or a `Record<DataErrorCode, ...>` that lists every
+  code does not compile until it has them.
+- **Public type change:** `HttpAdapterOptions["headers"]` is `HeadersInit` or a function that
+  returns it, or a promise of it. Code that passes headers needs no change; code that reads them
+  back from the options has to tell the two apart.
+- `HttpAdapter` tells apart statuses it all reported as `validation`: 401 is `unauthorized`, 429 is
+  `rate_limited`, and 412 is `conflict`, the code `InMemoryAdapter` and 409 already have for a stale
+  version. 422 and every other 4xx without a code of its own stay `validation`. A document or a host
+  that tested `error.code` for `validation` to catch a 401, 412 or 429 has to test for the new code.
+- `UIDocumentRenderer` no longer subscribes again (`DataAdapter.subscribe`) for every new `session`
+  object, only for one that changes a query. A host whose feed depends on who is signed in passes
+  another `dataAdapter` when that changes.
+- The error of a realtime subscription is written to `state.$data.<name>.error` as
+  `{code, message}`, the shape `queries.md` gives it and a failed fetch writes. It was the message
+  alone, so a document that shows it binds `state.$data.<name>.error.message`.
+
 ### Fixed
 
+- `HttpAdapter` sends headers given as a `Headers` object or as a list of pairs. It dropped them
+  without a word, `Authorization` included. A host header also replaces the adapter's own `Accept`
+  or `Content-Type` when its name is written in another case, instead of being joined to it.
+- Aborting the `AbortSignal` passed to a call of `HttpAdapter` cancels its network request. Until
+  now the call rejected and the request ran on. Equal reads share one request, which is cancelled
+  when the last of its callers aborts. A call whose signal is aborted already sends nothing.
+- `UIDocumentRenderer` subscribes with the resolved query of a source, as it fetches. The adapter
+  got the `{"$bind": "state.x"}` as it stands in the document, and no new subscription when that
+  state changed. Only the source whose query changed is subscribed to again, and what a replaced
+  subscription still delivers is dropped.
+- A realtime message is one write of the state store. It was three, and a listener could read the
+  rows of one message with the total of another. A message also clears the error before it.
+- What `DataAdapter.subscribe` throws is written as the error of its source. It was swallowed. A
+  fetch of that source that succeeds afterwards clears it.
 - Patched the transitive audit finding of the development toolchain: `semver` 6.3.1, 7.7.4 and
   7.8.5 (GHSA-rfgr-cjwv-66j6), through `eslint-plugin-react-hooks`, `vite-plugin-dts` and
   `typescript-eslint`. The overrides now resolve `semver` 6.3.2 and 7.8.6, and `pnpm audit`

@@ -26,8 +26,8 @@ import {
   type DocumentErrorReport,
 } from "./documentErrors";
 import { Dialog, Snackbar } from "../components/primitives";
-import { runDataSources, serializeResolvedQueries, queryDataSourceEntries } from "../state/dataSources";
-import type { Query, QueryResult } from "../data/types";
+import { runDataSources, serializeResolvedQueries } from "../state/dataSources";
+import { canSubscribe, openDataSourceSubscriptions } from "../state/dataSourceSubscriptions";
 
 export interface UIDocumentRendererProps extends RenderOptions {
   document: UIDLDocument;
@@ -144,11 +144,13 @@ function MountedDocument({
   const effectiveDataSources = dataSources ?? document.dataSources;
   const sourcesRef = useRef({ dataSources: effectiveDataSources, session });
   const fetchChangedRef = useRef<(() => void) | undefined>(undefined);
+  const subscribeChangedRef = useRef<(() => void) | undefined>(undefined);
 
-  // Declared before the effect below, so that one reads the sources of this render on mount.
+  // Declared before the effects below, so that they read the sources of this render on mount.
   useEffect(() => {
     sourcesRef.current = { dataSources: effectiveDataSources, session };
     fetchChangedRef.current?.();
+    subscribeChangedRef.current?.();
   }, [effectiveDataSources, session]);
 
   useEffect(() => {
@@ -189,47 +191,26 @@ function MountedDocument({
     };
   }, [dataAdapter, store, dataRefreshToken]);
 
-  // Realtime / streaming subscription support (DataAdapter.subscribe)
+  // Drives the realtime feed of an adapter that has one (`DataAdapter.subscribe`). As with the
+  // fetches, a source is subscribed to with its *resolved* query, and again when that changes.
+  // A `dataRefreshToken` does not subscribe again: a feed delivers what changed on its own.
   useEffect(() => {
-    if (!dataAdapter?.subscribe || !effectiveDataSources) return;
+    if (!canSubscribe(dataAdapter)) return;
 
-    const unsubs: (() => void)[] = [];
+    const subscriptions = openDataSourceSubscriptions(dataAdapter, store);
+    const subscribeChanged = () => subscriptions.update(sourcesRef.current.dataSources, sourcesRef.current.session);
 
-    for (const [name, config] of queryDataSourceEntries(effectiveDataSources)) {
-      try {
-        const queryDesc = config.$query as Query;
-        const unsub = dataAdapter.subscribe(
-          queryDesc,
-          (incoming) => {
-            if (incoming && typeof incoming === "object" && "rows" in incoming) {
-              const res = incoming as QueryResult;
-              store.setState(`$data.${name}.rows`, res.rows);
-              store.setState(`$data.${name}.total`, res.total);
-              store.setState(`$data.${name}.status`, "success");
-            } else if (Array.isArray(incoming)) {
-              store.setState(`$data.${name}.rows`, incoming);
-              store.setState(`$data.${name}.total`, incoming.length);
-              store.setState(`$data.${name}.status`, "success");
-            } else {
-              store.setState(`$data.${name}.data`, incoming);
-              store.setState(`$data.${name}.status`, "success");
-            }
-          },
-          (err: Error) => {
-            store.setState(`$data.${name}.status`, "error");
-            store.setState(`$data.${name}.error`, err.message);
-          },
-        );
-        if (typeof unsub === "function") unsubs.push(unsub);
-      } catch {
-        // Fall back gracefully if subscription not supported for this query
-      }
-    }
+    subscribeChangedRef.current = subscribeChanged;
+    // Listens before it subscribes: an adapter may deliver at once, and a query may read that.
+    const unsubscribe = store.subscribe(subscribeChanged);
+    subscribeChanged();
 
     return () => {
-      unsubs.forEach((u) => u());
+      unsubscribe();
+      subscriptions.close();
+      if (subscribeChangedRef.current === subscribeChanged) subscribeChangedRef.current = undefined;
     };
-  }, [dataAdapter, store, effectiveDataSources, session]);
+  }, [dataAdapter, store]);
 
   // One `data` scope per state of the store, read by the action context and by every node.
   const dataOf = useMemo(() => dataScopeOf(effectiveDataSources), [effectiveDataSources]);
