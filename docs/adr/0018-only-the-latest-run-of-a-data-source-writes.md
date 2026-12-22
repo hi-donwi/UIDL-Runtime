@@ -45,3 +45,4 @@
 - A host may write `session={{ ... }}` and `dataSources={{ ... }}` in place, and render on every write of the store.
 - A host whose data depends on the session in a way no query shows, for example through who is signed in, no longer gets a fetch from a new session object. It passes another adapter or a new `dataRefreshToken` when that changes.
 - Not covered here: the realtime subscriptions of `DataAdapter.subscribe`, which the renderer still makes again for every new `session` or `dataSources` object.
+  *Amended 2026-12-22:* they follow point 7 now. A source is subscribed to with its resolved query, and again only when that changes. A new adapter and a new store subscribe to every source again; a new `dataRefreshToken` does not, because hosts raise it for every change notification and each would reconnect every feed. A host whose feed depends on who is signed in passes another adapter when that changes.
