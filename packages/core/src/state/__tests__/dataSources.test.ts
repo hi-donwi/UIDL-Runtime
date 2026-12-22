@@ -156,6 +156,34 @@ describe("runDataSources", () => {
 
     expect(store.getValue("$data.invoices.error")).toEqual({ code: "forbidden", message: "nope" });
   });
+
+  it("keeps the code of a DataError that is another package's class of that name", async () => {
+    // What a bridge that does not import the runtime throws: the same shape, not the same class.
+    class ForeignDataError extends Error {
+      constructor(message: string, readonly code: string) {
+        super(message);
+        this.name = "DataError";
+      }
+    }
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    vi.spyOn(adapter, "query").mockRejectedValueOnce(new ForeignDataError("Not allowed", "forbidden"));
+    const store = createDocumentState({}).getState();
+
+    await runDataSources({ invoices: { $query: { collection: "SalesInvoice" } } }, { adapter, stateStore: store });
+
+    expect(store.getValue("$data.invoices.error")).toEqual({ code: "forbidden", message: "Not allowed" });
+  });
+
+  it("writes an error whose code is not one of DataErrorCode as a server error, with its name in the message", async () => {
+    const adapter = createInMemoryAdapter({ seed: seedInvoices() });
+    const refused = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:8787"), { code: "ECONNREFUSED" });
+    vi.spyOn(adapter, "query").mockRejectedValueOnce(refused);
+    const store = createDocumentState({}).getState();
+
+    await runDataSources({ invoices: { $query: { collection: "SalesInvoice" } } }, { adapter, stateStore: store });
+
+    expect(store.getValue("$data.invoices.error")).toEqual({ code: "server", message: "Error: connect ECONNREFUSED 127.0.0.1:8787" });
+  });
 });
 
 /**

@@ -1,5 +1,5 @@
 import type { DataAdapter, Query, QueryResult } from "../data/types";
-import { DataError } from "../data/errors";
+import { hasDataErrorCode } from "../data/errors";
 import { hasOwn } from "../utils/hasOwn";
 import { findPrototypeKey, getByPath } from "./createDocumentState";
 import type { DocumentStateStore } from "./createDocumentState";
@@ -185,9 +185,12 @@ async function runSource(name: string, descriptor: QueryDataSource, options: Run
     stateStore.setState(`$data.${name}.error`, null);
     run.end("success");
   } else {
-    const dataError = answer.error instanceof DataError ? answer.error : new DataError(String(answer.error), "server");
+    const { error } = answer;
     stateStore.setState(`$data.${name}.status`, "error" satisfies DataSourceStatus);
-    stateStore.setState(`$data.${name}.error`, { code: dataError.code, message: dataError.message });
+    stateStore.setState(
+      `$data.${name}.error`,
+      hasDataErrorCode(error) ? { code: error.code, message: error.message } : { code: "server", message: String(error) },
+    );
     run.end("error");
   }
   return run.outcome;
@@ -198,7 +201,8 @@ async function runSource(name: string, descriptor: QueryDataSource, options: Run
  * `state.$data.<name>.{status,rows,total,error}` as each settles. Inline array entries are
  * untouched (they resolve synchronously elsewhere, as they always have). Errors are normalized
  * to `DataError` shape before being written, so a document's `visibility.condition` on
- * `state.$data.<name>.error.code` behaves the same whether the adapter is in-memory or HTTP.
+ * `state.$data.<name>.error.code` behaves the same whether the adapter is in-memory, HTTP or a
+ * host's own with an error class of its own (`hasDataErrorCode`).
  *
  * `names` (optional, additive) narrows the run to a subset of data-source names — the seam the
  * `query` action uses to re-run one declared `$query` source on demand. When omitted, every

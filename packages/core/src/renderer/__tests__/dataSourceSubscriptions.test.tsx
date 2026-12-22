@@ -191,6 +191,8 @@ describe("UIDocumentRenderer · what a subscription writes", () => {
   it.each<[string, Error, { code: string; message: string }]>([
     ["an error", new Error("the socket closed"), { code: "server", message: "the socket closed" }],
     ["a DataError", new DataError("Sign in again", "forbidden"), { code: "forbidden", message: "Sign in again" }],
+    ["another package's DataError", Object.assign(new Error("Slow down"), { name: "DataError", code: "rate_limited" }), { code: "rate_limited", message: "Slow down" }],
+    ["an error with a code of its own", Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }), { code: "server", message: "read ECONNRESET" }],
   ])("writes %s it is told about as the error of the source, and keeps the rows", (_kind, error, written) => {
     const { adapter, subscribed } = streamingAdapter();
     const { store } = mount(adapter);
