@@ -47,6 +47,11 @@ All notable changes to this project are documented here. The format follows
   subscription still delivers is dropped.
 - A realtime message is one write of the state store. It was three, and a listener could read the
   rows of one message with the total of another. A message also clears the error before it.
+- A `$query` that fails, by its fetch or its subscription, keeps the code of any `Error` whose
+  `code` is a `DataErrorCode`. Only the runtime's own `DataError` class kept it, so a 403 from an
+  adapter with an error class of its own reached the document as `server`, with the name of the
+  class in front of the message. An error with another code, such as `ECONNREFUSED`, is still
+  `server`, and `isDataError` still tells the runtime's own class alone.
 - What `DataAdapter.subscribe` throws is written as the error of its source. It was swallowed. A
   fetch of that source that succeeds afterwards clears it.
 
