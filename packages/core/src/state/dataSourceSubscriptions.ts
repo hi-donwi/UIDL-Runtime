@@ -1,5 +1,5 @@
 import type { DataAdapter } from "../data/types";
-import { DataError } from "../data/errors";
+import { hasDataErrorCode } from "../data/errors";
 import type { DocumentStateStore } from "./createDocumentState";
 import { queryDataSourceEntries, resolveQueryDescriptor } from "./dataSources";
 import type { DataSourceStatus, QueryDataSource } from "./dataSources";
@@ -101,6 +101,6 @@ function messageEnvelope(message: unknown): Record<string, unknown> {
 }
 
 function errorEnvelope(error: unknown): { code: string; message: string } {
-  if (error instanceof DataError) return { code: error.code, message: error.message };
+  if (hasDataErrorCode(error)) return { code: error.code, message: error.message };
   return { code: "server", message: error instanceof Error ? error.message : String(error) };
 }

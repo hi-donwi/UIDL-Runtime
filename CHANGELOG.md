@@ -49,6 +49,11 @@ All notable changes to this project are documented here. The format follows
   rows of one message with the total of another. A message also clears the error before it.
 - What `DataAdapter.subscribe` throws is written as the error of its source. It was swallowed. A
   fetch of that source that succeeds afterwards clears it.
+- A `$query` that fails, by its fetch or its subscription, keeps the code of any `Error` whose
+  `code` is a `DataErrorCode`. Only the runtime's own `DataError` class kept it, so a 403 from an
+  adapter with an error class of its own reached the document as `server`, with the name of the
+  class in front of the message. An error with another code, such as `ECONNREFUSED`, is still
+  `server`, and `isDataError` still tells the runtime's own class alone.
 
 ## [0.2.1] - 2026-12-06
 
