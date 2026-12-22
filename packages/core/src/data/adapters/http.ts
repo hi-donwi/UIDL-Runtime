@@ -4,7 +4,17 @@ import type { DataAdapter, Mutation, Query, QueryResult, RecordMeta } from "../t
 export interface HttpAdapterOptions {
   baseUrl: string;
   fetchImpl?: typeof fetch;
-  headers?: HeadersInit;
+  /**
+   * Headers for every request, over the adapter's own `Accept` and `Content-Type`: anything
+   * `fetch` takes, or a function that returns it, or a promise of it. The function is called
+   * before each request, so a host can send a token it has just refreshed. When it throws,
+   * nothing is sent and the call rejects: with the `DataError` it threw, or with the code
+   * `network` for anything else.
+   *
+   * Equal reads that run at the same time share one request (see `dedup`), and so the headers of
+   * the first. A host whose user changes makes another adapter.
+   */
+  headers?: HeadersInit | (() => HeadersInit | Promise<HeadersInit>);
   timeoutMs?: number;
   dedup?: boolean;
 }
@@ -20,22 +30,34 @@ interface ErrorResponse {
   invalidParams?: Array<{ name?: string; reason?: string }>;
 }
 
-
+/** The code of a status. One that is not here is `server` from 500 on, and `validation` below. */
 const STATUS_TO_CODE: Record<number, DataError["code"]> = {
   400: "validation",
+  401: "unauthorized",
   403: "forbidden",
   404: "not_found",
-  409: "conflict",
   408: "timeout",
+  409: "conflict",
+  // The version the caller last read is not the current one: what `InMemoryAdapter` calls a conflict.
+  412: "conflict",
+  422: "validation",
+  429: "rate_limited",
 };
+
+/** One request on the network, and how many callers wait for it: equal reads share one. */
+interface PendingRequest {
+  readonly controller: AbortController;
+  readonly answer: Promise<unknown>;
+  callers: number;
+}
 
 export class HttpAdapter implements DataAdapter {
   private readonly baseUrl: string;
   private readonly fetchImpl: typeof fetch;
-  private readonly headers?: HeadersInit;
+  private readonly headers: HttpAdapterOptions["headers"];
   private readonly timeoutMs: number;
   private readonly dedupEnabled: boolean;
-  private readonly inFlight = new Map<string, Promise<unknown>>();
+  private readonly inFlight = new Map<string, PendingRequest>();
 
   constructor(options: HttpAdapterOptions) {
     this.baseUrl = options.baseUrl.replace(/\/+$/, "");
@@ -105,39 +127,31 @@ export class HttpAdapter implements DataAdapter {
     options: { method: string; body?: unknown; allowNotFound?: boolean; dedup?: boolean },
     signal?: AbortSignal,
   ): Promise<T> {
+    if (signal?.aborted) throw abortedError();
+
     const isRead = options.method === "GET" || options.dedup === true;
     const shouldDedup = this.dedupEnabled && isRead;
     const dedupKey = shouldDedup
       ? `${options.method}:${path}:${options.body !== undefined ? JSON.stringify(options.body) : ""}`
       : null;
 
-    let exec: Promise<T>;
-    if (dedupKey && this.inFlight.has(dedupKey)) {
-      exec = this.inFlight.get(dedupKey) as Promise<T>;
-    } else {
-      exec = this.executeRequest<T>(path, options);
-      if (dedupKey) {
-        this.inFlight.set(dedupKey, exec);
-        exec.catch(() => {}).finally(() => {
-          if (this.inFlight.get(dedupKey) === exec) {
-            this.inFlight.delete(dedupKey);
-          }
-        });
-      }
-    }
-
-    if (!signal) {
-      return exec;
-    }
-
-    if (signal.aborted) {
-      throw new DataError("HTTP request was aborted", "network");
-    }
+    const pending = (dedupKey && this.inFlight.get(dedupKey)) || this.send<T>(path, options, dedupKey);
+    const answer = pending.answer as Promise<T>;
+    pending.callers += 1;
+    if (!signal) return answer;
 
     return new Promise<T>((resolve, reject) => {
-      const onAbort = () => reject(new DataError("HTTP request was aborted", "network"));
+      const onAbort = () => {
+        reject(abortedError());
+        pending.callers -= 1;
+        // The request is cancelled only when nobody waits for it any more, and a read that comes
+        // after that must not join it.
+        if (pending.callers > 0) return;
+        this.forget(dedupKey, pending);
+        pending.controller.abort();
+      };
       signal.addEventListener("abort", onAbort, { once: true });
-      exec.then(
+      answer.then(
         (val) => {
           signal.removeEventListener("abort", onAbort);
           resolve(val);
@@ -150,21 +164,44 @@ export class HttpAdapter implements DataAdapter {
     });
   }
 
+  private send<T>(
+    path: string,
+    options: { method: string; body?: unknown; allowNotFound?: boolean },
+    dedupKey: string | null,
+  ): PendingRequest {
+    const controller = new AbortController();
+    const pending: PendingRequest = { controller, answer: this.executeRequest<T>(path, options, controller), callers: 0 };
+    if (dedupKey) {
+      this.inFlight.set(dedupKey, pending);
+      const forget = () => this.forget(dedupKey, pending);
+      pending.answer.then(forget, forget);
+    }
+    return pending;
+  }
+
+  private forget(dedupKey: string | null, pending: PendingRequest): void {
+    if (dedupKey && this.inFlight.get(dedupKey) === pending) this.inFlight.delete(dedupKey);
+  }
+
+  /** `controller` cancels the request. Its callers abort it, and so does the timeout. */
   private async executeRequest<T>(
     path: string,
     options: { method: string; body?: unknown; allowNotFound?: boolean },
+    controller: AbortController,
   ): Promise<T> {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), this.timeoutMs);
+    let timedOut = false;
+    const timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.timeoutMs);
 
     try {
+      // Headers that are no function are read without waiting: the request goes out within the call.
+      const given = typeof this.headers === "function" ? await untilAborted(this.headers(), controller.signal) : this.headers;
+
       const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
         method: options.method,
-        headers: {
-          Accept: "application/json",
-          ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
-          ...this.headers,
-        },
+        headers: requestHeaders(given, options.body !== undefined),
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         signal: controller.signal,
       });
@@ -175,7 +212,8 @@ export class HttpAdapter implements DataAdapter {
       return (await response.json()) as T;
     } catch (error) {
       if (error instanceof DataError) throw error;
-      if (error instanceof DOMException && error.name === "AbortError") {
+      if (controller.signal.aborted && !timedOut) throw abortedError();
+      if (timedOut || (error instanceof DOMException && error.name === "AbortError")) {
         throw new DataError("HTTP request timed out", "timeout");
       }
       throw new DataError(error instanceof Error ? error.message : "HTTP request failed", "network");
@@ -183,6 +221,36 @@ export class HttpAdapter implements DataAdapter {
       clearTimeout(timeout);
     }
   }
+}
+
+/**
+ * The adapter's own headers and those of the host, which win whatever the case of their names.
+ * They are a plain object, and one the host gave keeps its names as written, because a
+ * `fetchImpl` may spread them into headers of its own: a `Headers` object spreads to nothing.
+ */
+function requestHeaders(given: HeadersInit | undefined, hasBody: boolean): Record<string, string> {
+  const normalized = new Headers(given);
+  const isPlainObject = given !== undefined && !(Symbol.iterator in given);
+  return {
+    ...(normalized.has("Accept") ? {} : { Accept: "application/json" }),
+    ...(!hasBody || normalized.has("Content-Type") ? {} : { "Content-Type": "application/json" }),
+    ...(isPlainObject ? (given as Record<string, string>) : Object.fromEntries(normalized)),
+  };
+}
+
+function abortedError(): DataError {
+  return new DataError("HTTP request was aborted", "network");
+}
+
+/** Settles as `work` does, or rejects when `signal` aborts first: a host's function cannot be cancelled. */
+function untilAborted<T>(work: T | Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    signal.addEventListener("abort", onAbort, { once: true });
+    Promise.resolve(work)
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", onAbort));
+  });
 }
 
 async function toDataError(response: Response): Promise<DataError> {
@@ -210,13 +278,8 @@ async function toDataError(response: Response): Promise<DataError> {
     `HTTP ${response.status}`;
 
   const hasFields = Object.keys(fields).length > 0;
-  return new DataError(
-    message,
-    parsed?.error?.code === code ? code : code,
-    hasFields ? fields : undefined,
-  );
+  return new DataError(message, code, hasFields ? fields : undefined);
 }
-
 
 export function createHttpAdapter(options: HttpAdapterOptions): HttpAdapter {
   return new HttpAdapter(options);
