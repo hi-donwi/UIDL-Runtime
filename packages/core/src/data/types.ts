@@ -74,6 +74,11 @@ export interface DataAdapter {
   /**
    * Optional realtime/streaming subscription. Returns an unsubscribe function.
    * Enables live telemetry, IoT metrics, or push updates to stream into document state.
+   *
+   * `UIDocumentRenderer` calls it once for each `$query` source, with the resolved query that
+   * `query` gets, and again, after it ended the subscription before, when that query changes.
+   * An error passed to `onError`, or thrown, becomes the `status` and `error` of the source; the
+   * next message or successful fetch clears it.
    */
   subscribe?<T = Record<string, unknown>>(
     query: Query,
