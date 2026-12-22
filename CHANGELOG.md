@@ -49,6 +49,10 @@ All notable changes to this project are documented here. The format follows
   rows of one message with the total of another. A message also clears the error before it.
 - What `DataAdapter.subscribe` throws is written as the error of its source. It was swallowed. A
   fetch of that source that succeeds afterwards clears it.
+- Patched the transitive audit finding of the development toolchain: `semver` 6.3.1, 7.7.4 and
+  7.8.5 (GHSA-rfgr-cjwv-66j6), through `eslint-plugin-react-hooks`, `vite-plugin-dts` and
+  `typescript-eslint`. The overrides now resolve `semver` 6.3.2 and 7.8.6, and `pnpm audit`
+  reports nothing. The published package does not use it.
 
 ## [0.2.1] - 2026-12-06
 
