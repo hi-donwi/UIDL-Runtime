@@ -1,0 +1,10 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-in-list-item",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": { "setState": { "path": "rows.1.done", "value": true } },
+  "context": { "state": { "rows": [{ "id": "a" }, { "id": "b" }] } },
+  "expected": { "ok": true, "state": { "rows": [{ "id": "a" }, { "id": "b", "done": true }] } }
+}

@@ -15,9 +15,73 @@ void main() {
 
       expect(state['name'], 'Ada');
     });
+
+    test('writes into an item of a list and leaves the document as it was', () async {
+      const rows = [
+        {'id': 'a'},
+        {'id': 'b'},
+      ];
+      final state = <String, dynamic>{'rows': rows};
+      final dispatcher = ActionDispatcher(state: state, scope: {'state': state});
+      Future<void> write(String path) => dispatcher.execute({
+        'setState': {'path': path, 'value': true},
+      });
+
+      await write('rows.1.done');
+      await write('rows.2');
+
+      expect(state['rows'], [
+        {'id': 'a'},
+        {'id': 'b', 'done': true},
+        true,
+      ]);
+      expect(rows, hasLength(2));
+
+      final before = {...state};
+      for (final path in ['rows.name', 'rows.4', 'rows.-1', 'rows.01', 'rows.9.x']) {
+        await expectLater(
+          write(path),
+          throwsA(isA<UidlException>().having((error) => error.code, 'code', UidlErrorCodes.invalidState)),
+          reason: path,
+        );
+      }
+      expect(state, before);
+    });
   });
 
   group('command', () {
+    test('leaves a key of the payload out when its binding leads to nothing', () async {
+      final payloads = <Map<String, dynamic>>[];
+      final dispatcher = ActionDispatcher(
+        state: {},
+        scope: {
+          'state': {'note': null},
+        },
+        onCommand: (name, payload) async => payloads.add(payload),
+      );
+
+      await dispatcher.execute({
+        'command': {
+          'name': 'save',
+          'payload': {
+            'note': {r'$bind': 'state.note'},
+            'other': {r'$bind': 'state.other'},
+            'tags': [
+              'a',
+              {r'$bind': 'state.other'},
+            ],
+          },
+        },
+      });
+
+      expect(payloads, [
+        {
+          'note': null,
+          'tags': ['a', null],
+        },
+      ]);
+    });
+
     test('writes status and result, then runs onSuccess with the result', () async {
       final state = <String, dynamic>{};
       final statuses = <dynamic>[];

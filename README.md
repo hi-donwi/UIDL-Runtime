@@ -71,9 +71,9 @@ export function App() {
 
 The runtime and its reference suite are functional, extensively tested, and automated across multi-platform CI gates. The reference applications are executable blueprints, not certified systems — read the maturity table below before treating any of them as finished.
 
-- **Web / TypeScript**: 195 test files, 2,262 tests, one typecheck, one lint pass
-- **Android Native (Kotlin 2.1 / Java 21)**: 98 tests covering parser, expression evaluator, binding resolver, theme resolver, Compose widget abstractions, and the shared conformance cases
-- **Flutter Native (Dart 3.11, Flutter stable)**: 251 tests covering widget rendering, expression evaluator, native widget tree, actions, and the shared conformance cases
+- **Web / TypeScript**: 206 test files, 2,558 tests, one typecheck, one lint pass
+- **Android Native (Kotlin 2.1 / Java 21)**: 193 tests covering parser, expression evaluator, binding resolver, actions and their host requests, data sources, theme resolver, Compose widget abstractions, and the shared conformance cases
+- **Flutter Native (Dart 3.11, Flutter stable)**: 348 tests covering widget rendering, expression evaluator, native widget tree, actions, and the shared conformance cases
 - **Rust (1.85 or later)**: 46 tests covering the document and action checks, expression evaluator, resolved widget tree, actions and their requests, data sources, wrong input, and the shared conformance cases
 - **Server Generator & REST API (Java 21 / Quarkus)**: 48 tests, 34 across model generators and 14 on the REST endpoints
 - **Multi-Platform Conformance Suite**: the shared cases in `conformance/cases/` pass on the TypeScript, Android, Flutter and Rust runtimes in CI; [docs/conformance-matrix.md](docs/conformance-matrix.md) lists the domains and what each runtime asserts
@@ -477,7 +477,7 @@ uidl-runtime/
 ├── apps/
 │   ├── reference/          # Reference suite, gallery, playground, and consoles
 │   └── workspace-control/  # Companion desk for runs, tasks, and telemetry
-├── conformance/            # 127 cross-platform test fixtures across 9 domains
+├── conformance/            # 129 cross-platform test fixtures across 9 domains
 ├── e2e/                    # Browser acceptance and visual-regression tests
 ├── scripts/                # Compiler benchmarks, packaging, and validation tools
 └── docs/                   # Architecture, ADRs, and cross-platform conformance matrix

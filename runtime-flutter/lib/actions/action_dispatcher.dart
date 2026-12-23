@@ -2,6 +2,7 @@ import 'dart:async';
 
 import '../binding/binding_resolver.dart';
 import '../evaluator/expression_evaluator.dart';
+import '../evaluator/json_values.dart';
 import '../spec/errors.dart';
 import 'action_types.dart';
 
@@ -185,15 +186,24 @@ class ActionDispatcher {
   }
 
   /// `value` with every `{"$bind": ...}` and `{"$expr": ...}` in it resolved against `scope`.
-  /// Any other map or list is the document's own data and is taken as it is.
+  /// Any other map or list is the document's own data and is taken as it is. A key whose value
+  /// leads to nothing is left out, so a host does not take it for a `null` to write.
   static dynamic _resolve(dynamic value, Map<String, dynamic> scope) {
+    final resolved = _resolveOrMissing(value, scope);
+    return resolved is Missing ? null : resolved;
+  }
+
+  static Object? _resolveOrMissing(Object? value, Map<String, dynamic> scope) {
     if (value is Map) {
       if (value.containsKey(r'$bind') || value.containsKey(r'$expr')) {
-        return ExpressionEvaluator.evaluate(value, scope);
+        return evaluateOrMissing(value, scope);
       }
-      return <String, dynamic>{
-        for (final entry in value.entries) entry.key.toString(): _resolve(entry.value, scope),
-      };
+      final resolved = <String, dynamic>{};
+      value.forEach((key, item) {
+        final under = _resolveOrMissing(item, scope);
+        if (under is! Missing) resolved['$key'] = under;
+      });
+      return resolved;
     }
     if (value is List) return [for (final item in value) _resolve(item, scope)];
     return value;

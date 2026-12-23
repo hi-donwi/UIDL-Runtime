@@ -178,3 +178,6 @@ class ExpressionEvaluator {
 class _TooDeep implements Exception {
   const _TooDeep();
 }
+
+/// As [ExpressionEvaluator.evaluate], with [missing] for an expression that leads to nothing.
+Object? evaluateOrMissing(Object? expr, Map<String, dynamic> scope) => ExpressionEvaluator._resolve(expr, scope);

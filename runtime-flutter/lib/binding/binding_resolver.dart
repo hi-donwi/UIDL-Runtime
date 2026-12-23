@@ -1,4 +1,5 @@
 import '../evaluator/json_values.dart';
+import '../spec/errors.dart';
 
 const List<String> renderScopePrefixes = ['local', 'state', 'session', 'route', 'data', 'event'];
 
@@ -38,21 +39,40 @@ Object? childOf(Object? value, String key) {
   return missing;
 }
 
-/// Writes [value] into [obj] at [path]. The maps on the way are copied and never written to, so
-/// a document keeps the state it was written with, also when that is constant.
+/// Writes [value] into [obj] at [path]. The maps and the lists on the way are copied and never
+/// written to, so a document keeps the state it was written with, also when that is constant.
+///
+/// A list has a place for each of its items and for one after the last. Any other key in a list is
+/// refused with `INVALID_STATE`, before anything is written.
 void setByPath(Map<String, dynamic> obj, String path, dynamic value) {
   final keys = path.split('.');
-  final lastKey = keys.removeLast();
-  Map<String, dynamic> current = obj;
-
-  for (final key in keys) {
-    final under = current[key];
-    current = current[key] = <String, dynamic>{
-      if (under is Map) ...under.cast<String, dynamic>(),
-    };
+  final containers = <Object?>[];
+  Object? under = obj[keys.first];
+  for (final key in keys.skip(1)) {
+    final next = childOf(under, key);
+    if (under is List && next is Missing && key != '${under.length}') {
+      throw UidlException(
+        code: UidlErrorCodes.invalidState,
+        message: 'State path "$path" is refused: a list of ${under.length} items has no place "$key".',
+      );
+    }
+    containers.add(under);
+    under = next;
   }
+  Object? written = value;
+  for (var index = containers.length - 1; index >= 0; index--) {
+    written = _withEntry(containers[index], keys[index + 1], written);
+  }
+  obj[keys.first] = written;
+}
 
-  current[lastKey] = value;
+/// A copy of [container] that holds [value] under [key]. What is no container becomes a map.
+Object _withEntry(Object? container, String key, Object? value) {
+  if (container is List) {
+    final position = int.parse(key);
+    return <dynamic>[...container.take(position), value, ...container.skip(position + 1)];
+  }
+  return <String, dynamic>{if (container is Map) ...container.cast<String, dynamic>(), key: value};
 }
 
 /// The value of a binding path such as `state.user.name`, or `null` for a path that leads to

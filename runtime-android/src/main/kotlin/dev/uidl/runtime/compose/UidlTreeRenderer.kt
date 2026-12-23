@@ -5,7 +5,6 @@ import dev.uidl.runtime.data.DataSources
 import dev.uidl.runtime.model.UidlDocument
 import dev.uidl.runtime.model.UidlNode
 import dev.uidl.runtime.spec.UidlErrorCodes
-import dev.uidl.runtime.spec.UidlException
 
 /**
  * Host-agnostic render tree. The JVM test harness cannot depend on AndroidX Compose;
@@ -36,14 +35,19 @@ class UidlDocumentSession(
     private val onFailure: ((UidlRenderFailure) -> Unit)? = null
 ) {
     private val state: MutableMap<String, Any?> = document.initialState.toMutableMap()
-    private val rows: MutableMap<String, Any?> = DataSources.initial(document, state)
+    private val sources = DataSources(document.dataSources, state, session)
     private val scope: Map<String, Any?> = mapOf(
         "state" to state,
-        "data" to rows,
+        "data" to sources.rows,
         "session" to session,
         "route" to route
     )
-    private val dispatcher = ActionDispatcher(state, scope)
+
+    /**
+     * Runs the actions of the document. Set its handlers to give the document what it asks for:
+     * `session.actions.onRequest`, `onNavigate`, `onSnackbar` and the others.
+     */
+    val actions: ActionDispatcher = ActionDispatcher(state, scope).also { it.sources = sources }
 
     /** The events of the nodes the last render showed, by id. */
     private var shownEvents: Map<String, Map<String, Any?>> = emptyMap()
@@ -66,10 +70,15 @@ class UidlDocumentSession(
     }
 
     /** Gives the data source [name] the rows the host has loaded. The next render shows them. */
-    fun setRows(name: String, rows: List<*>) {
-        this.rows[name] = rows
-        DataSources.note(state, name, rows)
-    }
+    fun setRows(name: String, rows: List<*>, total: Number? = rows.size) = sources.show(name, rows, total)
+
+    /**
+     * Asks `actions.onRequest` for the rows of every `$query` source whose query is not the one it was
+     * last asked with. Call it when the document is first shown and after a change of the state, so a
+     * filter bound to the state is followed. It does nothing for a host that hands over its rows with
+     * [setRows] and has no `onRequest`.
+     */
+    fun loadSources() = actions.loadChangedSources()
 
     fun click(nodeId: String) {
         dispatch(nodeId, "onClick", null)
@@ -85,7 +94,7 @@ class UidlDocumentSession(
             ?: (findNode(document.root, nodeId) ?: throw IllegalArgumentException("No node with id '$nodeId'")).events
         val action = events?.get(eventName)
             ?: throw IllegalArgumentException("Node '$nodeId' has no '$eventName' handler")
-        dispatcher.execute(action, payload)
+        actions.execute(action, payload)
     }
 
     private fun findNode(node: UidlNode, id: String): UidlNode? {
@@ -263,7 +272,7 @@ object UidlTreeRenderer {
 
     private fun contextOf(document: UidlDocument): UidlRenderContext {
         val state = document.initialState.toMutableMap()
-        val data = DataSources.initial(document, state)
+        val data = DataSources(document.dataSources, state, session = emptyMap()).rows
         return UidlRenderContext(
             state = state,
             scope = mapOf("state" to state, "data" to data),
