@@ -28,16 +28,18 @@ dynamic getByPath(dynamic obj, String path) {
   return current;
 }
 
+/// Writes [value] into [obj] at [path]. The maps on the way are copied and never written to, so
+/// a document keeps the state it was written with, also when that is constant.
 void setByPath(Map<String, dynamic> obj, String path, dynamic value) {
   final keys = path.split('.');
   final lastKey = keys.removeLast();
   Map<String, dynamic> current = obj;
 
   for (final key in keys) {
-    if (!current.containsKey(key) || current[key] is! Map) {
-      current[key] = <String, dynamic>{};
-    }
-    current = current[key] as Map<String, dynamic>;
+    final under = current[key];
+    current = current[key] = <String, dynamic>{
+      if (under is Map) ...under.cast<String, dynamic>(),
+    };
   }
 
   current[lastKey] = value;

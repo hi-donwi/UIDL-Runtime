@@ -1,0 +1,114 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-definition-nested",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-definition-nested",
+    "name": "A definition that uses another, and a card in a card",
+    "definitions": {
+      "tag": {
+        "id": "tag",
+        "type": "Container",
+        "children": [
+          {
+            "id": "label",
+            "type": "Text",
+            "props": {
+              "value": "tag"
+            }
+          }
+        ]
+      },
+      "card": {
+        "id": "card",
+        "type": "Container",
+        "children": [
+          {
+            "id": "mark",
+            "type": "Container",
+            "componentId": "tag"
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Container",
+          "componentId": "card"
+        },
+        {
+          "id": "outer",
+          "type": "Container",
+          "componentId": "card",
+          "children": [
+            {
+              "id": "inner",
+              "type": "Container",
+              "componentId": "card"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Container",
+          "children": [
+            {
+              "id": "a__mark",
+              "type": "Container",
+              "children": [
+                {
+                  "id": "a__mark__label",
+                  "type": "Text",
+                  "props": {
+                    "value": "tag"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "outer",
+          "type": "Container",
+          "children": [
+            {
+              "id": "inner",
+              "type": "Container",
+              "children": [
+                {
+                  "id": "inner__mark",
+                  "type": "Container",
+                  "children": [
+                    {
+                      "id": "inner__mark__label",
+                      "type": "Text",
+                      "props": {
+                        "value": "tag"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

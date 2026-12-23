@@ -1,0 +1,22 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "condition-and-empty-object",
+  "class": "condition",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "op": "and",
+    "left": {
+      "path": "state.filters"
+    },
+    "right": {
+      "literal": true
+    }
+  },
+  "context": {
+    "state": {
+      "filters": {}
+    }
+  },
+  "expected": true
+}

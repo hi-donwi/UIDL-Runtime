@@ -254,6 +254,36 @@ void main() {
             expect(find.text('hello'), findsOneWidget);
           }
         });
+
+        final expected = c['expected'];
+        if (expected is! List) continue;
+
+        testWidgets('${c['id']} shows the expected nodes', (tester) async {
+          final document = UidlDocumentState(
+            document: UidlDocument.fromJson(c['input'] as Map<String, dynamic>),
+          );
+          addTearDown(document.dispose);
+          final nodes = renderNodes(document.document, document.scope);
+          expect(_shown(nodes, expected), expected);
+
+          // The widgets are built for the same nodes, with the same props.
+          final built = <List<dynamic>>[];
+          final registry = ComponentRegistry();
+          for (final type in _typesOf(nodes)) {
+            registry.register(type, (context, node, props, children, onEvent) {
+              built.add([node.id, props]);
+              return Column(children: children);
+            });
+          }
+          await tester.pumpWidget(
+            MaterialApp(
+              home: SingleChildScrollView(
+                child: UidlRenderer(document: document.document, registry: registry),
+              ),
+            ),
+          );
+          expect(built, _buildOrder(nodes));
+        });
       }
     });
 
@@ -312,3 +342,33 @@ void main() {
     });
   });
 }
+
+/// [nodes] the way a case writes them, with the props that [expected] names.
+List<Map<String, dynamic>> _shown(List<RenderedNode> nodes, List<dynamic> expected) {
+  return [
+    for (final (index, rendered) in nodes.indexed)
+      () {
+        final want = index < expected.length ? expected[index] as Map : const <String, dynamic>{};
+        final props = want['props'];
+        return {
+          'id': rendered.node.id,
+          'type': rendered.node.type,
+          if (props is Map) 'props': {for (final name in props.keys) name: rendered.props[name]},
+          if (rendered.children.isNotEmpty)
+            'children': _shown(rendered.children, want['children'] as List? ?? const []),
+        };
+      }(),
+  ];
+}
+
+Set<String> _typesOf(List<RenderedNode> nodes) => {
+      for (final rendered in nodes) ...{rendered.node.type, ..._typesOf(rendered.children)},
+    };
+
+/// The id and props of [nodes], each one after the nodes inside it.
+List<List<dynamic>> _buildOrder(List<RenderedNode> nodes) => [
+      for (final rendered in nodes) ...[
+        ..._buildOrder(rendered.children),
+        [rendered.node.id, rendered.props],
+      ],
+    ];

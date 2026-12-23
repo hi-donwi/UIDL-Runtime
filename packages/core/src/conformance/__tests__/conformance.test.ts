@@ -2,7 +2,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
-import { describe, it, expect } from "vitest";
+import { cleanup, render } from "@testing-library/react";
+import { afterEach, describe, it, expect } from "vitest";
 import { evaluate } from "../../expr/evaluate";
 import { resolvePath } from "../../state/bindings";
 import { DocumentSchema } from "../../schemas/document";
@@ -11,6 +12,8 @@ import { assertSupportedDocumentVersion, DocumentVersionError } from "../../vers
 import { ActionInterpreter } from "../../actions/interpreter";
 import { createDocumentState } from "../../state/createDocumentState";
 import { renderUIDocument, createRenderContext } from "../../renderer/renderDocument";
+import { UIDocumentRenderer } from "../../renderer/UIDocumentRenderer";
+import { createRegistry, defaultRegistry } from "../../registry/registry";
 import { createThemeEngine, tokenRefToCssVar } from "../../theme/engine";
 import { defaultDarkTheme, defaultLightTheme } from "../../theme/presets";
 import { meridianDarkTheme, meridianLightTheme } from "../../theme/meridianPreset";
@@ -38,6 +41,43 @@ interface ConformanceCase {
   input: unknown;
   context: Record<string, unknown>;
   expected: unknown;
+}
+
+/** A node as a `render` case expects it: these props, and exactly these nodes inside it. */
+interface ExpectedNode {
+  id: string;
+  type: string;
+  props?: Record<string, unknown>;
+  children?: ExpectedNode[];
+}
+
+/** Holds each type of the default registry, as a widget that shows what it was given. */
+const probes = createRegistry();
+const probed = new Map<string, Record<string, unknown>>();
+for (const { type, category, acceptsChildren } of defaultRegistry.list()) {
+  probes.register({
+    type,
+    category,
+    acceptsChildren,
+    component: function Probe({ children, ...props }: Record<string, unknown>) {
+      const key = String(probed.size);
+      probed.set(key, props);
+      return React.createElement("node", { type, "data-node-id": props["data-node-id"], "data-probe": key }, children as React.ReactNode);
+    },
+  });
+}
+
+/** The nodes `element` holds, with the props of `expected` that they were given. */
+function shownIn(element: Element, expected: ExpectedNode[] = []): ExpectedNode[] {
+  return [...element.children].flatMap((child, index) => {
+    if (child.tagName !== "NODE") return shownIn(child, expected);
+    const given = probed.get(child.getAttribute("data-probe")!)!;
+    const wanted = expected[index];
+    const node: ExpectedNode = { id: child.getAttribute("data-node-id")!, type: child.getAttribute("type")! };
+    if (wanted?.props) node.props = Object.fromEntries(Object.keys(wanted.props).map((name) => [name, given[name] ?? null]));
+    const children = shownIn(child, wanted?.children);
+    return [children.length > 0 || wanted?.children ? { ...node, children } : node];
+  });
 }
 
 const casesDir = join(REPO_ROOT, "conformance", "cases");
@@ -120,11 +160,19 @@ describe("conformance (spec v1)", () => {
   });
 
   describe("render", () => {
+    afterEach(cleanup);
     for (const c of active.filter((c) => c.class === "render")) {
       it(`renders ${c.id}`, () => {
         const doc = c.input as UIDLDocument;
-        const rendered = renderUIDocument(doc);
-        expect(React.isValidElement(rendered), `expected ${c.id} to render a valid element`).toBe(c.expected);
+        const rendered = renderUIDocument(doc, { registry: probes });
+        if (!Array.isArray(c.expected)) {
+          expect(React.isValidElement(rendered), `expected ${c.id} to render a valid element`).toBe(c.expected);
+          return;
+        }
+        expect(shownIn(render(rendered).container, c.expected)).toEqual(c.expected);
+        cleanup();
+        const live = React.createElement(UIDocumentRenderer, { document: doc, registry: probes });
+        expect(shownIn(render(live).container, c.expected)).toEqual(c.expected);
       });
     }
   });

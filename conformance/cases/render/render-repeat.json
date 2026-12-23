@@ -1,0 +1,129 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-repeat",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-repeat",
+    "name": "A node for each row",
+    "dataSources": {
+      "people": [
+        {
+          "name": "Ada"
+        },
+        {
+          "name": "Grace"
+        }
+      ]
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "person",
+          "type": "Row",
+          "repeat": {
+            "dataSource": "people",
+            "itemName": "person"
+          },
+          "children": [
+            {
+              "id": "name",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "$bind": "local.person.name"
+                }
+              }
+            },
+            {
+              "id": "place",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "$bind": "local.index"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "after",
+          "type": "Text",
+          "props": {
+            "value": "after"
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "person-repeat-0",
+          "type": "Row",
+          "props": {
+            "person": {
+              "name": "Ada"
+            }
+          },
+          "children": [
+            {
+              "id": "name",
+              "type": "Text",
+              "props": {
+                "value": "Ada"
+              }
+            },
+            {
+              "id": "place",
+              "type": "Text",
+              "props": {
+                "value": 0
+              }
+            }
+          ]
+        },
+        {
+          "id": "person-repeat-1",
+          "type": "Row",
+          "props": {
+            "person": {
+              "name": "Grace"
+            }
+          },
+          "children": [
+            {
+              "id": "name",
+              "type": "Text",
+              "props": {
+                "value": "Grace"
+              }
+            },
+            {
+              "id": "place",
+              "type": "Text",
+              "props": {
+                "value": 1
+              }
+            }
+          ]
+        },
+        {
+          "id": "after",
+          "type": "Text",
+          "props": {
+            "value": "after"
+          }
+        }
+      ]
+    }
+  ]
+}

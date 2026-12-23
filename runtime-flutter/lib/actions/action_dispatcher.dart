@@ -57,7 +57,7 @@ class ActionDispatcher {
   final UnsubscribeHandler? onUnsubscribe;
   final void Function()? onStateChanged;
 
-  final Map<String, StreamSubscription<dynamic>> _activeSubscriptions = {};
+  Map<String, StreamSubscription<dynamic>> _activeSubscriptions = {};
 
   Map<String, StreamSubscription<dynamic>> get activeSubscriptions =>
       Map.unmodifiable(_activeSubscriptions);
@@ -83,6 +83,12 @@ class ActionDispatcher {
     this.onUnsubscribe,
     this.onStateChanged,
   });
+
+  /// Takes the place of [before], which had other handlers for the same state: what it
+  /// subscribed to goes on, and is this dispatcher's to cancel. [before] is not disposed.
+  void continueFrom(ActionDispatcher before) {
+    _activeSubscriptions = before._activeSubscriptions;
+  }
 
   Future<void> cancelSubscription(String id) async {
     final sub = _activeSubscriptions.remove(id);

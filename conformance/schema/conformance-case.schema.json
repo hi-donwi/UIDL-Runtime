@@ -45,7 +45,7 @@
       "const": "v1"
     },
     "input": {
-      "description": "For expression/binding: the raw expression to evaluate. For condition: the same. For theme: {theme, ref} where theme is a shipped theme id and ref a token reference (braced refs resolve to CSS custom properties; bare paths resolve via resolveToken).",
+      "description": "For expression/binding: the raw expression to evaluate. For condition: the same. For theme: {theme, ref} where theme is a shipped theme id and ref a token reference (braced refs resolve to CSS custom properties; bare paths resolve via resolveToken). For render: a full UIDLDocument.",
       "type": "object"
     },
     "context": {
@@ -53,7 +53,7 @@
       "type": "object"
     },
     "expected": {
-      "description": "The expected result for active cases. For planned render/data cases: not executed.",
+      "description": "The expected result for active cases. For render: the nodes that are shown, or true when the case only asks that the document renders. For planned render/data cases: not executed.",
       "type": [
         "object",
         "array",
@@ -66,6 +66,60 @@
     "malformed": {
       "description": "For expression and condition cases: the input is deliberately outside the grammar of expressions.md. A strict consumer rejects it, and validate:spec asserts that expression.schema.json does; the runtime still evaluates it as `expected` says (expressions.md, Unrecognised input). Every other expression and condition input must validate against expression.schema.json.",
       "type": "boolean"
+    }
+  },
+  "if": {
+    "properties": {
+      "class": {
+        "const": "render"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "expected": {
+        "anyOf": [
+          {
+            "const": true
+          },
+          {
+            "$ref": "#/$defs/renderedNodes"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "renderedNodes": {
+      "description": "Exactly these nodes, in this order.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/renderedNode"
+      }
+    },
+    "renderedNode": {
+      "type": "object",
+      "required": [
+        "id",
+        "type"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string"
+        },
+        "props": {
+          "description": "Props the widget receives, by name. null: the prop has no value. A prop that is not named here is not compared.",
+          "type": "object"
+        },
+        "children": {
+          "description": "The nodes inside: its children, then the content of its slots. Left out when there are none.",
+          "$ref": "#/$defs/renderedNodes"
+        }
+      }
     }
   }
 }

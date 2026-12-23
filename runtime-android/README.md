@@ -10,7 +10,27 @@ The runtime provides a layered architecture:
 - **`evaluator/`**: Recursive expression evaluator supporting arithmetic, comparison, logic, ternary, and nullish coalescing operators (`ExpressionEvaluator`).
 - **`binding/`**: Scope-chain dot-notation path resolver, string template interpolator, and state mutation engine (`BindingResolver`).
 - **`actions/`**: Event action dispatcher (`ActionDispatcher`) supporting sequential actions, branching, mutations, and navigation.
-- **`compose/`**: Clean abstraction interface for Android Jetpack Compose component registration and rendering.
+- **`data/`**: The rows of the document's data sources, and their envelopes in `state.$data` (`DataSources`).
+- **`compose/`**: Clean abstraction interface for Android Jetpack Compose component registration and rendering. `NodeRules` decides which nodes a document shows, as [`spec/semantics/rendering.md`](../spec/semantics/rendering.md) says.
+
+## Rendering a Document
+
+```kotlin
+val session = UidlDocumentSession(
+    document = UidlParser.parse(json),
+    data = mapOf("orders" to loadedOrders),
+    session = mapOf("user" to currentUser),
+    onFailure = { failure -> log(failure.nodeId, failure.message) }
+)
+
+val tree = session.render()                 // UidlRenderedNode: id, type, resolved props, children
+session.click("save")                       // runs the onClick action of a node that was shown
+session.setRows("orders", reloadedOrders)   // the next render shows these rows
+```
+
+Without `onFailure`, a node that names a type or a definition nobody knows fails the whole render with a
+`UidlException`. With it, that node is left out and the host is told. A document may show 100,000 nodes; pass a
+`UidlRenderContext` with another `maxRenderedNodes` to `UidlTreeRenderer.render` to change that.
 
 ## Requirements
 
@@ -27,4 +47,4 @@ Run the full unit and cross-platform conformance suite:
 
 This runs:
 - Unit tests for AST parser, expression evaluator, and binding resolver.
-- Full cross-platform conformance test suite (55 active test fixtures across 7 domains: expression, condition, binding, action, error, render, data).
+- Full cross-platform conformance test suite (81 active test fixtures across 9 domains: expression, condition, binding, action, action-exec, error, render, data, theme).

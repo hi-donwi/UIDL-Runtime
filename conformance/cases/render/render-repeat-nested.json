@@ -1,0 +1,231 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-repeat-nested",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-repeat-nested",
+    "name": "A repeat inside a repeat",
+    "dataSources": {
+      "days": [
+        "Mon",
+        "Tue"
+      ],
+      "shifts": [
+        {
+          "label": "early"
+        },
+        {
+          "label": "late"
+        }
+      ]
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "day",
+          "type": "Row",
+          "repeat": {
+            "dataSource": "days",
+            "itemName": "day"
+          },
+          "children": [
+            {
+              "id": "shift",
+              "type": "Container",
+              "repeat": {
+                "dataSource": "shifts",
+                "itemName": "shift"
+              },
+              "children": [
+                {
+                  "id": "of-day",
+                  "type": "Text",
+                  "props": {
+                    "value": {
+                      "$bind": "local.day"
+                    }
+                  }
+                },
+                {
+                  "id": "label",
+                  "type": "Text",
+                  "props": {
+                    "value": {
+                      "$bind": "local.shift.label"
+                    }
+                  }
+                },
+                {
+                  "id": "place",
+                  "type": "Text",
+                  "props": {
+                    "value": {
+                      "$bind": "local.index"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "day-place",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "$bind": "local.index"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "day-repeat-0",
+          "type": "Row",
+          "children": [
+            {
+              "id": "shift-repeat-0",
+              "type": "Container",
+              "children": [
+                {
+                  "id": "of-day",
+                  "type": "Text",
+                  "props": {
+                    "value": "Mon"
+                  }
+                },
+                {
+                  "id": "label",
+                  "type": "Text",
+                  "props": {
+                    "value": "early"
+                  }
+                },
+                {
+                  "id": "place",
+                  "type": "Text",
+                  "props": {
+                    "value": 0
+                  }
+                }
+              ]
+            },
+            {
+              "id": "shift-repeat-1",
+              "type": "Container",
+              "children": [
+                {
+                  "id": "of-day",
+                  "type": "Text",
+                  "props": {
+                    "value": "Mon"
+                  }
+                },
+                {
+                  "id": "label",
+                  "type": "Text",
+                  "props": {
+                    "value": "late"
+                  }
+                },
+                {
+                  "id": "place",
+                  "type": "Text",
+                  "props": {
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "id": "day-place",
+              "type": "Text",
+              "props": {
+                "value": 0
+              }
+            }
+          ]
+        },
+        {
+          "id": "day-repeat-1",
+          "type": "Row",
+          "children": [
+            {
+              "id": "shift-repeat-0",
+              "type": "Container",
+              "children": [
+                {
+                  "id": "of-day",
+                  "type": "Text",
+                  "props": {
+                    "value": "Tue"
+                  }
+                },
+                {
+                  "id": "label",
+                  "type": "Text",
+                  "props": {
+                    "value": "early"
+                  }
+                },
+                {
+                  "id": "place",
+                  "type": "Text",
+                  "props": {
+                    "value": 0
+                  }
+                }
+              ]
+            },
+            {
+              "id": "shift-repeat-1",
+              "type": "Container",
+              "children": [
+                {
+                  "id": "of-day",
+                  "type": "Text",
+                  "props": {
+                    "value": "Tue"
+                  }
+                },
+                {
+                  "id": "label",
+                  "type": "Text",
+                  "props": {
+                    "value": "late"
+                  }
+                },
+                {
+                  "id": "place",
+                  "type": "Text",
+                  "props": {
+                    "value": 1
+                  }
+                }
+              ]
+            },
+            {
+              "id": "day-place",
+              "type": "Text",
+              "props": {
+                "value": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

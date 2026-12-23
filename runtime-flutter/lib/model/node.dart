@@ -14,6 +14,11 @@ class UidlVisibility {
   }
 }
 
+/// One node for each row of [dataSource]: the name of a data source, or the rows themselves. The
+/// node and those inside it read the row as `local.<asItem>` and its place as `local.index`.
+///
+/// A document names the row with `itemName`. [asItem] is also read from `as`, and a second name
+/// for the place ([indexKey]) from `index`, the names earlier versions of this runtime used.
 @immutable
 class UidlRepeat {
   final dynamic dataSource;
@@ -29,7 +34,7 @@ class UidlRepeat {
   factory UidlRepeat.fromJson(Map<String, dynamic> json) {
     return UidlRepeat(
       dataSource: json['dataSource'],
-      asItem: json['as'] as String? ?? 'item',
+      asItem: (json['itemName'] ?? json['as']) as String? ?? 'item',
       indexKey: json['index'] as String?,
     );
   }
@@ -44,6 +49,9 @@ class UidlNode {
   final Map<String, dynamic>? style;
   final Map<String, dynamic>? events;
   final List<UidlNode> children;
+
+  /// Whether an instance that has no [children] shows none, in place of those of its definition.
+  final bool emptiesChildren;
   final Map<String, List<UidlNode>>? slots;
   final UidlVisibility? visibility;
   final UidlRepeat? repeat;
@@ -58,6 +66,7 @@ class UidlNode {
     this.style,
     this.events,
     this.children = const [],
+    this.emptiesChildren = false,
     this.slots,
     this.visibility,
     this.repeat,
@@ -115,6 +124,7 @@ class UidlNode {
           ? Map<String, dynamic>.from(json['events'] as Map)
           : null,
       children: parsedChildren,
+      emptiesChildren: rawChildren is List && parsedChildren.isEmpty,
       slots: parsedSlots,
       visibility: json['visibility'] is Map<String, dynamic>
           ? UidlVisibility.fromJson(json['visibility'] as Map<String, dynamic>)

@@ -4,7 +4,8 @@
  *
  * - Compiles every *.schema.json under spec/schema/ and conformance/schema/ (draft 2020-12).
  * - Validates every real shipped document against document.schema.json.
- * - Validates every conformance case against the case schema.
+ * - Validates every conformance case against the case schema, and the document of each render
+ *   case like a shipped one.
  * - Validates every expression against expression.schema.json: the input of each expression and
  *   condition case, and each visibility condition and `$expr` of the shipped documents. A case
  *   marked `malformed` must be rejected.
@@ -91,21 +92,22 @@ const expressionsOf = (doc) =>
 const validateDocument = sherpa.getSchema("https://uidl.dev/schema/v1/document.schema.json");
 const templateDocs = scanJson(join(root, "packages", "templates", "src", "documents"));
 let documentExpressionCount = 0;
-for (const docFile of templateDocs) {
-  const doc = load(docFile);
+/** Validates a document, and the expressions in it, which its schema leaves open. */
+const checkDocument = (doc, name) => {
   if (!validateDocument(doc)) {
-    errors.push(
-      `document invalid ${docFile}:\n  ${validateDocument.errors.map((e) => `${e.instancePath} ${e.message}`).join("\n  ")}`,
-    );
-  } else {
-    console.log(`document ok ${basename(docFile)}`);
+    errors.push(`document invalid ${name}:\n  ${validateDocument.errors.map((e) => `${e.instancePath} ${e.message}`).join("\n  ")}`);
+    return false;
   }
   for (const [at, expression] of expressionsOf(doc)) {
     documentExpressionCount += 1;
     if (!validateExpression(expression)) {
-      errors.push(`expression invalid ${basename(docFile)} ${at}:\n  ${describeErrors(validateExpression)}`);
+      errors.push(`expression invalid ${name} ${at}:\n  ${describeErrors(validateExpression)}`);
     }
   }
+  return true;
+};
+for (const docFile of templateDocs) {
+  if (checkDocument(load(docFile), basename(docFile))) console.log(`document ok ${basename(docFile)}`);
 }
 if (errors.length === 0) {
   console.log(`all ${templateDocs.length} documents validate against document.schema.json`);
@@ -123,6 +125,7 @@ for (const glob of scanJson(join(root, "conformance", "cases"))) {
     continue;
   }
   caseCount += 1;
+  if (data.class === "render") checkDocument(data.input, basename(glob));
   if (data.class !== "expression" && data.class !== "condition") continue;
   caseExpressionCount += 1;
   const accepted = validateExpression(data.input);

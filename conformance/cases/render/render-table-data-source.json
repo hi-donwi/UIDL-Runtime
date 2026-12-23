@@ -1,0 +1,132 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-table-data-source",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-table-data-source",
+    "name": "Rows for a table",
+    "dataSources": {
+      "stock": [
+        {
+          "sku": "A-1",
+          "qty": 4
+        },
+        {
+          "sku": "B-2",
+          "qty": 7
+        }
+      ]
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "by-name",
+          "type": "DataTable",
+          "props": {
+            "columns": [
+              {
+                "key": "sku",
+                "label": "SKU"
+              },
+              {
+                "key": "qty",
+                "label": "Quantity"
+              }
+            ],
+            "dataSource": "stock"
+          }
+        },
+        {
+          "id": "by-binding",
+          "type": "DataTable",
+          "props": {
+            "columns": [
+              {
+                "key": "sku",
+                "label": "SKU"
+              },
+              {
+                "key": "qty",
+                "label": "Quantity"
+              }
+            ],
+            "rows": {
+              "$bind": "data.stock"
+            }
+          }
+        },
+        {
+          "id": "own-rows",
+          "type": "DataTable",
+          "props": {
+            "columns": [
+              {
+                "key": "sku",
+                "label": "SKU"
+              },
+              {
+                "key": "qty",
+                "label": "Quantity"
+              }
+            ],
+            "dataSource": "stock",
+            "rows": []
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "by-name",
+          "type": "DataTable",
+          "props": {
+            "rows": [
+              {
+                "sku": "A-1",
+                "qty": 4
+              },
+              {
+                "sku": "B-2",
+                "qty": 7
+              }
+            ]
+          }
+        },
+        {
+          "id": "by-binding",
+          "type": "DataTable",
+          "props": {
+            "rows": [
+              {
+                "sku": "A-1",
+                "qty": 4
+              },
+              {
+                "sku": "B-2",
+                "qty": 7
+              }
+            ]
+          }
+        },
+        {
+          "id": "own-rows",
+          "type": "DataTable",
+          "props": {
+            "rows": []
+          }
+        }
+      ]
+    }
+  ]
+}

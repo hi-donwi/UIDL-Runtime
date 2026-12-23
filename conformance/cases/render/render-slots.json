@@ -1,0 +1,71 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-slots",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-slots",
+    "name": "The content of a slot",
+    "root": {
+      "id": "root",
+      "type": "Panel",
+      "children": [
+        {
+          "id": "body",
+          "type": "Text",
+          "props": {
+            "value": "body"
+          }
+        }
+      ],
+      "slots": {
+        "footer": [
+          {
+            "id": "save",
+            "type": "Text",
+            "props": {
+              "value": "save"
+            }
+          },
+          {
+            "id": "hidden",
+            "type": "Text",
+            "props": {
+              "value": "hidden"
+            },
+            "visibility": {
+              "condition": {
+                "literal": false
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Panel",
+      "children": [
+        {
+          "id": "body",
+          "type": "Text",
+          "props": {
+            "value": "body"
+          }
+        },
+        {
+          "id": "save",
+          "type": "Text",
+          "props": {
+            "value": "save"
+          }
+        }
+      ]
+    }
+  ]
+}

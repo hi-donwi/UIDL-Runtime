@@ -46,7 +46,7 @@ class MyApp extends StatelessWidget {
       'version': '1.0.0',
       'id': 'profile-screen',
       'name': 'User Profile',
-      'initialState': {'counter': 0},
+      'state': {'counter': 0},
       'root': {
         'id': 'root',
         'type': 'Column',

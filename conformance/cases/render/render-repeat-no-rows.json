@@ -1,0 +1,85 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-repeat-no-rows",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-repeat-no-rows",
+    "name": "No rows, or none yet",
+    "dataSources": {
+      "none": [],
+      "waiting": {
+        "$query": {
+          "collection": "orders"
+        }
+      }
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "empty",
+          "type": "Text",
+          "props": {
+            "value": "a row"
+          },
+          "repeat": {
+            "dataSource": "none"
+          }
+        },
+        {
+          "id": "idle",
+          "type": "Text",
+          "props": {
+            "value": "a row"
+          },
+          "repeat": {
+            "dataSource": "waiting"
+          }
+        },
+        {
+          "id": "total",
+          "type": "Text",
+          "props": {
+            "value": {
+              "$bind": "data.none.0"
+            }
+          }
+        },
+        {
+          "id": "after",
+          "type": "Text",
+          "props": {
+            "value": "after"
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "total",
+          "type": "Text",
+          "props": {
+            "value": null
+          }
+        },
+        {
+          "id": "after",
+          "type": "Text",
+          "props": {
+            "value": "after"
+          }
+        }
+      ]
+    }
+  ]
+}

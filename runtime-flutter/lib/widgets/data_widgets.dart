@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 List<Map<dynamic, dynamic>> mapsOf(dynamic value) {
@@ -11,37 +13,148 @@ Widget buildDataTable({
   required String id,
   required Map<String, dynamic> props,
 }) {
-  final columns = mapsOf(props['columns']);
-  final rows = mapsOf(props['rows']);
-  if (columns.isEmpty) {
-    return Text(
-      props['emptyMessage']?.toString() ?? '',
-      key: ValueKey(id),
+  return UidlDataTable(key: ValueKey(id), props: props);
+}
+
+/// The rows of a table, one page at a time: a table of any length costs what one page does.
+///
+/// `pageSizes` lists the sizes to choose from, the first one to start with, and `-1` for every
+/// row. `paginate: false` shows every row and no controls. The controls appear once the rows
+/// fill the first size.
+class UidlDataTable extends StatefulWidget {
+  final Map<String, dynamic> props;
+
+  const UidlDataTable({super.key, required this.props});
+
+  @override
+  State<UidlDataTable> createState() => _UidlDataTableState();
+}
+
+class _UidlDataTableState extends State<UidlDataTable> {
+  static const _allRows = -1;
+  static const _defaultSizes = [50, 100, 500, _allRows];
+
+  int? _chosenSize;
+  int _page = 0;
+
+  List<int> get _sizes {
+    final given = widget.props['pageSizes'];
+    if (given is! List) return _defaultSizes;
+    final sizes = [
+      for (final size in given)
+        if (size is num && (size >= 1 || size == _allRows)) size.toInt(),
+    ];
+    return sizes.isEmpty ? _defaultSizes : sizes;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final columns = mapsOf(widget.props['columns']);
+    final rows = mapsOf(widget.props['rows']);
+    if (columns.isEmpty || rows.isEmpty) {
+      final message = Text(
+        widget.props['emptyMessage']?.toString() ?? (columns.isEmpty ? '' : 'No entries found'),
+      );
+      if (columns.isEmpty) return message;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [_table(columns, const []), Padding(padding: const EdgeInsets.all(16), child: message)],
+      );
+    }
+
+    final sizes = _sizes;
+    final size = _chosenSize ?? sizes.first;
+    final paginate = widget.props['paginate'] != false && size != _allRows;
+    final count = paginate ? size : rows.length;
+    final pages = (rows.length / count).ceil();
+    // The rows may have become fewer since the page was chosen.
+    final page = math.min(_page, pages - 1);
+    final start = page * count;
+    final end = math.min(start + count, rows.length);
+    final hasControls = widget.props['paginate'] != false && rows.length >= sizes.first && sizes.first != _allRows;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Scrolls where the height is limited, so the controls stay in sight.
+        Flexible(
+          child: SingleChildScrollView(
+            primary: false,
+            child: _table(columns, rows.sublist(start, end)),
+          ),
+        ),
+        if (hasControls) _controls(context, sizes, size, rows.length, page, pages, start, end),
+      ],
     );
   }
-  return SingleChildScrollView(
-    key: ValueKey(id),
-    scrollDirection: Axis.horizontal,
-    child: DataTable(
-      columns: [
-        for (final column in columns)
-          DataColumn(
-            label: Text(
-              column['label']?.toString() ?? column['key']?.toString() ?? '',
+
+  Widget _table(List<Map<dynamic, dynamic>> columns, List<Map<dynamic, dynamic>> rows) {
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: DataTable(
+        columns: [
+          for (final column in columns)
+            DataColumn(
+              label: Text(
+                column['label']?.toString() ?? column['key']?.toString() ?? '',
+              ),
             ),
-          ),
+        ],
+        rows: [
+          for (final row in rows)
+            DataRow(
+              cells: [
+                for (final column in columns) DataCell(Text('${row[column['key']] ?? ''}')),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _controls(
+    BuildContext context,
+    List<int> sizes,
+    int size,
+    int total,
+    int page,
+    int pages,
+    int start,
+    int end,
+  ) {
+    final words = MaterialLocalizations.of(context);
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      children: [
+        for (final choice in sizes)
+          if (total >= (choice == _allRows ? sizes.first : choice))
+            TextButton(
+              onPressed: choice == size
+                  ? null
+                  : () => setState(() {
+                        _chosenSize = choice;
+                        _page = 0;
+                      }),
+              child: Text(choice == _allRows ? 'All' : '$choice'),
+            ),
+        Text('${start + 1} - $end'),
+        IconButton(
+          icon: const Icon(Icons.chevron_left),
+          tooltip: words.previousPageTooltip,
+          onPressed: page > 0 ? () => setState(() => _page = page - 1) : null,
+        ),
+        Text('${page + 1} / $pages'),
+        IconButton(
+          icon: const Icon(Icons.chevron_right),
+          tooltip: words.nextPageTooltip,
+          onPressed: page < pages - 1 ? () => setState(() => _page = page + 1) : null,
+        ),
       ],
-      rows: [
-        for (final row in rows)
-          DataRow(
-            cells: [
-              for (final column in columns)
-                DataCell(Text('${row[column['key']] ?? ''}')),
-            ],
-          ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 Widget buildChart({

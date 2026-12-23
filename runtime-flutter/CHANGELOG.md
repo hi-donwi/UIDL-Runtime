@@ -1,5 +1,15 @@
 ## Unreleased
 
+* **The nodes a document shows** follow the specification (`spec/semantics/rendering.md`), as on the other runtimes: `definitions` with `componentId`, `slots`, `repeat.itemName` with the row under `local`, the document's `state`, and the rows of a node's `dataSource`. The earlier names (`initialState`, `components`, `repeat.as`, `repeat.index`, the row outside of `local`) are still read.
+* **Changed ids**: an item of a repeat has the id `<id>-repeat-<index>`. It was `<id>_<index>`. A test that finds an item by its `ValueKey` needs the new one.
+* **Changed layout**: a `Row`, `Column`, `Wrap`, `Stack`, `ListView` or `GridView` lays out the items of a repeat beside its other children. They were in a column of their own, also inside a row, and a repeated `Positioned` in a `Stack` failed. A hidden node leaves no empty box, so it takes no `spacing`.
+* **Changed conditions**: an empty list or object counts as true, and `NaN` as false, as `expressions.md` says.
+* **DataTable** shows one page at a time (`paginate`, `pageSizes`), and says so when it has no rows. It built every row. A table with fewer rows than the first page size, 50 by default, has no controls.
+* **A new document is shown**: `UidlRenderer` takes a new document, `context`, session, route, data and handlers. It kept what it was first given. The same document, also as an equal copy, keeps its state; another `id` or other initial state starts over.
+* **State stays with its widget** when a node before it appears or disappears.
+* **The document is not written to**: a `setState` to a nested path changed the maps of the document itself, and failed for a constant one.
+* **`renderNodes`** gives the nodes a document shows as a tree of `RenderedNode`, without building widgets.
+* **`maxRenderedNodes`** on `UidlRenderer`: a document that shows more nodes, 100,000 by default, throws `RENDER` when it is built.
 * **Card and Chip**: `Card` renders a Material card with a padding and a corner radius of 12 by default, and an ink response when the node handles `onClick`. `Chip` renders an `ActionChip` whose `onClick` carries its `value`, or its label. Both are native to Flutter: the React runtime has no `Card` or `Chip`.
 * **Container**: `width`, `height`, `borderRadius`, `borderColor` and `borderWidth`, and an ink response for `onClick`.
 * **Button**: the `outline`, `text` and `tonal` variants; children in place of the label; `onClick` carries the `payload` or `value` prop.

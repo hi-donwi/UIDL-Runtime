@@ -18,7 +18,7 @@ conformance/
     action-exec/  ← document setState is executed; expected is {ok, state, code?}
     error/        ← input that must fail, mapped to an error code (document validation and the
                     version guard are active; unknown-action is active via ActionInterpreter.run)
-    render/       ← renderUIDocument() must produce a valid element from the document
+    render/       ← the nodes a document shows: ids, types, order and props (rendering.md)
     data/         ← createRenderContext() resolves the dataSource entry (inline array → as-is;
                     unstarted $query → [])
     theme/        ← the theme engine resolves a token reference (braced ref → CSS custom
@@ -39,7 +39,8 @@ conformance/
   validates the 25 real shipped documents against `document.schema.json`, validates
   every conformance case against the case schema, checks every expression against
   `expression.schema.json` (each visibility condition and `$expr` of those documents,
-  and the input of each expression and condition case), and validates every theme under
+  and the input of each expression and condition case) and the document of each render
+  case, and validates every theme under
   `themes/` against `theme.schema.json`.
 - `npx vitest run packages/core/src/theme`: guards that `themes/*.json` still mirrors
   the TypeScript presets; regenerate deliberately with `pnpm export:themes` after
@@ -75,8 +76,11 @@ conformance/
 - `data`-class active cases take `input: {key, config}` and assert `createRenderContext`
   resolves the dataSource to `expected` (inline array → as-is; a `$query` that has never
   started → `[]`).
-- `render`-class active cases take a full UIDLDocument as `input` and assert
-  `renderUIDocument` produces a valid element (`expected: true`).
+- `render`-class active cases take a full UIDLDocument as `input`. `expected` lists exactly the
+  nodes that are shown, in their order: `id`, `type`, the `props` the case is about (a prop it does
+  not name is not compared, and `null` stands for a prop without a value) and `children`, which are
+  the children and then the content of the slots, left out when there are none. `true` asks only
+  that the document renders.
 - A planned case is committed to the `cases/` tree with `"status": "planned"` so its
   expected shape is visible before the harness covers it. The harness skips planned
   cases.

@@ -11,6 +11,13 @@ data class UidlVisibility(
     }
 }
 
+/**
+ * One node for each row of [dataSource]: the name of a data source, or the rows themselves. The
+ * node and those inside it read the row as `local.<asItem>` and its place as `local.index`.
+ *
+ * A document names the row with `itemName`. [asItem] is also read from `as`, and a second name
+ * for the place ([indexKey]) from `index`, the names earlier versions of this runtime used.
+ */
 data class UidlRepeat(
     val dataSource: Any?,
     val asItem: String = "item",
@@ -21,7 +28,7 @@ data class UidlRepeat(
         fun fromMap(map: Map<String, Any?>): UidlRepeat {
             return UidlRepeat(
                 dataSource = map["dataSource"],
-                asItem = (map["as"] as? String) ?: "item",
+                asItem = ((map["itemName"] ?: map["as"]) as? String) ?: "item",
                 indexKey = map["index"] as? String
             )
         }
@@ -40,7 +47,9 @@ data class UidlNode(
     val visibility: UidlVisibility? = null,
     val repeat: UidlRepeat? = null,
     val themeRef: String? = null,
-    val testId: String? = null
+    val testId: String? = null,
+    /** Whether an instance shows its own children, even none, in place of those of its definition. */
+    val replacesChildren: Boolean = children.isNotEmpty()
 ) {
     companion object {
         @Suppress("UNCHECKED_CAST")
@@ -78,7 +87,8 @@ data class UidlNode(
                 visibility = parsedVisibility,
                 repeat = parsedRepeat,
                 themeRef = map["themeRef"] as? String,
-                testId = map["testId"] as? String
+                testId = map["testId"] as? String,
+                replacesChildren = rawChildren != null
             )
         }
     }

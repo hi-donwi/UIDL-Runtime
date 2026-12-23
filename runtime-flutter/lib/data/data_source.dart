@@ -28,6 +28,8 @@ class DataSourceRunner {
           'error': null,
         };
       } else if (config is Map && config.containsKey(r'$query')) {
+        // No rows until the query has run, which is an empty list and never a missing value.
+        data.putIfAbsent(name, () => <dynamic>[]);
         dollarData[name] = {
           'status': 'idle',
           'rows': [],
@@ -43,14 +45,10 @@ class DataSourceRunner {
       return dataSource;
     }
     if (dataSource is String) {
+      final data = scope['data'];
+      if (data is Map && data[dataSource] is List) return data[dataSource];
       final bound = resolvePath(dataSource, scope);
       if (bound is List) return bound;
-      if (scope.containsKey('data') && scope['data'] is Map) {
-        final dataMap = scope['data'] as Map;
-        if (dataMap.containsKey(dataSource) && dataMap[dataSource] is List) {
-          return dataMap[dataSource];
-        }
-      }
     }
     if (dataSource is Map && dataSource.containsKey(r'$bind')) {
       final bound = resolveBinding(dataSource, scope);

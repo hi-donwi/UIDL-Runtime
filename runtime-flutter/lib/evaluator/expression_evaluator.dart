@@ -7,14 +7,16 @@ class ExpressionEvaluator {
   }
 
   static bool evaluateCondition(dynamic expr, Map<String, dynamic> scope) {
-    final result = evaluate(expr, scope);
-    if (result == null) return false;
-    if (result is bool) return result;
-    if (result is num) return result != 0;
-    if (result is String) return result.isNotEmpty;
-    if (result is List) return result.isNotEmpty;
-    if (result is Map) return result.isNotEmpty;
-    return false;
+    return _isTrue(evaluate(expr, scope));
+  }
+
+  /// `Boolean(value)` of `expressions.md`: a list and an object count as true, empty or not.
+  static bool _isTrue(dynamic value) {
+    if (value == null) return false;
+    if (value is bool) return value;
+    if (value is num) return value != 0 && !value.isNaN;
+    if (value is String) return value.isNotEmpty;
+    return true;
   }
 
   static dynamic _evaluateDepth(dynamic node, Map<String, dynamic> scope, int depth) {
@@ -95,9 +97,9 @@ class ExpressionEvaluator {
       final operands = map['and'];
       if (operands is List && operands.length >= 2) {
         final left = _evaluateDepth(operands[0], scope, depth + 1);
-        if (!evaluateCondition(left, scope)) return false;
+        if (!_isTrue(left)) return false;
         final right = _evaluateDepth(operands[1], scope, depth + 1);
-        return evaluateCondition(right, scope);
+        return _isTrue(right);
       }
       return false;
     }
@@ -106,23 +108,23 @@ class ExpressionEvaluator {
       final operands = map['or'];
       if (operands is List && operands.length >= 2) {
         final left = _evaluateDepth(operands[0], scope, depth + 1);
-        if (evaluateCondition(left, scope)) return true;
+        if (_isTrue(left)) return true;
         final right = _evaluateDepth(operands[1], scope, depth + 1);
-        return evaluateCondition(right, scope);
+        return _isTrue(right);
       }
       return false;
     }
 
     if (map.containsKey('not')) {
       final operand = map['not'];
-      return !evaluateCondition(_evaluateDepth(operand, scope, depth + 1), scope);
+      return !_isTrue(_evaluateDepth(operand, scope, depth + 1));
     }
 
     if (map.containsKey('if')) {
       final operands = map['if'];
       if (operands is List && operands.length >= 3) {
         final cond = _evaluateDepth(operands[0], scope, depth + 1);
-        return evaluateCondition(cond, scope)
+        return _isTrue(cond)
             ? _evaluateDepth(operands[1], scope, depth + 1)
             : _evaluateDepth(operands[2], scope, depth + 1);
       }
@@ -170,19 +172,19 @@ class ExpressionEvaluator {
 
       case 'and':
         final left = evalOperand(node['left']);
-        if (!evaluateCondition(left, scope)) return false;
+        if (!_isTrue(left)) return false;
         final right = evalOperand(node['right']);
-        return evaluateCondition(right, scope);
+        return _isTrue(right);
 
       case 'or':
         final left = evalOperand(node['left']);
-        if (evaluateCondition(left, scope)) return true;
+        if (_isTrue(left)) return true;
         final right = evalOperand(node['right']);
-        return evaluateCondition(right, scope);
+        return _isTrue(right);
 
       case 'not':
         final operand = node.containsKey('v') ? node['v'] : node['right'] ?? node['left'];
-        return !evaluateCondition(evalOperand(operand), scope);
+        return !_isTrue(evalOperand(operand));
 
       case 'add':
         return _arithmetic(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a + b);
@@ -210,7 +212,7 @@ class ExpressionEvaluator {
       case 'if':
       case 'ternary':
         final test = evalOperand(node.containsKey('test') ? node['test'] : node['condition']);
-        return evaluateCondition(test, scope)
+        return _isTrue(test)
             ? evalOperand(node['then'])
             : evalOperand(node['else']);
 
