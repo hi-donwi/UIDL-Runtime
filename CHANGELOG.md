@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format follows
   repeats, slots, ids, props and limits. Thirteen shared cases list the nodes, and every runtime runs
   them (ADR-0027).
 - Shared cases for every operator and aggregate of the expression grammar, for the values that read as
-  a number, and for binding paths. There are 127 shared cases now.
+  a number, and for binding paths. There are 129 shared cases now.
 
 ### Changed
 
@@ -40,6 +40,20 @@ All notable changes to this project are documented here. The format follows
   had the aggregates `sum`, `avg` and `count`, told a missing value from `null`, or read `true`, `null` or
   empty text as a number. Android allowed a nesting of 32 instead of 64 and gave `false` for a comparison
   without a number, where the specification says `null`. A `setState` that writes an object wrote `null`.
+- `runtime-android` runs every action of the specification. `mutate`, `command`, `download`, `query` and
+  `api` reach the host through one handler, `onRequest`, which may answer later. `statusPath`,
+  `errorPath`, `fieldErrorsPath`, `resultPath`, `onSuccess` and `onError` work, `showDialog` and
+  `validate` have handlers, and a request without a handler is refused. `mutate` and `command` read keys
+  the schema does not have, `query`, `api`, `showDialog` and `validate` did nothing, and a
+  `UidlDocumentSession` gave its host no way to set a handler: it does now, as `session.actions`.
+  `session.loadSources()` asks for the rows of the `$query` sources.
+- A `setState` into an item of a list (`rows.1.done`) keeps the list on `runtime-android` and
+  `runtime-flutter`. Both replaced the whole list with an object that held only the new value. A key that
+  is no place in the list is refused with `INVALID_STATE`, as in `runtime-rust`.
+- An action on `runtime-android` changes only the state of its session. A `setState` to a nested path
+  changed the document itself, so the next session of the same document started with the value.
+- `runtime-android` and `runtime-flutter` leave a key out of a `payload` when its binding leads to nothing,
+  as the React and Rust runtimes do. They sent `null`, which a host can take for a value to write.
 - An arithmetic operator or an aggregate whose result is too large for a number gives `null`, as a
   division by zero does. It gave `Infinity`, which JSON cannot hold.
 - What a document renders has a limit. `maxNodeCount` counts the nodes a document holds, and a document

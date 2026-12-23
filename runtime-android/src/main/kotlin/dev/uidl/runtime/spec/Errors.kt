@@ -13,6 +13,7 @@ object UidlErrorCodes {
     const val EVALUATION_ERROR = "EVALUATION_ERROR"
     const val BINDING_ERROR = "BINDING_ERROR"
     const val RENDER = "RENDER"
+    const val RUNTIME = "RUNTIME"
     const val COMPLEXITY_EXCEEDED = "COMPLEXITY_EXCEEDED"
 }
 

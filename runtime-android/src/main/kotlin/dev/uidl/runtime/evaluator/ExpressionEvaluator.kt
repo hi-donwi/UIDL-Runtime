@@ -25,7 +25,8 @@ object ExpressionEvaluator {
         private fun readResolve(): Any = TooDeep
     }
 
-    private fun resolve(expr: Any?, scope: Map<String, Any?>): Any? {
+    /** As [evaluate], with [Missing] for an expression that leads to nothing. */
+    internal fun resolve(expr: Any?, scope: Map<String, Any?>): Any? {
         return try {
             evaluateAt(expr, scope, 0)
         } catch (_: TooDeep) {

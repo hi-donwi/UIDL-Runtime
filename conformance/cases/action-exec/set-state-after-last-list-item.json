@@ -1,0 +1,10 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-after-last-list-item",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": { "setState": { "path": "tags.2", "value": "c" } },
+  "context": { "state": { "tags": ["a", "b"] } },
+  "expected": { "ok": true, "state": { "tags": ["a", "b", "c"] } }
+}

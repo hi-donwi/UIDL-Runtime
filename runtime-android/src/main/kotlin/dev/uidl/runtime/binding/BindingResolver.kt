@@ -1,6 +1,8 @@
 package dev.uidl.runtime.binding
 
 import dev.uidl.runtime.evaluator.Missing
+import dev.uidl.runtime.spec.UidlErrorCodes
+import dev.uidl.runtime.spec.UidlException
 
 object BindingResolver {
     val renderScopePrefixes: List<String> = listOf("local", "state", "session", "route", "data", "event")
@@ -45,25 +47,39 @@ object BindingResolver {
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
+    /**
+     * Writes [value] into [obj] at [path]. The objects and the lists on the way are copied and never
+     * written to, so a document keeps the state it was written with (ADR-0016). A list has a place for
+     * each of its items and for one after the last; any other key in a list is refused with
+     * `INVALID_STATE`, before anything is written.
+     */
     fun setByPath(obj: MutableMap<String, Any?>, path: String, value: Any?) {
-        val keys = path.split('.').toMutableList()
-        if (keys.isEmpty()) return
-
-        val lastKey = keys.removeAt(keys.size - 1)
-        var current: MutableMap<String, Any?> = obj
-
-        for (key in keys) {
-            val next = current[key]
-            if (next !is MutableMap<*, *>) {
-                val newMap = mutableMapOf<String, Any?>()
-                current[key] = newMap
-                current = newMap
-            } else {
-                current = next as MutableMap<String, Any?>
+        val keys = path.split('.')
+        val containers = mutableListOf<Any?>()
+        var under: Any? = obj[keys.first()]
+        for (key in keys.drop(1)) {
+            val next = child(under, key)
+            if (under is List<*> && next === Missing && key != under.size.toString()) {
+                throw UidlException(
+                    code = UidlErrorCodes.INVALID_STATE,
+                    message = "State path \"$path\" is refused: a list of ${under.size} items has no place \"$key\"."
+                )
             }
+            containers.add(under)
+            under = next
         }
-        current[lastKey] = value
+        var written = value
+        for (index in containers.indices.reversed()) {
+            written = withEntry(containers[index], keys[index + 1], written)
+        }
+        obj[keys.first()] = written
+    }
+
+    /** A copy of [container] that holds [value] under [key]. What is no container becomes an object. */
+    private fun withEntry(container: Any?, key: String, value: Any?): Any? {
+        if (container !is List<*>) return (container as? Map<*, *>).orEmpty() + (key to value)
+        val position = key.toInt()
+        return if (position == container.size) container + value else container.toMutableList().also { it[position] = value }
     }
 
     /**
