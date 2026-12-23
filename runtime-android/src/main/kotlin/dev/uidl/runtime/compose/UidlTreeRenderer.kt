@@ -1,7 +1,7 @@
 package dev.uidl.runtime.compose
 
 import dev.uidl.runtime.actions.ActionDispatcher
-import dev.uidl.runtime.evaluator.ExpressionEvaluator
+import dev.uidl.runtime.data.DataSources
 import dev.uidl.runtime.model.UidlDocument
 import dev.uidl.runtime.model.UidlNode
 import dev.uidl.runtime.spec.UidlErrorCodes
@@ -21,24 +21,54 @@ data class UidlRenderedNode(
 /**
  * Stateful view of one document: render the tree, then dispatch node events
  * (for example Button `onClick`) through [ActionDispatcher].
+ *
+ * The host gives the rows it has already loaded in [data], and hands over later ones with
+ * [setRows]. The arrays a document declares are there from the start.
+ *
+ * Unless the host sets [onFailure], a node that cannot be rendered fails the whole render.
  */
-class UidlDocumentSession(private val document: UidlDocument) {
+class UidlDocumentSession(
+    private val document: UidlDocument,
+    data: Map<String, List<*>> = emptyMap(),
+    session: Map<String, Any?> = emptyMap(),
+    route: Map<String, Any?> = emptyMap(),
+    private val registry: UidlComponentRegistry<UidlRenderedNode> = UidlTreeRenderer.defaultRegistry(),
+    private val onFailure: ((UidlRenderFailure) -> Unit)? = null
+) {
     private val state: MutableMap<String, Any?> = document.initialState.toMutableMap()
-    private val scope: MutableMap<String, Any?> = mutableMapOf(
+    private val rows: MutableMap<String, Any?> = DataSources.initial(document, state)
+    private val scope: Map<String, Any?> = mapOf(
         "state" to state,
-        "data" to mutableMapOf<String, Any?>(),
-        "session" to mutableMapOf<String, Any?>(),
-        "route" to mutableMapOf<String, Any?>()
+        "data" to rows,
+        "session" to session,
+        "route" to route
     )
     private val dispatcher = ActionDispatcher(state, scope)
 
+    /** The events of the nodes the last render showed, by id. */
+    private var shownEvents: Map<String, Map<String, Any?>> = emptyMap()
+
+    init {
+        data.forEach { (name, given) -> setRows(name, given) }
+    }
+
     fun render(): UidlRenderedNode {
-        val context = UidlRenderContext(
+        val base = UidlRenderContext(
             state = state,
             scope = scope,
             onEvent = { nodeId, eventName, payload -> dispatch(nodeId, eventName, payload) }
         )
-        return UidlTreeRenderer.render(document, context = context)
+        val position = UidlRenderPosition(document.components)
+        val context = if (onFailure == null) base else base.copy(onFailure = onFailure)
+        val tree = UidlTreeRenderer.renderNode(document.root, context.copy(position = position), registry)
+        shownEvents = position.events
+        return tree
+    }
+
+    /** Gives the data source [name] the rows the host has loaded. The next render shows them. */
+    fun setRows(name: String, rows: List<*>) {
+        this.rows[name] = rows
+        DataSources.note(state, name, rows)
     }
 
     fun click(nodeId: String) {
@@ -50,19 +80,18 @@ class UidlDocumentSession(private val document: UidlDocument) {
     }
 
     private fun dispatch(nodeId: String, eventName: String, payload: Any?) {
-        val node = findNode(document.root, nodeId)
-            ?: throw IllegalArgumentException("No node with id '$nodeId'")
-        val action = node.events?.get(eventName)
+        // The id of an item of a repeat, and of a node of a definition, is known once it is shown.
+        val events = shownEvents[nodeId]
+            ?: (findNode(document.root, nodeId) ?: throw IllegalArgumentException("No node with id '$nodeId'")).events
+        val action = events?.get(eventName)
             ?: throw IllegalArgumentException("Node '$nodeId' has no '$eventName' handler")
         dispatcher.execute(action, payload)
     }
 
     private fun findNode(node: UidlNode, id: String): UidlNode? {
         if (node.id == id) return node
-        for (child in node.children) {
-            findNode(child, id)?.let { return it }
-        }
-        return null
+        val inside = node.children.asSequence() + node.slots.orEmpty().values.asSequence().flatten()
+        return inside.firstNotNullOfOrNull { findNode(it, id) }
     }
 }
 
@@ -93,7 +122,7 @@ object UidlTreeRenderer {
                     id = node.id,
                     type = type,
                     props = node.props,
-                    children = node.children.map { child -> renderNode(child, context, registry) }
+                    children = renderChildren(node, context, registry)
                 )
             }
         }
@@ -121,15 +150,17 @@ object UidlTreeRenderer {
         registry.register("DataTable") { node, _ ->
             val columns = mapsOf(node.props["columns"])
             val rows = mapsOf(node.props["rows"])
-            val texts = mutableListOf<UidlRenderedNode>()
-            columns.forEachIndexed { i, column ->
-                val label = column["label"]?.toString() ?: column["key"]?.toString() ?: ""
-                texts.add(text("${node.id}-col-$i", label))
-            }
-            rows.forEachIndexed { r, row ->
-                columns.forEachIndexed { c, column ->
-                    val key = column["key"]
-                    texts.add(text("${node.id}-cell-$r-$c", "${row[key] ?: ""}"))
+            // A cell is made when it is read, so a long table costs no more than what is shown of it.
+            val texts = object : AbstractList<UidlRenderedNode>() {
+                override val size = columns.size * (rows.size + 1)
+
+                override fun get(index: Int): UidlRenderedNode {
+                    if (index !in indices) throw IndexOutOfBoundsException("No text $index in a table of $size")
+                    val c = index % columns.size
+                    val r = index / columns.size - 1
+                    val key = columns[c]["key"]
+                    if (r < 0) return text("${node.id}-col-$c", (columns[c]["label"] ?: key)?.toString() ?: "")
+                    return text("${node.id}-cell-$r-$c", "${rows[r][key] ?: ""}")
                 }
             }
             UidlRenderedNode(id = node.id, type = "DataTable", props = node.props, children = texts)
@@ -159,7 +190,7 @@ object UidlTreeRenderer {
             node.props["content"]?.toString()?.takeIf { it.isNotEmpty() }?.let {
                 texts.add(text("${node.id}-content", it))
             }
-            texts.addAll(node.children.map { child -> renderNode(child, context, registry) })
+            texts.addAll(renderChildren(node, context, registry))
             UidlRenderedNode(id = node.id, type = "Dialog", props = node.props, children = texts)
         }
 
@@ -210,41 +241,113 @@ object UidlTreeRenderer {
         registry.register("Drawer") { node, context ->
             val title = node.props["title"]?.toString() ?: "Drawer"
             val texts = mutableListOf(text("${node.id}-title", title))
-            texts.addAll(node.children.map { child -> renderNode(child, context, registry) })
+            texts.addAll(renderChildren(node, context, registry))
             UidlRenderedNode(id = node.id, type = "Drawer", props = node.props, children = texts)
         }
 
         return registry
     }
 
+    /**
+     * Renders [document]. A root that shows no node or several, because it is hidden or
+     * repeated, gives a `Container` with its id that holds them.
+     */
     fun render(
         document: UidlDocument,
         registry: UidlComponentRegistry<UidlRenderedNode> = defaultRegistry(),
         context: UidlRenderContext? = null
     ): UidlRenderedNode {
-        val ctx = context ?: UidlRenderContext(
-            state = document.initialState,
-            scope = mapOf("state" to document.initialState),
-            onEvent = { _, _, _ -> }
-        )
-        return renderNode(document.root, ctx, registry)
+        val position = UidlRenderPosition(document.components)
+        return renderNode(document.root, (context ?: contextOf(document)).copy(position = position), registry)
     }
 
+    private fun contextOf(document: UidlDocument): UidlRenderContext {
+        val state = document.initialState.toMutableMap()
+        val data = DataSources.initial(document, state)
+        return UidlRenderContext(
+            state = state,
+            scope = mapOf("state" to state, "data" to data),
+            onEvent = { _, _, _ -> }
+        )
+    }
+
+    /** Renders [node] as one node: itself, or a `Container` around what it shows instead. */
     fun renderNode(
         node: UidlNode,
         context: UidlRenderContext,
         registry: UidlComponentRegistry<UidlRenderedNode>
     ): UidlRenderedNode {
-        val renderer = registry.get(node.type)
-            ?: throw UidlException(
-                code = UidlErrorCodes.UNKNOWN_COMPONENT,
-                message = "No renderer registered for node type '${node.type}'"
-            )
-        val resolved = node.copy(
-            props = node.props.mapValues { (_, value) ->
-                ExpressionEvaluator.evaluate(value, context.scope)
+        val nodes = renderNodes(node, context, registry)
+        return nodes.singleOrNull() ?: UidlRenderedNode(id = node.id, type = "Container", children = nodes)
+    }
+
+    /** Renders what is inside [node]: its children, then the content of its slots. */
+    fun renderChildren(
+        node: UidlNode,
+        context: UidlRenderContext,
+        registry: UidlComponentRegistry<UidlRenderedNode>
+    ): List<UidlRenderedNode> {
+        val inside = node.children + node.slots.orEmpty().values.flatten()
+        return inside.flatMap { renderNodes(it, context, registry) }
+    }
+
+    /**
+     * Renders what [node] shows: one node, none when it is hidden or left out, or one for each
+     * row of its repeat. A definition is expanded, and bindings are resolved.
+     */
+    fun renderNodes(
+        node: UidlNode,
+        context: UidlRenderContext,
+        registry: UidlComponentRegistry<UidlRenderedNode>
+    ): List<UidlRenderedNode> {
+        var position = (context.position ?: UidlRenderPosition()).of(node)
+        position.visit(context.maxRenderedNodes)
+
+        fun leaveOut(code: String, message: String): List<UidlRenderedNode> {
+            context.onFailure(UidlRenderFailure(node.id, code, message))
+            return emptyList()
+        }
+
+        var shown = node
+        val component = node.componentId
+        if (!component.isNullOrEmpty()) {
+            if (position.isInside(component)) {
+                return leaveOut(UidlErrorCodes.DOCUMENT_VALIDATION, "The definition '$component' contains itself")
             }
-        )
-        return renderer.render(resolved, context)
+            val definition = position.definition(component)
+                ?: return leaveOut(UidlErrorCodes.UNSUPPORTED_COMPONENT, "The document has no definition '$component'")
+            shown = NodeRules.instantiate(node, definition)
+            position = position.within(component, node)
+        }
+
+        val renderer = registry.get(shown.type)
+            ?: return leaveOut(
+                UidlErrorCodes.UNSUPPORTED_COMPONENT,
+                "No renderer registered for node type '${shown.type}'"
+            )
+        if (!NodeRules.isVisible(shown, context.scope)) return emptyList()
+
+        fun draw(node: UidlNode, scope: Map<String, Any?>, given: Map<String, Any?>): UidlRenderedNode {
+            position.noteEvents(node)
+            val resolved = node.copy(props = NodeRules.propsOf(node, scope) + given)
+            return renderer.render(resolved, context.copy(scope = scope, position = position.below()))
+        }
+
+        val repeat = shown.repeat
+        val rows = repeat?.let { NodeRules.rowsOf(it, context.scope) }
+        if (repeat == null || rows == null) return listOf(draw(shown, context.scope, emptyMap()))
+
+        return rows.mapIndexedNotNull { index, row ->
+            if (index > 0) position.visit(context.maxRenderedNodes)
+            val scope = NodeRules.scopeOf(repeat, row, index, context.scope)
+            if (!NodeRules.isVisible(shown, scope)) return@mapIndexedNotNull null
+            // A row is data: what looks like a binding in it is not resolved.
+            val item = shown.copy(
+                id = "${node.id}-repeat-$index",
+                props = shown.props - repeat.asItem,
+                repeat = null
+            )
+            draw(item, scope, mapOf(repeat.asItem to row))
+        }
     }
 }

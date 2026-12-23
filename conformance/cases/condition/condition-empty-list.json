@@ -1,0 +1,16 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "condition-empty-list",
+  "class": "condition",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "path": "state.rows"
+  },
+  "context": {
+    "state": {
+      "rows": []
+    }
+  },
+  "expected": true
+}

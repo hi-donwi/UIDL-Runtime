@@ -9,16 +9,24 @@ All notable changes to this project are documented here. The format follows
 ### Added
 
 - `runtime-rust`, a runtime for Rust programs. It resolves a document to a tree of widgets and runs
-  its actions, for any user interface toolkit and any async runtime or none, and passes the 66 shared
+  its actions, for any user interface toolkit and any async runtime or none, and passes the shared
   conformance cases (ADR-0025). It is not on crates.io yet.
 - `maxRenderedNodeCount`, for `UIDocumentRenderer`, `renderUIDocument` and `validateUidlSemantic`: how
   many nodes a document may render, with its definitions expanded and its repeated nodes counted once
   per item. The default is 100,000, as in `runtime-rust`. A document over it is not rendered: the
   fallback takes its place, `onError` is told with the code `RENDER`, and `renderUIDocument` throws. The
   validator reports `NODE_COUNT_EXCEEDED`. A host that renders more sets a higher one (ADR-0026).
+- `spec/semantics/rendering.md`, which says which nodes a document shows: visibility, definitions,
+  repeats, slots, ids, props and limits. Thirteen shared cases list the nodes, and every runtime runs
+  them. There are 81 shared cases now (ADR-0027).
 
 ### Fixed
 
+- `runtime-android` and `runtime-flutter` show the nodes the React and Rust runtimes show. Android showed
+  hidden nodes, drew a repeated node once and knew no definitions or slots. Flutter had no definitions or
+  slots and read neither `state` nor `repeat.itemName`. Both gave a table no rows of its `dataSource`, and
+  took an empty list for false in a condition (ADR-0027). `runtime-flutter/CHANGELOG.md` has the details
+  for Flutter hosts.
 - What a document renders has a limit. `maxNodeCount` counts the nodes a document holds, and a document
   of 2 KB whose definitions hold one another, or whose repeated nodes are inside one another, could
   render millions of them.

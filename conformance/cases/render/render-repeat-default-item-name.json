@@ -1,0 +1,56 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-repeat-default-item-name",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-repeat-default-item-name",
+    "name": "Rows written in the node",
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "tag",
+          "type": "Text",
+          "props": {
+            "value": {
+              "$bind": "local.item"
+            }
+          },
+          "repeat": {
+            "dataSource": [
+              "new",
+              "sale"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "tag-repeat-0",
+          "type": "Text",
+          "props": {
+            "value": "new"
+          }
+        },
+        {
+          "id": "tag-repeat-1",
+          "type": "Text",
+          "props": {
+            "value": "sale"
+          }
+        }
+      ]
+    }
+  ]
+}

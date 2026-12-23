@@ -38,7 +38,7 @@ class ExpressionEvaluatorTest {
         assertThat(ExpressionEvaluator.evaluateCondition("non-empty", scope)).isTrue()
         assertThat(ExpressionEvaluator.evaluateCondition("", scope)).isFalse()
         assertThat(ExpressionEvaluator.evaluateCondition(listOf("a"), scope)).isTrue()
-        assertThat(ExpressionEvaluator.evaluateCondition(emptyList<Any>(), scope)).isFalse()
+        assertThat(ExpressionEvaluator.evaluateCondition(emptyList<Any>(), scope)).isTrue()
     }
 
     @Test

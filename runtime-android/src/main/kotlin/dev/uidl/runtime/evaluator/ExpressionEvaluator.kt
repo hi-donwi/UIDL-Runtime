@@ -10,14 +10,17 @@ object ExpressionEvaluator {
     }
 
     fun evaluateCondition(expr: Any?, scope: Map<String, Any?>): Boolean {
-        val result = evaluate(expr, scope) ?: return false
-        return when (result) {
-            is Boolean -> result
-            is Number -> result.toDouble() != 0.0 && !result.toDouble().isNaN()
-            is String -> result.isNotEmpty()
-            is Collection<*> -> result.isNotEmpty()
-            is Map<*, *> -> result.isNotEmpty()
-            else -> false
+        return isTrue(evaluate(expr, scope))
+    }
+
+    /** `Boolean(value)` of `expressions.md`: a list and an object count as true, empty or not. */
+    private fun isTrue(value: Any?): Boolean {
+        return when (value) {
+            null -> false
+            is Boolean -> value
+            is Number -> value.toDouble() != 0.0 && !value.toDouble().isNaN()
+            is String -> value.isNotEmpty()
+            else -> true
         }
     }
 
@@ -98,9 +101,9 @@ object ExpressionEvaluator {
             val operands = map["and"] as? List<*>
             if (operands != null && operands.size >= 2) {
                 val left = evaluateDepth(operands[0], scope, depth + 1)
-                if (!evaluateCondition(left, scope)) return false
+                if (!isTrue(left)) return false
                 val right = evaluateDepth(operands[1], scope, depth + 1)
-                return evaluateCondition(right, scope)
+                return isTrue(right)
             }
             return false
         }
@@ -109,23 +112,23 @@ object ExpressionEvaluator {
             val operands = map["or"] as? List<*>
             if (operands != null && operands.size >= 2) {
                 val left = evaluateDepth(operands[0], scope, depth + 1)
-                if (evaluateCondition(left, scope)) return true
+                if (isTrue(left)) return true
                 val right = evaluateDepth(operands[1], scope, depth + 1)
-                return evaluateCondition(right, scope)
+                return isTrue(right)
             }
             return false
         }
 
         if (map.containsKey("not")) {
             val operand = map["not"]
-            return !evaluateCondition(evaluateDepth(operand, scope, depth + 1), scope)
+            return !isTrue(evaluateDepth(operand, scope, depth + 1))
         }
 
         if (map.containsKey("if")) {
             val operands = map["if"] as? List<*>
             if (operands != null && operands.size >= 3) {
                 val cond = evaluateDepth(operands[0], scope, depth + 1)
-                return if (evaluateCondition(cond, scope)) {
+                return if (isTrue(cond)) {
                     evaluateDepth(operands[1], scope, depth + 1)
                 } else {
                     evaluateDepth(operands[2], scope, depth + 1)
@@ -161,19 +164,19 @@ object ExpressionEvaluator {
             "lte" -> numericCompare(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a <= b }
             "and" -> {
                 val left = evalOperand(node["left"])
-                if (!evaluateCondition(left, scope)) return false
+                if (!isTrue(left)) return false
                 val right = evalOperand(node["right"])
-                evaluateCondition(right, scope)
+                isTrue(right)
             }
             "or" -> {
                 val left = evalOperand(node["left"])
-                if (evaluateCondition(left, scope)) return true
+                if (isTrue(left)) return true
                 val right = evalOperand(node["right"])
-                evaluateCondition(right, scope)
+                isTrue(right)
             }
             "not" -> {
                 val operand = if (node.containsKey("v")) node["v"] else (node["right"] ?: node["left"])
-                !evaluateCondition(evalOperand(operand), scope)
+                !isTrue(evalOperand(operand))
             }
             "add" -> arithmetic(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a + b }
             "subtract" -> arithmetic(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a - b }
@@ -194,7 +197,7 @@ object ExpressionEvaluator {
             }
             "if", "ternary" -> {
                 val test = evalOperand(if (node.containsKey("test")) node["test"] else node["condition"])
-                if (evaluateCondition(test, scope)) {
+                if (isTrue(test)) {
                     evalOperand(node["then"])
                 } else {
                     evalOperand(node["else"])

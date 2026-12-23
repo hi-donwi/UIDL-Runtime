@@ -4,6 +4,8 @@ import com.fasterxml.jackson.module.kotlin.jacksonObjectMapper
 import com.fasterxml.jackson.module.kotlin.readValue
 import dev.uidl.runtime.actions.ActionDispatcher
 import dev.uidl.runtime.binding.BindingResolver
+import dev.uidl.runtime.compose.UidlComponentRegistry
+import dev.uidl.runtime.compose.UidlRenderedNode
 import dev.uidl.runtime.compose.UidlTreeRenderer
 import dev.uidl.runtime.evaluator.ExpressionEvaluator
 import dev.uidl.runtime.model.UidlDocument
@@ -141,16 +143,13 @@ class ConformanceRunnerTest {
                     "render" -> {
                         @Suppress("UNCHECKED_CAST")
                         val doc = UidlDocument.fromMap(input as Map<String, Any?>)
-                        val tree = UidlTreeRenderer.render(doc)
-                        assertThat(tree.id).isEqualTo(doc.root.id)
-                        assertThat(tree.type).isEqualTo(doc.root.type)
-                        if (doc.root.children.isNotEmpty()) {
-                            assertThat(tree.children).hasSize(doc.root.children.size)
-                            assertThat(tree.children[0].type).isEqualTo(doc.root.children[0].type)
-                            assertThat(tree.children[0].props["value"])
-                                .isEqualTo(doc.root.children[0].props["value"])
+                        if (expected is List<*>) {
+                            val nodes = listOf(UidlTreeRenderer.render(doc, probes()))
+                            assertThat(shown(nodes, expected)).isEqualTo(expected)
+                        } else {
+                            assertThat(expected).isEqualTo(true)
+                            assertThat(UidlTreeRenderer.render(doc).id).isEqualTo(doc.root.id)
                         }
-                        assertThat(expected).isEqualTo(true)
                     }
 
                     "data" -> {
@@ -184,6 +183,33 @@ class ConformanceRunnerTest {
                     else -> fail("Unknown conformance case class: $caseClass in case $id")
                 }
             }
+        }
+    }
+
+    /** Every type of the catalog, as a widget that shows what it was given. */
+    private fun probes(): UidlComponentRegistry<UidlRenderedNode> {
+        val registry = UidlComponentRegistry<UidlRenderedNode>()
+        for (type in UidlTreeRenderer.CATALOG_WIDGET_TYPES) {
+            registry.register(type) { node, context ->
+                val children = UidlTreeRenderer.renderChildren(node, context, registry)
+                UidlRenderedNode(node.id, type, node.props, children)
+            }
+        }
+        return registry
+    }
+
+    /** The nodes as a case writes them, with the props that [expected] names. */
+    private fun shown(nodes: List<UidlRenderedNode>, expected: List<*>): List<Map<String, Any?>> {
+        return nodes.mapIndexed { index, node ->
+            val wanted = expected.getOrNull(index) as? Map<*, *>
+            val result = mutableMapOf<String, Any?>("id" to node.id, "type" to node.type)
+            (wanted?.get("props") as? Map<*, *>)?.let { props ->
+                result["props"] = props.keys.associateWith { node.props[it] }
+            }
+            if (node.children.isNotEmpty()) {
+                result["children"] = shown(node.children, wanted?.get("children") as? List<*> ?: emptyList<Any>())
+            }
+            result
         }
     }
 

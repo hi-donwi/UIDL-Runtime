@@ -1,0 +1,86 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-hidden-nodes",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-hidden-nodes",
+    "name": "Hidden nodes",
+    "state": {
+      "open": false,
+      "rows": 3
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "hidden",
+          "type": "Text",
+          "props": {
+            "value": "hidden"
+          },
+          "visibility": {
+            "condition": {
+              "path": "state.open"
+            }
+          }
+        },
+        {
+          "id": "closed",
+          "type": "Container",
+          "visibility": {
+            "condition": {
+              "path": "state.open"
+            }
+          },
+          "children": [
+            {
+              "id": "inside",
+              "type": "Text",
+              "props": {
+                "value": "inside a hidden node"
+              }
+            }
+          ]
+        },
+        {
+          "id": "shown",
+          "type": "Text",
+          "props": {
+            "value": "shown"
+          },
+          "visibility": {
+            "condition": {
+              "op": "gt",
+              "left": {
+                "path": "state.rows"
+              },
+              "right": {
+                "literal": 2
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "shown",
+          "type": "Text",
+          "props": {
+            "value": "shown"
+          }
+        }
+      ]
+    }
+  ]
+}

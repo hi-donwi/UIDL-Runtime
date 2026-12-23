@@ -1,6 +1,8 @@
 import 'package:meta/meta.dart';
 import 'node.dart';
 
+/// A document. [initialState] is its `state`, and [components] are its `definitions`: the
+/// parser also reads them under those two names, which earlier versions of this runtime used.
 @immutable
 class UidlDocument {
   final String version;
@@ -31,24 +33,23 @@ class UidlDocument {
       throw const FormatException('UidlDocument missing or invalid "root" node');
     }
 
-    final rawComponents = json['components'];
     final Map<String, UidlNode> parsedComponents = {};
-    if (rawComponents is Map<String, dynamic>) {
+    for (final rawComponents in [json['components'], json['definitions']]) {
+      if (rawComponents is! Map<String, dynamic>) continue;
       for (final entry in rawComponents.entries) {
         if (entry.value is Map<String, dynamic>) {
           parsedComponents[entry.key] = UidlNode.fromJson(entry.value as Map<String, dynamic>);
         }
       }
     }
+    final rawState = json['state'] ?? json['initialState'];
 
     return UidlDocument(
       version: json['version'] as String? ?? '1.0',
       id: json['id'] as String? ?? 'untitled',
       name: json['name'] as String? ?? 'Untitled Document',
       root: UidlNode.fromJson(rootJson),
-      initialState: json['initialState'] is Map<String, dynamic>
-          ? Map<String, dynamic>.from(json['initialState'] as Map)
-          : const {},
+      initialState: rawState is Map<String, dynamic> ? Map<String, dynamic>.from(rawState) : const {},
       dataSources: json['dataSources'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['dataSources'] as Map)
           : const {},

@@ -19,17 +19,17 @@ The UIDL specification guarantees deterministic, identical behavior across web, 
 | **UI Rendering Engine** | React 18/19 + Tailwind v4 | Jetpack Compose abstraction | Flutter Widget Tree | `RenderedNode` tree, drawn by the host | N/A (JSON emitter) |
 | **Telemetry & Metrics** | `MetricsCollector` (p50/p95) | Microbenchmark harness | Latency and frame timers | `cargo run --release --example scale` | Quarkus Micrometer / OTel |
 | **Conformance Test Runner** | Vitest (`conformance.test.ts`) | JUnit 5 (`ConformanceRunnerTest.kt`) | Flutter Test (`conformance_test.dart`) | Cargo (`tests/conformance.rs`) | JUnit 5 (`ConformanceRunnerTest.java`) |
-| **Conformance Pass Rate** | **66 / 66** | **66 / 66** | **66 / 66** | **66 / 66** | 11 of the 66: the 3 `DOCUMENT_VALIDATION` error cases and the 8 theme cases, beside its compiler tests |
+| **Conformance Pass Rate** | **81 / 81** | **81 / 81** | **81 / 81** | **81 / 81** | 11 of the 81: the 3 `DOCUMENT_VALIDATION` error cases and the 8 theme cases, beside its compiler tests |
 
 Each runtime runner takes every case of `conformance/cases/` whose `status` is `active`, and all
-66 are. Vitest reports 67 tests for `conformance.test.ts`: the 66 cases and one that reports the
+81 are. Vitest reports 82 tests for `conformance.test.ts`: the 81 cases and one that reports the
 size of the corpus. The Java generator's `ConformanceRunnerTest` has 4 tests: one walks the error
 cases that expect `DOCUMENT_VALIDATION`, one the theme cases, and two check its compilers and the
 token references they emit.
 
 Existing `action` cases remain schema-accept. Additive `action-exec` cases (2) execute `setState` write and `$data` reject.
 
-Action fixtures assert vocabulary/schema accept, not execution. The Flutter runner also runs each of them, with an event as input, and compares what its host handlers receive and what its state holds (`validate` does nothing there yet). Render fixtures: React produces an element; Flutter pumps a `UidlRenderer` and finds the document's text; Android Compose produces a `UidlRenderedNode` tree for `Column`/`Text`; Rust produces a `RenderedNode` tree and leaves out no node.
+Action fixtures assert vocabulary/schema accept, not execution. The Flutter runner also runs each of them, with an event as input, and compares what its host handlers receive and what its state holds (`validate` does nothing there yet). Render fixtures list the nodes a document shows (`spec/semantics/rendering.md`), and each runner compares ids, types, order and the named props: React from what the components of a recording registry put into the page, on both of its render paths; Flutter from `renderNodes` and from the widgets it builds for them; Android from its `UidlRenderedNode` tree; Rust from its `RenderedNode` tree.
 
 ---
 
@@ -88,15 +88,15 @@ All conformance test cases are stored as declarative JSON fixtures in `conforman
 | Domain | Active Cases | Status | Primary Test Assertions |
 |---|---|---|---|
 | `expression` | 22 | Active | Arithmetic (`+`, `-`, `*`, `/`), divide-by-zero, comparisons (`eq`, `neq`, `gt`, `gte`, `lt`, `lte`), object reference equality, string predicates (`contains`, `startsWith`), canonical operators, coalesce |
-| `condition` | 8 | Active | Boolean truthiness coercion, compound logical predicates (`and`, `or`, `not`), direct booleans, a malformed condition that evaluates to `false` |
+| `condition` | 10 | Active | Boolean truthiness coercion (an empty list and an empty object are true), compound logical predicates (`and`, `or`, `not`), direct booleans, a malformed condition that evaluates to `false` |
 | `binding` | 6 | Active | Dot-notation paths under `state`, `local`, `session` and `route`; the reserved `$data` segment; a missing path resolves to `null` |
 | `action` | 11 | Active | Fixed action vocabulary: `navigate`, `setState`, `api`, `command`, `mutate`, `query`, `download`, `showDialog`, `showSnackbar`, `validate`, `sequence` with conditionals |
 | `action-exec` | 2 | Active | `setState` runs: it writes a state path, and it refuses a path under `$data` |
 | `error` | 6 | Active | Fail-closed validation: `UNSUPPORTED_VERSION`, `MALFORMED_VERSION`, `DOCUMENT_VALIDATION` (missing root, missing version, bad node), `UNKNOWN_ACTION` |
-| `render` | 1 | Active | Full document instantiation into valid native UI element trees |
+| `render` | 14 | Active | The nodes a document shows, with ids, order and props: bindings, hidden nodes, repeats (nested, without rows, hiding single items), slots, definitions (nested, repeated) and the rows of a data source |
 | `data` | 2 | Active | Reactive data source resolution: inline arrays, unstarted query descriptors |
 | `theme` | 8 | Active | Token references against the exported themes in `conformance/themes/`: primitive, semantic and typography values, and `{...}` references as CSS variables |
-| **Total** | **66** | **All Active** | **Every case passes on the TypeScript, Android, Flutter and Rust runtimes** |
+| **Total** | **81** | **All Active** | **Every case passes on the TypeScript, Android, Flutter and Rust runtimes** |
 
 ---
 

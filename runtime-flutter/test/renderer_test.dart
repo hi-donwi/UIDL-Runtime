@@ -549,4 +549,532 @@ void main() {
       );
     });
   });
+
+  group('what a document shows', () {
+    Future<void> show(
+      WidgetTester tester,
+      Map<String, dynamic> document, {
+      int maxRenderedNodes = maxRenderedNodeCount,
+    }) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: UidlDocument.fromJson({
+                'version': '1.0',
+                'id': 'screen',
+                'name': 'Screen',
+                ...document,
+              }),
+              maxRenderedNodes: maxRenderedNodes,
+            ),
+          ),
+        ),
+      );
+    }
+
+    Map<String, dynamic> text(String id, dynamic value) => {
+          'id': id,
+          'type': 'Text',
+          'props': {'value': value},
+        };
+
+    testWidgets('a row lays out the items of a repeat beside its other children', (tester) async {
+      await show(tester, {
+        'dataSources': {
+          'people': [
+            {'name': 'Ann'},
+            {'name': 'Bo'},
+          ],
+        },
+        'root': {
+          'id': 'row',
+          'type': 'Row',
+          'children': [
+            text('first', 'People:'),
+            {
+              ...text('person', {r'$bind': 'local.item.name'}),
+              'repeat': {'dataSource': 'people'},
+            },
+          ],
+        },
+      });
+
+      expect(tester.widget<Row>(find.byType(Row)).children, hasLength(3));
+      expect(tester.getTopLeft(find.text('Ann')).dy, tester.getTopLeft(find.text('Bo')).dy);
+    });
+
+    testWidgets('a repeat inside a panel is laid out as a column', (tester) async {
+      await show(tester, {
+        'dataSources': {
+          'people': [
+            {'name': 'Ann'},
+            {'name': 'Bo'},
+          ],
+        },
+        'root': {
+          'id': 'panel',
+          'type': 'Container',
+          'children': [
+            {
+              ...text('person', {r'$bind': 'local.item.name'}),
+              'repeat': {'dataSource': 'people'},
+            },
+          ],
+        },
+      });
+
+      expect(tester.getTopLeft(find.text('Ann')).dy, lessThan(tester.getTopLeft(find.text('Bo')).dy));
+    });
+
+    testWidgets('a stack places the items of a repeat itself', (tester) async {
+      await show(tester, {
+        'dataSources': {
+          'marks': [
+            {'name': 'A', 'left': 10},
+            {'name': 'B', 'left': 200},
+          ],
+        },
+        'root': {
+          'id': 'map',
+          'type': 'Stack',
+          'children': [
+            {
+              'id': 'mark',
+              'type': 'Positioned',
+              'repeat': {'dataSource': 'marks'},
+              'props': {
+                'top': 20,
+                'left': {r'$bind': 'local.item.left'},
+              },
+              'children': [
+                text('name', {r'$bind': 'local.item.name'}),
+              ],
+            },
+          ],
+        },
+      });
+
+      final origin = tester.getTopLeft(find.byKey(const ValueKey('map')));
+      expect(tester.getTopLeft(find.text('A')) - origin, const Offset(10, 20));
+      expect(tester.getTopLeft(find.text('B')) - origin, const Offset(200, 20));
+    });
+
+    testWidgets('a repeat still reads the names of earlier versions', (tester) async {
+      await show(tester, {
+        'initialState': {'greeting': 'Hello'},
+        'dataSources': {
+          'people': [
+            {'name': 'Ann'},
+          ],
+        },
+        'root': {
+          'id': 'list',
+          'type': 'Column',
+          'children': [
+            text('greeting', {r'$bind': 'state.greeting'}),
+            {
+              'id': 'line',
+              'type': 'Column',
+              'repeat': {'dataSource': 'people', 'as': 'person', 'index': 'place'},
+              'children': [
+                text('name', {r'$bind': 'person.name'}),
+                text('place', {r'$bind': 'place'}),
+              ],
+            },
+          ],
+        },
+      });
+
+      expect(find.text('Hello'), findsOneWidget);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(find.text('0'), findsOneWidget);
+    });
+
+    testWidgets('a field keeps its state when a node before it appears', (tester) async {
+      await show(tester, {
+        'state': {'open': false},
+        'root': {
+          'id': 'form',
+          'type': 'Column',
+          'children': [
+            {
+              ...text('notice', 'Now open'),
+              'visibility': {
+                'condition': {r'$bind': 'state.open'},
+              },
+            },
+            {
+              'id': 'field',
+              'type': 'TextField',
+              'props': {
+                'tooltip': 'Your name',
+                'value': {r'$bind': 'state.name'},
+              },
+              'events': {
+                'onChange': {
+                  'setState': {'target': 'name', 'value': null},
+                },
+              },
+            },
+            {
+              'id': 'toggle',
+              'type': 'Button',
+              'props': {'label': 'Open'},
+              'events': {
+                'onClick': {
+                  'setState': {'target': 'open', 'value': true},
+                },
+              },
+            },
+          ],
+        },
+      });
+      await tester.enterText(find.byType(TextField), 'Ann');
+      final before = tester.state(find.byType(TextField));
+
+      await tester.tap(find.text('Open'));
+      await tester.pump();
+
+      expect(find.text('Now open'), findsOneWidget);
+      expect(find.text('Ann'), findsOneWidget);
+      expect(tester.state(find.byType(TextField)), same(before));
+    });
+
+    testWidgets('an instance runs the action of its definition, or its own', (tester) async {
+      Map<String, dynamic> press(String value) => {
+            'onClick': {
+              'setState': {'target': 'pressed', 'value': value},
+            },
+          };
+      await show(tester, {
+        'state': {'pressed': 'nothing'},
+        'definitions': {
+          'save': {
+            'id': 'save',
+            'type': 'Button',
+            'props': {'label': 'Save'},
+            'events': press('the definition'),
+          },
+        },
+        'root': {
+          'id': 'page',
+          'type': 'Column',
+          'children': [
+            text('pressed', {r'$bind': 'state.pressed'}),
+            {'id': 'one', 'type': 'Button', 'componentId': 'save'},
+            {
+              'id': 'two',
+              'type': 'Button',
+              'componentId': 'save',
+              'props': {'label': 'Other'},
+              'events': press('the instance'),
+            },
+          ],
+        },
+      });
+
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(find.text('the definition'), findsOneWidget);
+      await tester.tap(find.text('Other'));
+      await tester.pump();
+      expect(find.text('the instance'), findsOneWidget);
+    });
+
+    testWidgets('a definition that is missing or contains itself is named in its place', (tester) async {
+      await show(tester, {
+        'definitions': {
+          'loop': {
+            'id': 'loop',
+            'type': 'Column',
+            'children': [
+              {'id': 'again', 'type': 'Column', 'componentId': 'loop'},
+            ],
+          },
+        },
+        'root': {
+          'id': 'page',
+          'type': 'Column',
+          'children': [
+            {'id': 'a', 'type': 'Column', 'componentId': 'loop'},
+            {'id': 'b', 'type': 'Column', 'componentId': 'gone'},
+            text('after', 'Still here'),
+          ],
+        },
+      });
+
+      expect(find.text('[The definition "loop" contains itself]'), findsOneWidget);
+      expect(find.text('[Unknown definition: gone]'), findsOneWidget);
+      expect(find.text('Still here'), findsOneWidget);
+    });
+
+    testWidgets('a document over the limit of the host is refused', (tester) async {
+      final document = {
+        'root': {
+          'id': 'page',
+          'type': 'Column',
+          'children': [text('a', 'a'), text('b', 'b')],
+        },
+      };
+
+      await show(tester, document, maxRenderedNodes: 3);
+      expect(find.text('b'), findsOneWidget);
+
+      await show(tester, document, maxRenderedNodes: 2);
+      expect(
+        tester.takeException(),
+        isA<UidlException>().having((e) => e.code, 'code', UidlErrorCodes.render),
+      );
+    });
+
+    test('a repeat that gives more items than the limit is refused', () {
+      final document = UidlDocument.fromJson({
+        'version': '1.0',
+        'id': 'screen',
+        'name': 'Screen',
+        'root': {
+          'id': 'line',
+          'type': 'Text',
+          'repeat': {'dataSource': 'lines'},
+        },
+      });
+      final scope = {
+        'data': {'lines': List.filled(11, 'x')},
+      };
+
+      expect(renderNodes(document, scope, maxNodes: 11), hasLength(11));
+      expect(() => renderNodes(document, scope, maxNodes: 10), throwsA(isA<UidlException>()));
+    });
+  });
+
+  group('a host that passes something new', () {
+    UidlDocument document({String id = 'screen', dynamic start = 0, String row = 'Ann'}) {
+      return UidlDocument.fromJson({
+        'version': '1.0',
+        'id': id,
+        'name': 'Screen',
+        'state': {
+          'form': {'count': start},
+        },
+        'dataSources': {
+          'people': [
+            {'name': row},
+          ],
+        },
+        'root': {
+          'id': 'page',
+          'type': 'Column',
+          'children': [
+            for (final path in ['state.form.count', 'session.user', 'data.extra'])
+              {
+                'id': path,
+                'type': 'Text',
+                'props': {
+                  'value': {r'$bind': path},
+                },
+              },
+            {
+              'id': 'person',
+              'type': 'Text',
+              'repeat': {'dataSource': 'people'},
+              'props': {
+                'value': {r'$bind': 'local.item.name'},
+              },
+            },
+            {
+              'id': 'count',
+              'type': 'Button',
+              'props': {'label': 'Count'},
+              'events': {
+                'onClick': {
+                  'setState': {'target': 'form.count', 'value': 7},
+                },
+              },
+            },
+            {
+              'id': 'go',
+              'type': 'Button',
+              'props': {'label': 'Go'},
+              'events': {
+                'onClick': {'navigate': '/next'},
+              },
+            },
+          ],
+        },
+      });
+    }
+
+    Future<void> show(WidgetTester tester, UidlRenderer renderer) {
+      return tester.pumpWidget(MaterialApp(home: Scaffold(body: renderer)));
+    }
+
+    Future<void> press(WidgetTester tester, String label) async {
+      await tester.tap(find.text(label));
+      await tester.pump();
+    }
+
+    testWidgets('keeps the state of the same document, also in an equal copy', (tester) async {
+      final first = document();
+      await show(tester, UidlRenderer(document: first));
+      await press(tester, 'Count');
+      expect(find.text('7'), findsOneWidget);
+      expect(first.initialState, {
+        'form': {'count': 0},
+      });
+
+      await show(tester, UidlRenderer(document: document()));
+      expect(find.text('7'), findsOneWidget);
+    });
+
+    testWidgets('starts over for another id or other initial state', (tester) async {
+      await show(tester, UidlRenderer(document: document()));
+      await press(tester, 'Count');
+
+      await show(tester, UidlRenderer(document: document(start: 3)));
+      expect(find.text('3'), findsOneWidget);
+      await press(tester, 'Count');
+
+      await show(tester, UidlRenderer(document: document(id: 'other', start: 3)));
+      expect(find.text('3'), findsOneWidget);
+    });
+
+    testWidgets('sees its new rows, data, session and handlers', (tester) async {
+      final routes = <String>[];
+      await show(
+        tester,
+        UidlRenderer(
+          document: document(),
+          session: const {'user': 'guest'},
+          initialData: const {'extra': 'old'},
+          onNavigate: (route, _) => routes.add('first $route'),
+        ),
+      );
+      await press(tester, 'Count');
+
+      await show(
+        tester,
+        UidlRenderer(
+          document: document(row: 'Bo'),
+          session: const {'user': 'ann'},
+          initialData: const {'extra': 'new'},
+          onNavigate: (route, _) => routes.add('second $route'),
+        ),
+      );
+      await press(tester, 'Go');
+
+      for (final shown in ['7', 'Bo', 'ann', 'new']) {
+        expect(find.text(shown), findsOneWidget);
+      }
+      expect(routes, ['second /next']);
+    });
+  });
+
+  group('DataTable pages', () {
+    Future<void> show(WidgetTester tester, int count, [Map<String, dynamic> props = const {}]) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: UidlDocument.fromJson({
+                'version': '1.0',
+                'id': 'screen',
+                'name': 'Screen',
+                'dataSources': {
+                  'names': [
+                    for (var i = 1; i <= count; i++) {'name': 'Row $i'},
+                  ],
+                },
+                'root': {
+                  'id': 'table',
+                  'type': 'DataTable',
+                  'props': {
+                    'dataSource': 'names',
+                    'columns': [
+                      {'key': 'name', 'label': 'Name'},
+                    ],
+                    ...props,
+                  },
+                },
+              }),
+            ),
+          ),
+        ),
+      );
+    }
+
+    int shownRows(WidgetTester tester) => tester.widget<DataTable>(find.byType(DataTable)).rows.length;
+
+    Finder button(String tooltip) => find.widgetWithIcon(
+          IconButton,
+          tooltip == 'Next page' ? Icons.chevron_right : Icons.chevron_left,
+        );
+
+    testWidgets('builds one page of a long table', (tester) async {
+      await show(tester, 20000);
+
+      expect(shownRows(tester), 50);
+      expect(find.text('1 - 50'), findsOneWidget);
+      expect(find.text('1 / 400'), findsOneWidget);
+      expect(tester.widget<IconButton>(button('Previous page')).onPressed, isNull);
+
+      await tester.tap(button('Next page'));
+      await tester.pump();
+      expect(find.text('51 - 100'), findsOneWidget);
+      expect(find.text('Row 51'), findsOneWidget);
+      expect(find.text('Row 50'), findsNothing);
+    });
+
+    testWidgets('starts again at the first page with another size', (tester) async {
+      await show(tester, 120, {
+        'pageSizes': [10, 100, 500, -1],
+      });
+      await tester.tap(button('Next page'));
+      await tester.pump();
+      expect(find.text('500'), findsNothing);
+
+      await tester.tap(find.text('100'));
+      await tester.pump();
+      expect(find.text('1 - 100'), findsOneWidget);
+      expect(shownRows(tester), 100);
+
+      await tester.tap(find.text('All'));
+      await tester.pump();
+      expect(find.text('1 - 120'), findsOneWidget);
+      expect(find.text('1 / 1'), findsOneWidget);
+      expect(shownRows(tester), 120);
+    });
+
+    testWidgets('goes to the last page that is left when rows are removed', (tester) async {
+      await show(tester, 120);
+      await tester.tap(button('Next page'));
+      await tester.pump();
+      await tester.tap(button('Next page'));
+      await tester.pump();
+      expect(find.text('101 - 120'), findsOneWidget);
+      expect(tester.widget<IconButton>(button('Next page')).onPressed, isNull);
+
+      await show(tester, 60);
+      expect(find.text('51 - 60'), findsOneWidget);
+    });
+
+    testWidgets('has no controls for a short table, or without paginate', (tester) async {
+      await show(tester, 49);
+      expect(shownRows(tester), 49);
+      expect(find.byType(IconButton), findsNothing);
+
+      await show(tester, 80, {'paginate': false});
+      expect(shownRows(tester), 80);
+      expect(find.byType(IconButton), findsNothing);
+    });
+
+    testWidgets('says when it has no rows', (tester) async {
+      await show(tester, 0);
+      expect(find.text('Name'), findsOneWidget);
+      expect(find.text('No entries found'), findsOneWidget);
+
+      await show(tester, 0, {'emptyMessage': 'Nothing yet'});
+      expect(find.text('Nothing yet'), findsOneWidget);
+    });
+  });
 }

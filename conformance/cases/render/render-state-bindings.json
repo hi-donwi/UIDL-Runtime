@@ -1,0 +1,109 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-state-bindings",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-state-bindings",
+    "name": "Props from the state of the document",
+    "state": {
+      "user": {
+        "name": "Ada"
+      },
+      "count": 2
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "bound",
+          "type": "Text",
+          "props": {
+            "value": {
+              "$bind": "state.user.name"
+            }
+          }
+        },
+        {
+          "id": "computed",
+          "type": "Text",
+          "props": {
+            "value": {
+              "$expr": {
+                "op": "add",
+                "left": {
+                  "path": "state.count"
+                },
+                "right": {
+                  "literal": 1
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "missing",
+          "type": "Text",
+          "props": {
+            "value": {
+              "$bind": "state.user.email"
+            }
+          }
+        },
+        {
+          "id": "plain",
+          "type": "Image",
+          "props": {
+            "src": "a.png",
+            "focus": {
+              "path": "state.count"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "bound",
+          "type": "Text",
+          "props": {
+            "value": "Ada"
+          }
+        },
+        {
+          "id": "computed",
+          "type": "Text",
+          "props": {
+            "value": 3
+          }
+        },
+        {
+          "id": "missing",
+          "type": "Text",
+          "props": {
+            "value": null
+          }
+        },
+        {
+          "id": "plain",
+          "type": "Image",
+          "props": {
+            "src": "a.png",
+            "focus": {
+              "path": "state.count"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

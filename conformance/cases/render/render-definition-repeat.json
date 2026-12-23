@@ -1,0 +1,89 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-definition-repeat",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-definition-repeat",
+    "name": "An instance for each row",
+    "dataSources": {
+      "people": [
+        {
+          "name": "Ada"
+        },
+        {
+          "name": "Grace"
+        }
+      ]
+    },
+    "definitions": {
+      "badge": {
+        "id": "badge",
+        "type": "Container",
+        "children": [
+          {
+            "id": "name",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "local.person.name"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "who",
+          "type": "Container",
+          "componentId": "badge",
+          "repeat": {
+            "dataSource": "people",
+            "itemName": "person"
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "who-repeat-0",
+          "type": "Container",
+          "children": [
+            {
+              "id": "who__name",
+              "type": "Text",
+              "props": {
+                "value": "Ada"
+              }
+            }
+          ]
+        },
+        {
+          "id": "who-repeat-1",
+          "type": "Container",
+          "children": [
+            {
+              "id": "who__name",
+              "type": "Text",
+              "props": {
+                "value": "Grace"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

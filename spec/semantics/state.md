@@ -59,7 +59,7 @@ spec 1.x's data contract.
    resolve a `route.*` binding against the route object the host provides through the
    render scope; a host that doesn't supply one leaves `route` empty.
 3. Attach the session context → `session` (read-only).
-4. Initialize `state` from `initialState` (see `document.schema.json`); the runtime
+4. Initialize `state` from the document's `state` (see `document.schema.json`); the runtime
    pre-populates the `$data` sub-namespace.
 5. As the node tree evaluates, slots under `local` and (through actions) `state`
    become available.

@@ -3,6 +3,10 @@ package dev.uidl.runtime.model
 import dev.uidl.runtime.spec.UidlErrorCodes
 import dev.uidl.runtime.spec.UidlException
 
+/**
+ * A document. [initialState] is its `state`, and [components] are its `definitions`: the
+ * parser also reads them under those two names, which earlier versions of this runtime used.
+ */
 data class UidlDocument(
     val version: String = "1.0",
     val id: String = "untitled",
@@ -33,11 +37,12 @@ data class UidlDocument(
                 )
             }
 
-            val rawComponents = map["components"] as? Map<String, *>
             val parsedComponents = mutableMapOf<String, UidlNode>()
-            rawComponents?.forEach { (key, value) ->
-                if (value is Map<*, *>) {
-                    parsedComponents[key] = UidlNode.fromMap(value as Map<String, Any?>)
+            for (field in listOf("components", "definitions")) {
+                (map[field] as? Map<String, *>)?.forEach { (key, value) ->
+                    if (value is Map<*, *>) {
+                        parsedComponents[key] = UidlNode.fromMap(value as Map<String, Any?>)
+                    }
                 }
             }
 
@@ -46,7 +51,7 @@ data class UidlDocument(
                 id = (map["id"] as? String) ?: "untitled",
                 name = (map["name"] as? String) ?: "Untitled Document",
                 root = parsedRoot,
-                initialState = (map["initialState"] as? Map<String, Any?>) ?: emptyMap(),
+                initialState = ((map["state"] ?: map["initialState"]) as? Map<String, Any?>) ?: emptyMap(),
                 dataSources = (map["dataSources"] as? Map<String, Any?>) ?: emptyMap(),
                 components = parsedComponents,
                 theme = map["theme"] as? Map<String, Any?>,

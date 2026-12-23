@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
 use uidl_runtime::{
-    evaluate, is_met, token_ref_to_css_var, validate_action, Document, ErrorCode, Runtime, Scope,
-    Theme,
+    evaluate, is_met, token_ref_to_css_var, validate_action, Document, ErrorCode, RenderedNode,
+    Runtime, Scope, Theme,
 };
 
 /// How many active cases each class has. A case that is added or lost without a change here
@@ -16,11 +16,11 @@ const CASES: [(&str, usize); 9] = [
     ("action", 11),
     ("action-exec", 2),
     ("binding", 6),
-    ("condition", 8),
+    ("condition", 10),
     ("data", 2),
     ("error", 6),
     ("expression", 22),
-    ("render", 1),
+    ("render", 14),
     ("theme", 8),
 ];
 
@@ -42,6 +42,29 @@ fn active_cases() -> Vec<Value> {
     }
     cases.retain(|case| case["status"] == "active");
     cases
+}
+
+/// The nodes as a case writes them, with the props that `expected` names.
+fn shown(nodes: &[RenderedNode], expected: &[Value]) -> Value {
+    let node = |(index, node): (usize, &RenderedNode)| {
+        let expected = expected.get(index).unwrap_or(&Value::Null);
+        let mut shown_node = json!({"id": node.id, "type": node.kind});
+        if let Some(props) = expected["props"].as_object() {
+            let value = |name: &String| node.prop(name).cloned().unwrap_or_default();
+            shown_node["props"] = props
+                .keys()
+                .map(|name| (name.clone(), value(name)))
+                .collect();
+        }
+        let in_slots = node.slots.iter().flat_map(|(_, nodes)| nodes);
+        let inside: Vec<_> = node.children.iter().chain(in_slots).cloned().collect();
+        if !inside.is_empty() {
+            let expected = expected["children"].as_array();
+            shown_node["children"] = shown(&inside, expected.map_or(&[], Vec::as_slice));
+        }
+        shown_node
+    };
+    nodes.iter().enumerate().map(node).collect()
 }
 
 /// JSON has one kind of number, so 12 and 12.0 are the same value.
@@ -108,7 +131,11 @@ fn outcome(case: &Value) -> Value {
         "render" => {
             let runtime = runtime(input.clone());
             let rendered = runtime.render().expect("the document renders");
-            (rendered.nodes.len() == 1 && rendered.failures.is_empty()).into()
+            assert_eq!(rendered.failures, [], "{}", case["id"]);
+            match case["expected"].as_array() {
+                Some(expected) => shown(&rendered.nodes, expected),
+                None => (rendered.nodes.len() == 1).into(),
+            }
         }
         "data" => {
             let mut document = document_with(&json!({}));

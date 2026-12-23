@@ -1,0 +1,94 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-row-is-data",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-row-is-data",
+    "name": "A row that looks like a binding",
+    "state": {
+      "secret": "hidden"
+    },
+    "dataSources": {
+      "rows": [
+        {
+          "$bind": "state.secret",
+          "title": "a"
+        }
+      ]
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "row",
+          "type": "Container",
+          "repeat": {
+            "dataSource": "rows"
+          },
+          "children": [
+            {
+              "id": "title",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "$bind": "local.item.title"
+                }
+              }
+            },
+            {
+              "id": "whole",
+              "type": "Image",
+              "props": {
+                "of": {
+                  "$bind": "local.item"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "row-repeat-0",
+          "type": "Container",
+          "props": {
+            "item": {
+              "$bind": "state.secret",
+              "title": "a"
+            }
+          },
+          "children": [
+            {
+              "id": "title",
+              "type": "Text",
+              "props": {
+                "value": "a"
+              }
+            },
+            {
+              "id": "whole",
+              "type": "Image",
+              "props": {
+                "of": {
+                  "$bind": "state.secret",
+                  "title": "a"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

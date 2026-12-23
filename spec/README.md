@@ -14,6 +14,7 @@ any renderer that follows `spec/semantics/` and validates documents against
 | Area | Documents the reader should model | Files |
 |---|---|---|
 | Document & nodes | The top-level document, its node tree, styles, props | `schema/document.schema.json`, `schema/node.schema.json`, `semantics/style.md` |
+| Rendering | Which nodes a document shows, in which order and with which props | `semantics/rendering.md` |
 | Expressions | How bindings and computed values evaluate | `semantics/expressions.md`, `semantics/bindings.md` |
 | Data | Reading data into scope, and mutating it | `semantics/queries.md`, `semantics/mutations.md` |
 | Behaviour | Events, navigation, state transitions, actions | `semantics/events.md`, `semantics/actions.md`, `semantics/navigation.md`, `semantics/lifecycle.md` |
@@ -31,7 +32,7 @@ Every file in `spec/` carries a `Status` line in its heading.
 - **`Deprecated`** — still valid but scheduled for removal in a future major.
 
 The `expression`, `binding`, `navigation` (route params only), `versioning`,
-`mutations`, `errors`, `events`, `state`, `queries`, `style`, `actions` (twelve fixed
+`mutations`, `errors`, `events`, `state`, `rendering`, `queries`, `style`, `actions` (twelve fixed
 kinds, `download` and `query` included; extension actions carved out), and `lifecycle`
 files are **`Approved`** for spec 1.x; the runtime already implements them all. There
 are **no Draft semantics files** left.

@@ -1,0 +1,138 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-definition",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0",
+    "id": "render-definition",
+    "name": "Instances of a definition",
+    "definitions": {
+      "card": {
+        "id": "card",
+        "type": "Container",
+        "props": {
+          "tone": "plain",
+          "size": "small"
+        },
+        "children": [
+          {
+            "id": "title",
+            "type": "Text",
+            "props": {
+              "value": "untitled"
+            }
+          }
+        ],
+        "slots": {
+          "footer": [
+            {
+              "id": "foot",
+              "type": "Text",
+              "props": {
+                "value": "default footer"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "root": {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "one",
+          "componentId": "card",
+          "type": "Container"
+        },
+        {
+          "id": "two",
+          "componentId": "card",
+          "type": "Container",
+          "props": {
+            "tone": "loud"
+          },
+          "children": [
+            {
+              "id": "own",
+              "type": "Text",
+              "props": {
+                "value": "own title"
+              }
+            }
+          ],
+          "slots": {
+            "footer": [
+              {
+                "id": "own-foot",
+                "type": "Text",
+                "props": {
+                  "value": "own footer"
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "root",
+      "type": "Column",
+      "children": [
+        {
+          "id": "one",
+          "type": "Container",
+          "props": {
+            "tone": "plain",
+            "size": "small"
+          },
+          "children": [
+            {
+              "id": "one__title",
+              "type": "Text",
+              "props": {
+                "value": "untitled"
+              }
+            },
+            {
+              "id": "one__foot",
+              "type": "Text",
+              "props": {
+                "value": "default footer"
+              }
+            }
+          ]
+        },
+        {
+          "id": "two",
+          "type": "Container",
+          "props": {
+            "tone": "loud",
+            "size": "small"
+          },
+          "children": [
+            {
+              "id": "own",
+              "type": "Text",
+              "props": {
+                "value": "own title"
+              }
+            },
+            {
+              "id": "own-foot",
+              "type": "Text",
+              "props": {
+                "value": "own footer"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
