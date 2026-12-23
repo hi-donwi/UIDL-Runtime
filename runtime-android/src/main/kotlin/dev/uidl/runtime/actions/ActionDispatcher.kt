@@ -44,8 +44,26 @@ class ActionDispatcher(
         private val EXPRESSION_KEYS = listOf("\$bind", "\$expr", "op", "literal")
 
         fun isReservedDataEnvelopePath(path: String): Boolean {
-            val normalized = if (path.startsWith("state.")) path.substring("state.".length) else path
-            return normalized == "\$data" || normalized.startsWith("\$data.")
+            val inState = path.removePrefix("state.")
+            return inState == "\$data" || inState.startsWith("\$data.")
+        }
+
+        /**
+         * The path below the state that [path], held by the action in [field], names. It may start
+         * with its scope, as a binding does: `state.form.status` and `form.status` are one place
+         * (ADR-0028). A path that a document may not write is refused with `INVALID_STATE`.
+         */
+        private fun writablePath(field: String, path: Any?): String {
+            val inState = (path as? String)?.removePrefix("state.").orEmpty()
+            val refusal = when {
+                inState.isEmpty() -> "$field must be a non-empty state path."
+                isReservedDataEnvelopePath(inState) ->
+                    "$field \"$path\" targets the reserved \$data envelope. Documents may read state.\$data.* but must not write it."
+                inState.split('.').any(BindingResolver::isReservedSegment) ->
+                    "$field \"$path\" names a reserved path segment."
+                else -> return inState
+            }
+            throw UidlException(code = UidlErrorCodes.INVALID_STATE, message = refusal)
         }
     }
 
@@ -106,7 +124,7 @@ class ActionDispatcher(
             "setState" -> {
                 if (payload is Map<*, *>) {
                     val p = payload as Map<String, Any?>
-                    val targetPath = p["path"] as? String
+                    val targetPath = writablePath("setState.path", p["path"])
                     val value = p["value"]
                     val mergedScope = scope.toMutableMap().apply {
                         if (eventPayload != null) put("event", eventPayload)
@@ -119,22 +137,8 @@ class ActionDispatcher(
                         // Any other map or list is the document's own data.
                         else -> value
                     }
-                    if (targetPath != null) {
-                        if (isReservedDataEnvelopePath(targetPath)) {
-                            throw UidlException(
-                                code = UidlErrorCodes.INVALID_STATE,
-                                message = "setState path \"$targetPath\" targets the reserved \$data envelope. Documents may read state.\$data.* but must not write it."
-                            )
-                        }
-                        if (targetPath.split('.').any(BindingResolver::isReservedSegment)) {
-                            throw UidlException(
-                                code = UidlErrorCodes.INVALID_STATE,
-                                message = "setState path \"$targetPath\" names a reserved path segment."
-                            )
-                        }
-                        BindingResolver.setByPath(state, targetPath, resolvedValue)
-                        onStateChanged?.invoke()
-                    }
+                    BindingResolver.setByPath(state, targetPath, resolvedValue)
+                    onStateChanged?.invoke()
                 }
             }
 

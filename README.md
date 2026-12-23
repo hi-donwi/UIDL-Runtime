@@ -477,7 +477,7 @@ uidl-runtime/
 ├── apps/
 │   ├── reference/          # Reference suite, gallery, playground, and consoles
 │   └── workspace-control/  # Companion desk for runs, tasks, and telemetry
-├── conformance/            # 125 cross-platform test fixtures across 9 domains
+├── conformance/            # 127 cross-platform test fixtures across 9 domains
 ├── e2e/                    # Browser acceptance and visual-regression tests
 ├── scripts/                # Compiler benchmarks, packaging, and validation tools
 └── docs/                   # Architecture, ADRs, and cross-platform conformance matrix

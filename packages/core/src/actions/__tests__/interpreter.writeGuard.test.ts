@@ -78,12 +78,28 @@ describe("ActionInterpreter - state paths a document may not write", () => {
     });
   });
 
+  it.each([
+    ["save.status", "a path below the state"],
+    ["state.save.status", "a path that starts with its scope"],
+  ])("writes %s, %s, to the same place", async (path) => {
+    const { store, interpreter } = setup();
+
+    for (const [, build] of WRITERS) {
+      store.getState().setState("save", { status: "untouched" });
+      expect(interpreter.run(build(path)).ok).toBe(true);
+      await settle();
+      expect(store.getState().state).not.toHaveProperty("state");
+      expect(store.getState().state.save).not.toEqual({ status: "untouched" });
+    }
+  });
+
   it("reports a path that is not a string as INVALID_STATE", () => {
     const { store, interpreter, hostCalls } = setup();
 
     const reports = [
       interpreter.run({ setState: { path: 5, value: "written" } } as unknown as Action),
       interpreter.run({ setState: { path: "", value: "written" } }),
+      interpreter.run({ setState: { path: "state.", value: "written" } }),
       interpreter.run({ mutate: { operation: "create", collection: "Invoice", resultPath: { nested: true } } } as unknown as Action),
     ];
 

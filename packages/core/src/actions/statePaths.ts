@@ -29,10 +29,18 @@ export interface RefusedStatePath {
   reason: string;
 }
 
+/**
+ * The path below the state that a state path of an action names. It may start with its scope, as
+ * a binding does: `state.form.status` and `form.status` are one place (ADR-0028).
+ */
+export function withoutStateScope(path: string): string {
+  return path.startsWith("state.") ? path.slice("state.".length) : path;
+}
+
 /** True when a state path written by a document names the reserved query envelope. */
 export function isReservedDataEnvelopePath(path: string): boolean {
-  const normalized = path.startsWith("state.") ? path.slice("state.".length) : path;
-  return normalized === "$data" || normalized.startsWith("$data.");
+  const inState = withoutStateScope(path);
+  return inState === "$data" || inState.startsWith("$data.");
 }
 
 /**
@@ -63,7 +71,7 @@ function isLeftOut(kind: StateWritingActionKind, path: unknown): boolean {
 
 /** Why a document may not write `path`, or `undefined` when it may. `field` names the path in the sentence. */
 function refusalOf(field: string, path: unknown): string | undefined {
-  if (typeof path !== "string" || path.length === 0) {
+  if (typeof path !== "string" || withoutStateScope(path).length === 0) {
     return `${field} must be a non-empty state path.`;
   }
   if (isReservedDataEnvelopePath(path)) {

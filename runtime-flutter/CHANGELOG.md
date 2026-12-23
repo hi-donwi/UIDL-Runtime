@@ -8,6 +8,7 @@
 * **Whole numbers**: `10 / 2` gives `5` and shows as `5`. It gave `5.0`.
 * **Earlier names**: the operators `ne` and `ternary`, `condition` for the `test` of an `if`, and `right` or `left` for the `v` of a `not` are still read. No version of the specification has them and no other runtime reads them, so write `neq`, `if`, `test` and `v`.
 * **Bindings**: a scope without a path (`state`) and a position written as `01` lead to nothing.
+* **State paths**: `state.` alone is refused with `INVALID_STATE`, as an empty path is.
 * **setState** writes a map or a list as it is. A map without an operator was written as `null`.
 * **Error codes**: a document that is not valid is refused with `DOCUMENT_VALIDATION`, the code of the specification. It was `INVALID_DOCUMENT`. `UidlErrorCodes.invalidDocument` and `unknownComponent` keep their names.
 * **DataTable** shows one page at a time (`paginate`, `pageSizes`), and says so when it has no rows. It built every row. A table with fewer rows than the first page size, 50 by default, has no controls.

@@ -33,6 +33,29 @@ class ActionDispatcherTest {
     }
 
     @Test
+    fun writesAPathThatStartsWithItsScopeToTheSamePlace() {
+        val state = mutableMapOf<String, Any?>("count" to 0)
+
+        ActionDispatcher(state, emptyMap()).execute(mapOf("setState" to mapOf("path" to "state.count", "value" to 2)))
+
+        assertThat(state).isEqualTo(mapOf("count" to 2))
+    }
+
+    @Test
+    fun refusesASetStateWithoutAPath() {
+        val state = mutableMapOf<String, Any?>("count" to 0)
+        val dispatcher = ActionDispatcher(state, emptyMap())
+
+        for (path in listOf(null, "", "state.", 5)) {
+            assertThatThrownBy { dispatcher.execute(mapOf("setState" to mapOf("path" to path, "value" to 2))) }
+                .isInstanceOf(UidlException::class.java)
+                .extracting("code")
+                .isEqualTo(UidlErrorCodes.INVALID_STATE)
+        }
+        assertThat(state).isEqualTo(mapOf("count" to 0))
+    }
+
+    @Test
     fun writesOrdinaryStatePaths() {
         val state = mutableMapOf<String, Any?>("count" to 0)
         val dispatcher = ActionDispatcher(state, emptyMap())
