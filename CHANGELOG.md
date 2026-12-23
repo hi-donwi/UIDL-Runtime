@@ -11,9 +11,23 @@ All notable changes to this project are documented here. The format follows
 - `runtime-rust`, a runtime for Rust programs. It resolves a document to a tree of widgets and runs
   its actions, for any user interface toolkit and any async runtime or none, and passes the 66 shared
   conformance cases (ADR-0025). It is not on crates.io yet.
+- `maxRenderedNodeCount`, for `UIDocumentRenderer`, `renderUIDocument` and `validateUidlSemantic`: how
+  many nodes a document may render, with its definitions expanded and its repeated nodes counted once
+  per item. The default is 100,000, as in `runtime-rust`. A document over it is not rendered: the
+  fallback takes its place, `onError` is told with the code `RENDER`, and `renderUIDocument` throws. The
+  validator reports `NODE_COUNT_EXCEEDED`. A host that renders more sets a higher one (ADR-0026).
 
 ### Fixed
 
+- What a document renders has a limit. `maxNodeCount` counts the nodes a document holds, and a document
+  of 2 KB whose definitions hold one another, or whose repeated nodes are inside one another, could
+  render millions of them.
+- An instance inside another instance of the same definition is rendered. A card in a card was left out,
+  and reported as a circle of definitions. A definition that holds itself still is (ADR-0026).
+- A row of a repeated node is passed on as it is. A row that held `$bind` or `$expr` was resolved, though
+  it is data and not part of the document.
+- A `componentId` such as `constructor` is reported as unknown. It found a member that every JavaScript
+  object has.
 - `validateUidlSemantic` and `validateAndSanitizeUidl` refuse a document that is nested deeper than
   the call stack holds, with `TREE_DEPTH_EXCEEDED`. They threw a `RangeError`. `uidl-validate` names
   such a file and checks the next one.

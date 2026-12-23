@@ -6,17 +6,18 @@ import { ERROR_CODES } from "../errors/errors";
 import { hasOwn } from "../utils/hasOwn";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import type { DocumentErrorReport } from "./documentErrors";
-import { instantiateComponent } from "./instantiateComponent";
 import { withRootTheming, type DataScopeOf, type RootTheming } from "./renderDocument";
 import {
-  componentDefinition,
+  expandInstance,
   leaveOut,
+  placeBelow,
   planNode,
   renderView,
   repeatItemLocal,
   repeatItemNode,
   resolveEvents,
   viewOf,
+  type DefinitionPlace,
   type NodePlan,
   type NodeView,
   type RenderScope,
@@ -75,7 +76,7 @@ export function DocumentTree({ live, root, rootTheming }: { live: LiveDocument; 
 interface NodeProps {
   node: UIDLNode;
   local: Record<string, unknown> | undefined;
-  componentStack: string[] | undefined;
+  place: DefinitionPlace | undefined;
   /** Put on the node's element, under its own style and classes: the theme's, on the root. */
   rootTheming?: RootTheming;
 }
@@ -83,46 +84,31 @@ interface NodeProps {
 function liveNode(
   node: UIDLNode,
   local: Record<string, unknown> | undefined,
-  componentStack: string[] | undefined,
+  place: DefinitionPlace | undefined,
   rootTheming?: RootTheming,
 ): React.ReactNode {
   return node.componentId ? (
-    <InstanceNode node={node} local={local} componentStack={componentStack} rootTheming={rootTheming} />
+    <InstanceNode node={node} local={local} place={place} rootTheming={rootTheming} />
   ) : (
-    <ElementNode node={node} local={local} componentStack={componentStack} rootTheming={rootTheming} />
+    <ElementNode node={node} local={local} place={place} rootTheming={rootTheming} />
   );
 }
 
 /** A node that names a component: renders the instance of its definition in its place. */
-const InstanceNode = memo(function InstanceNode({ node, local, componentStack, rootTheming }: NodeProps) {
+const InstanceNode = memo(function InstanceNode({ node, local, place, rootTheming }: NodeProps) {
   const live = useLiveDocument();
   const expansion = useMemo(
-    () => expansionOf(node, live.definitions, componentStack),
-    [node, live.definitions, componentStack],
+    () => expandInstance(node, node.componentId ?? "", live.definitions, place),
+    [node, live.definitions, place],
   );
   useEffect(() => live.flushFindings());
 
   if ("failure" in expansion) return leaveOut(node, live, expansion.failure.code, expansion.failure.message);
-  return liveNode(expansion.instance, local, expansion.stack, rootTheming);
+  return liveNode(expansion.instance, local, expansion.place, rootTheming);
 });
 
-/**
- * What a node that names a component expands to: the instance of the definition, and the
- * component stack below it. Or why it cannot be expanded (see `componentDefinition`).
- */
-function expansionOf(
-  node: UIDLNode,
-  definitions: Record<string, UIDLNode> | undefined,
-  componentStack: string[] | undefined,
-): { instance: UIDLNode; stack: string[] } | { failure: { code: string; message: string } } {
-  const componentId = node.componentId ?? "";
-  const found = componentDefinition(componentId, definitions, componentStack);
-  if ("failure" in found) return found;
-  return { instance: instantiateComponent(node, found.definition), stack: [...(componentStack ?? []), componentId] };
-}
-
 /** A node of the registry, or a custom node: its widget, and its children as nodes of their own. */
-const ElementNode = memo(function ElementNode({ node, local, componentStack, rootTheming }: NodeProps) {
+const ElementNode = memo(function ElementNode({ node, local, place, rootTheming }: NodeProps) {
   const live = useLiveDocument();
   const normalized = useMemo(() => normalizeNodeResponsive(node), [node]);
   const scope = useMemo<RenderScope>(
@@ -134,10 +120,10 @@ const ElementNode = memo(function ElementNode({ node, local, componentStack, roo
       registry: live.registry,
       definitions: live.definitions,
       customComponents: live.customComponents,
-      componentStack,
+      place,
       noteFailure: live.noteFailure,
     }),
-    [live, local, componentStack],
+    [live, local, place],
   );
   const plan = useMemo(() => planNode(normalized, scope), [normalized, scope]);
   const view = useNodeView(live, normalized, plan, scope);
@@ -152,7 +138,7 @@ const ElementNode = memo(function ElementNode({ node, local, componentStack, roo
   }
 
   const element = renderView(normalized, plan, view, scope, handlers, {
-    child: (child) => liveNode(child, local, componentStack),
+    child: (child) => liveNode(child, local, placeBelow(child, place)),
     item: (item, index, itemName) => (
       <RepeatItem
         template={normalized}
@@ -160,7 +146,7 @@ const ElementNode = memo(function ElementNode({ node, local, componentStack, roo
         index={index}
         itemName={itemName}
         local={local}
-        componentStack={componentStack}
+        place={place}
       />
     ),
   });
@@ -173,14 +159,14 @@ interface RepeatItemProps {
   index: number;
   itemName: string;
   local: Record<string, unknown> | undefined;
-  componentStack: string[] | undefined;
+  place: DefinitionPlace | undefined;
 }
 
 /** An item of a `repeat`: renders again when its item or its index changes, not when the list does. */
-const RepeatItem = memo(function RepeatItem({ template, item, index, itemName, local, componentStack }: RepeatItemProps) {
+const RepeatItem = memo(function RepeatItem({ template, item, index, itemName, local, place }: RepeatItemProps) {
   const node = useMemo(() => repeatItemNode(template, itemName, item, index), [template, itemName, item, index]);
   const itemLocal = useMemo(() => repeatItemLocal(local, itemName, item, index), [local, itemName, item, index]);
-  return liveNode(node, itemLocal, componentStack);
+  return liveNode(node, itemLocal, place);
 });
 
 const NO_VIEW: NodeView = { kind: "hidden" };

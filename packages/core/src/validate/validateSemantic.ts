@@ -2,6 +2,7 @@ import { findRefusedStatePaths, isStateWritingActionKind } from "../actions/stat
 import { checkExpression } from "../expr/checkExpression";
 import { DEFAULT_WIDGET_TYPES } from "../registry/defaultWidgetTypes";
 import { refusedPropReason, type PropOrigin, type PropReceiver } from "../renderer/documentProps";
+import { DEFAULT_MAX_RENDERED_NODE_COUNT, countRenderedNodes } from "../renderer/renderedNodes";
 import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
 import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
@@ -40,6 +41,12 @@ export interface SemanticValidationOptions {
    */
   maxNodeCount?: number;
   /**
+   * How many nodes a document may render, with its definitions expanded and its repeated nodes
+   * counted once per item of a list the document holds. 100,000 unless it is set, as for a renderer
+   * (`RenderOptions.maxRenderedNodeCount`).
+   */
+  maxRenderedNodeCount?: number;
+  /**
    * The catalog a strict check reads in place of the types of the default registry. A type is
    * known when the set holds it as it is written, or holds its name in lower case without
    * punctuation (`DataTable` as `datatable`).
@@ -57,6 +64,7 @@ export interface SemanticValidationOptions {
 export interface SemanticValidationResult {
   valid: boolean;
   issues: SemanticIssue[];
+  /** How many nodes the document holds, its definitions included. */
   nodeCount: number;
   maxDepth: number;
 }
@@ -124,6 +132,7 @@ export function validateUidlSemantic(
   const issues: SemanticIssue[] = [];
   const maxAllowedDepth = options?.maxDepth ?? DEFAULT_MAX_DEPTH;
   const maxAllowedNodes = options?.maxNodeCount ?? DEFAULT_MAX_NODE_COUNT;
+  const maxRenderedNodes = options?.maxRenderedNodeCount ?? DEFAULT_MAX_RENDERED_NODE_COUNT;
   const strictComponents = options?.strictComponents ?? false;
   const knownComponents = options?.knownComponents;
   const hostWidgetTypes = options?.hostWidgetTypes;
@@ -550,6 +559,14 @@ export function validateUidlSemantic(
   // A value can be nested deeper than the call stack holds, which is no reason to throw.
   const { tooDeep } = checkNested(walkDocument);
   if (tooDeep !== undefined) issues.push({ code: "TREE_DEPTH_EXCEEDED", message: tooDeep });
+
+  if (countRenderedNodes(doc.root, { definitions, data: doc.dataSources }, maxRenderedNodes) > maxRenderedNodes) {
+    issues.push({
+      code: "NODE_COUNT_EXCEEDED",
+      message: `The document renders more nodes than the maximum allowed limit of ${maxRenderedNodes} (maxRenderedNodeCount)`,
+      path: "root",
+    });
+  }
 
   return {
     valid: issues.length === 0,
