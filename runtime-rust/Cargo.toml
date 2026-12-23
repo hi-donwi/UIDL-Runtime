@@ -1,0 +1,22 @@
+[package]
+name = "uidl-runtime"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Read, resolve and run UIDL documents in Rust, for any user interface toolkit"
+license = "MIT"
+repository = "https://github.com/hi-donwi/UIDL-Runtime"
+readme = "README.md"
+keywords = ["uidl", "server-driven-ui", "json", "ui", "low-code"]
+categories = ["gui", "data-structures"]
+# The crate is not on crates.io. Remove this line in the change that publishes it.
+publish = false
+
+[dependencies]
+# `preserve_order` keeps the slots of a node in the order of the document. `float_roundtrip`
+# reads a number as every other runtime reads it.
+serde_json = { version = "1.0.128", features = ["preserve_order", "float_roundtrip"] }
+
+[lints.rust]
+missing_docs = "warn"
+unsafe_code = "forbid"

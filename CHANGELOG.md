@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `runtime-rust`, a runtime for Rust programs. It resolves a document to a tree of widgets and runs
+  its actions, for any user interface toolkit and any async runtime or none, and passes the 66 shared
+  conformance cases (ADR-0025). It is not on crates.io yet.
+
 ### Fixed
 
 - `validateUidlSemantic` and `validateAndSanitizeUidl` refuse a document that is nested deeper than

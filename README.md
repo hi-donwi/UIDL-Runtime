@@ -74,12 +74,13 @@ The runtime and its reference suite are functional, extensively tested, and auto
 - **Web / TypeScript**: 195 test files, 2,262 tests, one typecheck, one lint pass
 - **Android Native (Kotlin 2.1 / Java 21)**: 98 tests covering parser, expression evaluator, binding resolver, theme resolver, Compose widget abstractions, and the shared conformance cases
 - **Flutter Native (Dart 3.11, Flutter stable)**: 251 tests covering widget rendering, expression evaluator, native widget tree, actions, and the shared conformance cases
+- **Rust (1.85 or later)**: 46 tests covering the document and action checks, expression evaluator, resolved widget tree, actions and their requests, data sources, wrong input, and the shared conformance cases
 - **Server Generator & REST API (Java 21 / Quarkus)**: 48 tests, 34 across model generators and 14 on the REST endpoints
-- **Multi-Platform Conformance Suite**: the shared cases in `conformance/cases/` pass on the TypeScript, Android and Flutter runtimes in CI; [docs/conformance-matrix.md](docs/conformance-matrix.md) lists the domains and what each runtime asserts
+- **Multi-Platform Conformance Suite**: the shared cases in `conformance/cases/` pass on the TypeScript, Android, Flutter and Rust runtimes in CI; [docs/conformance-matrix.md](docs/conformance-matrix.md) lists the domains and what each runtime asserts
 - **Interactive Conformance Explorer**: In-browser test evaluator and multi-runtime showcase at `/conformance`
 - **Workspace Control Companion**: Real-time bidirectional synchronization with `ws_web.py` for Kanban boards, backlogs, and activity clocks
 - **Benchmarked Compiler Throughput**: 62,000 to 247,000 ops/sec per canonical page recipe on a GitHub-hosted CI runner, with p95 latency under 0.03 ms (`pnpm run bench:compilers`)
-- **Automated Multi-Platform CI Matrix**: GitHub Actions pipeline executing TypeScript, Java/Quarkus, Android Kotlin, and Flutter Dart suites
+- **Automated Multi-Platform CI Matrix**: GitHub Actions pipeline executing TypeScript, Java/Quarkus, Android Kotlin, Flutter Dart, and Rust suites
 - 11 industry reference consoles plus a full double-entry accounting reference
 - Every financial posting satisfies `sum(debit) === sum(credit)`, checked by an audit gate
 
@@ -87,13 +88,14 @@ The runtime and its reference suite are functional, extensively tested, and auto
 
 ## Multi-Platform Runtime Ecosystem
 
-UIDL provides native runtimes across web, mobile, and server platforms sharing the same JSON document specification:
+UIDL provides native runtimes across web, mobile, desktop, and server platforms sharing the same JSON document specification:
 
 | Platform | Directory | Language / Tooling | Package / Artifact |
 |---|---|---|---|
 | **Web / React** | `packages/core` | TypeScript 7 (the TypeScript 6 API for tools), React 18/19 | `npm install uidl-runtime` |
 | **Android Native** | `runtime-android/` | Kotlin 2.1, Java 21, Maven | `dev.uidl:uidl-android:1.0.0-SNAPSHOT` |
 | **Flutter Native** | `runtime-flutter/` | Dart 3.11, Flutter stable | [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `^0.3.0` on pub.dev |
+| **Rust** | `runtime-rust/` | Rust 1.85 or later, Cargo; for any user interface toolkit | `uidl-runtime` crate, from this repository |
 | **Server Generator** | `server/uidl-generator/` | Java 21, Jackson, Maven | `dev.uidl:uidl-generator:1.0.0-SNAPSHOT` |
 | **Quarkus Server** | `server/uidl-server/` | Java 21, Quarkus 3.x, RESTEasy | Microservice executable |
 | **Companion App** | `apps/workspace-control/` | React 19, Vite, Tailwind v4 | Live workspace control desk |
@@ -282,7 +284,29 @@ class UidlScreen extends StatelessWidget {
 }
 ```
 
-### 4. Server Document Generation (Java 21)
+### 4. Rust
+
+```rust
+use uidl_runtime::{Document, Effect, Host, Runtime};
+
+let document = Document::parse(&json)?;
+let mut runtime = Runtime::new(document).with_host(Host::new().with_commands());
+
+// A tree of widgets with their props resolved, for the toolkit you draw with.
+let screen = runtime.render()?;
+
+// The actions of an event. What needs the outside comes back as a request to answer.
+for effect in runtime.run(&actions, None).effects {
+    if let Effect::Request(pending) = effect {
+        let answer = send(pending.request());
+        runtime.settle(pending, answer);
+    }
+}
+```
+
+[runtime-rust/README.md](runtime-rust/README.md) has a whole example.
+
+### 5. Server Document Generation (Java 21)
 
 ```java
 import dev.uidl.generator.builder.UIDLDocumentBuilder;
@@ -297,7 +321,7 @@ UIDLDocument doc = UIDLDocumentBuilder.create("invoice-form")
 String jsonOutput = doc.toJson();
 ```
 
-### 5. Workspace Control Companion Desk
+### 6. Workspace Control Companion Desk
 
 The companion application pairs directly with the local DONWI Workspace daemon (`ws_web.py`) for live Kanban boards, backlog grooming, and activity tracking:
 
@@ -323,6 +347,7 @@ uidl-runtime` above is all you need.
   in `package.json` says, with Corepack for pnpm
 - Java 21 JDK (for server generator and Quarkus server)
 - Flutter SDK (for mobile runtime development)
+- Rust 1.85 or later (for `runtime-rust`)
 
 ```bash
 git clone https://github.com/hi-donwi/UIDL-Runtime.git
@@ -443,13 +468,14 @@ uidl-runtime/
 │   └── templates/          # Reference generators, 11 verticals, domain services
 ├── runtime-android/        # Android Native Kotlin 2.1 runtime & Compose abstractions
 ├── runtime-flutter/        # Flutter Native Dart runtime & widget tree renderer
+├── runtime-rust/           # Rust runtime without a toolkit or I/O of its own
 ├── server/
 │   ├── uidl-generator/     # Java 21 fluent AST document builder & JSON serializer
 │   └── uidl-server/        # Quarkus 3.x REST server backend
 ├── apps/
 │   ├── reference/          # Reference suite, gallery, playground, and consoles
 │   └── workspace-control/  # Companion desk for runs, tasks, and telemetry
-├── conformance/            # 55 cross-platform test fixtures across 7 domains
+├── conformance/            # 66 cross-platform test fixtures across 9 domains
 ├── e2e/                    # Browser acceptance and visual-regression tests
 ├── scripts/                # Compiler benchmarks, packaging, and validation tools
 └── docs/                   # Architecture, ADRs, and cross-platform conformance matrix
@@ -458,7 +484,7 @@ uidl-runtime/
 `packages/core`, `packages/templates`, `apps/reference`, and `apps/workspace-control` are npm workspaces. The
 published npm artifact is [`uidl-runtime`](https://www.npmjs.com/package/uidl-runtime) (with `style.css`). The
 Flutter runtime is published separately as [`uidl_flutter`](https://pub.dev/packages/uidl_flutter) `0.3.0` on
-pub.dev. Android and Java artifacts remain SNAPSHOT libraries in this repository.
+pub.dev. Android and Java artifacts remain SNAPSHOT libraries in this repository, and the Rust crate is used from it.
 
 
 Visual regression tests are intentionally separate from the default reference command.
