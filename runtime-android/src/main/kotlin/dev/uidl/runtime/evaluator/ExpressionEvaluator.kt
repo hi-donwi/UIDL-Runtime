@@ -3,287 +3,159 @@ package dev.uidl.runtime.evaluator
 import dev.uidl.runtime.binding.BindingResolver
 import dev.uidl.runtime.spec.Constants
 
+/**
+ * Evaluates the expressions of `spec/semantics/expressions.md`.
+ *
+ * It is total: a missing value, an operand of the wrong kind and a node the grammar does not know
+ * give `null`, never an exception. So does the whole of an expression that is nested deeper than
+ * [Constants.MAX_EXPRESSION_DEPTH].
+ */
 object ExpressionEvaluator {
 
     fun evaluate(expr: Any?, scope: Map<String, Any?>): Any? {
-        return evaluateDepth(expr, scope, 0)
+        return resolve(expr, scope).takeUnless { it === Missing }
     }
 
     fun evaluateCondition(expr: Any?, scope: Map<String, Any?>): Boolean {
-        return isTrue(evaluate(expr, scope))
+        return isTrue(resolve(expr, scope))
     }
 
-    /** `Boolean(value)` of `expressions.md`: a list and an object count as true, empty or not. */
-    private fun isTrue(value: Any?): Boolean {
-        return when (value) {
-            null -> false
-            is Boolean -> value
-            is Number -> value.toDouble() != 0.0 && !value.toDouble().isNaN()
-            is String -> value.isNotEmpty()
-            else -> true
+    /** The expression is nested too deep. It has no stack trace, as no one ever sees it. */
+    private object TooDeep : RuntimeException(null, null, false, false) {
+        private fun readResolve(): Any = TooDeep
+    }
+
+    private fun resolve(expr: Any?, scope: Map<String, Any?>): Any? {
+        return try {
+            evaluateAt(expr, scope, 0)
+        } catch (_: TooDeep) {
+            Missing
         }
     }
 
-    @Suppress("UNCHECKED_CAST")
-    private fun evaluateDepth(node: Any?, scope: Map<String, Any?>, depth: Int): Any? {
-        if (node == null) return null
-        if (depth > Constants.MAX_EXPRESSION_DEPTH) {
-            return null
+    private fun evaluateAt(expr: Any?, scope: Map<String, Any?>, depth: Int): Any? {
+        if (depth > Constants.MAX_EXPRESSION_DEPTH) throw TooDeep
+        // A list is no expression, and a plain value is itself.
+        if (expr is List<*>) return Missing
+        if (expr !is Map<*, *>) return expr
+
+        if (expr.containsKey("literal")) return expr["literal"]
+        if (expr.size == 1) {
+            val bound = expr["\$bind"]
+            if (bound is String) return BindingResolver.find(bound, scope)
+            if (expr.containsKey("\$expr")) return evaluateAt(expr["\$expr"], scope, depth + 1)
         }
-
-        if (node is Number || node is Boolean || node is String) {
-            return node
-        }
-
-        if (node !is Map<*, *>) {
-            return node
-        }
-
-        val map = node as Map<String, Any?>
-
-        // 1. Literal leaf
-        if (map.containsKey("literal")) {
-            return map["literal"]
-        }
-
-        // 2. $bind leaf
-        if (map.containsKey("\$bind")) {
-            val bindPath = map["\$bind"]
-            if (bindPath is String) {
-                return BindingResolver.resolvePath(bindPath, scope)
-            }
-            return null
-        }
-
-        // 3. $expr wrapper leaf
-        if (map.containsKey("\$expr")) {
-            return evaluateDepth(map["\$expr"], scope, depth + 1)
-        }
-
-        // 4. Path leaf
-        if (map.containsKey("path")) {
-            val path = map["path"]
-            if (path is String) {
-                return BindingResolver.resolvePath(path, scope)
-            }
-            return null
-        }
-
-        // 5. Canonical op form: {"op": "...", ...}
-        if (map.containsKey("op")) {
-            return evaluateOp(map, scope, depth)
-        }
-
-        // 6. Legacy prefix / infix forms
-        if (map.containsKey("==")) {
-            val operands = map["=="] as? List<*>
-            if (operands != null && operands.size >= 2) {
-                return strictEquals(
-                    evaluateDepth(operands[0], scope, depth + 1),
-                    evaluateDepth(operands[1], scope, depth + 1)
-                )
-            }
-            return false
-        }
-
-        if (map.containsKey("!=")) {
-            val operands = map["!="] as? List<*>
-            if (operands != null && operands.size >= 2) {
-                return !strictEquals(
-                    evaluateDepth(operands[0], scope, depth + 1),
-                    evaluateDepth(operands[1], scope, depth + 1)
-                )
-            }
-            return true
-        }
-
-        if (map.containsKey("and")) {
-            val operands = map["and"] as? List<*>
-            if (operands != null && operands.size >= 2) {
-                val left = evaluateDepth(operands[0], scope, depth + 1)
-                if (!isTrue(left)) return false
-                val right = evaluateDepth(operands[1], scope, depth + 1)
-                return isTrue(right)
-            }
-            return false
-        }
-
-        if (map.containsKey("or")) {
-            val operands = map["or"] as? List<*>
-            if (operands != null && operands.size >= 2) {
-                val left = evaluateDepth(operands[0], scope, depth + 1)
-                if (isTrue(left)) return true
-                val right = evaluateDepth(operands[1], scope, depth + 1)
-                return isTrue(right)
-            }
-            return false
-        }
-
-        if (map.containsKey("not")) {
-            val operand = map["not"]
-            return !isTrue(evaluateDepth(operand, scope, depth + 1))
-        }
-
-        if (map.containsKey("if")) {
-            val operands = map["if"] as? List<*>
-            if (operands != null && operands.size >= 3) {
-                val cond = evaluateDepth(operands[0], scope, depth + 1)
-                return if (isTrue(cond)) {
-                    evaluateDepth(operands[1], scope, depth + 1)
-                } else {
-                    evaluateDepth(operands[2], scope, depth + 1)
-                }
-            }
-            return null
-        }
-
-        if (map.containsKey("??")) {
-            val operands = map["??"] as? List<*>
-            if (operands != null && operands.size >= 2) {
-                val left = evaluateDepth(operands[0], scope, depth + 1)
-                if (left != null) return left
-                return evaluateDepth(operands[1], scope, depth + 1)
-            }
-            return null
-        }
-
-        return null
+        val path = expr["path"]
+        if (path is String) return BindingResolver.find(path, scope)
+        if (expr.containsKey("agg") && expr.containsKey("over")) return aggregate(expr, scope)
+        if (expr.containsKey("op")) return canonical(expr, scope, depth + 1)
+        return keyed(expr, scope, depth + 1)
     }
 
-    private fun evaluateOp(node: Map<String, Any?>, scope: Map<String, Any?>, depth: Int): Any? {
-        val op = node["op"] as? String ?: return null
+    /** The shapes that name their operator, such as `{"op": "eq", "left": ..., "right": ...}`. */
+    private fun canonical(node: Map<*, *>, scope: Map<String, Any?>, depth: Int): Any? {
+        return when (val op = EARLIER_OPS[node["op"]] ?: node["op"]) {
+            "not" -> !isTrue(evaluateAt(operand(node, "v", "right", "left"), scope, depth))
+            "if" -> {
+                val test = operand(node, "test", "condition")
+                apply(op, test, operand(node, "then"), operand(node, "else"), scope, depth)
+            }
+            else -> apply(op, operand(node, "left"), operand(node, "right"), Missing, scope, depth)
+        }
+    }
 
-        fun evalOperand(operand: Any?): Any? = evaluateDepth(operand, scope, depth + 1)
+    /**
+     * Names that documents for earlier versions of this runtime hold, beside `condition` for `test`
+     * and `right` or `left` for `v`. The specification has none of them, nor has another runtime.
+     */
+    private val EARLIER_OPS: Map<Any?, String> = mapOf("ne" to "neq", "ternary" to "if")
+
+    private fun operand(node: Map<*, *>, vararg names: String): Any? {
+        val name = names.firstOrNull(node::containsKey) ?: return Missing
+        return node[name]
+    }
+
+    private val KEYED_OPS = mapOf(
+        "==" to "eq", "!=" to "neq", "and" to "and", "or" to "or", "not" to "not", "if" to "if", "??" to "coalesce"
+    )
+
+    /** The shapes that have their operator as a key, such as `{"==": [left, right]}`. */
+    private fun keyed(node: Map<*, *>, scope: Map<String, Any?>, depth: Int): Any? {
+        for ((key, op) in KEYED_OPS) {
+            if (!node.containsKey(key)) continue
+            if (op == "not") return !isTrue(evaluateAt(node[key], scope, depth))
+            val operands = node[key] as? List<*> ?: return Missing
+            fun at(index: Int): Any? = if (index < operands.size) operands[index] else Missing
+            return apply(op, at(0), at(1), at(2), scope, depth)
+        }
+        return Missing
+    }
+
+    private fun apply(op: Any?, first: Any?, second: Any?, third: Any?, scope: Map<String, Any?>, depth: Int): Any? {
+        fun value(expr: Any?): Any? = evaluateAt(expr, scope, depth)
+
+        /** Both operands as numbers, or `null` when one of them is not a finite number. */
+        fun numbers(compute: (Double, Double) -> Any?): Any? {
+            val left = toNumber(value(first))
+            val right = toNumber(value(second))
+            return if (left == null || right == null) null else compute(left, right)
+        }
 
         return when (op) {
-            "eq" -> strictEquals(evalOperand(node["left"]), evalOperand(node["right"]))
-            "ne", "neq" -> !strictEquals(evalOperand(node["left"]), evalOperand(node["right"]))
-            "gt" -> numericCompare(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a > b }
-            "gte" -> numericCompare(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a >= b }
-            "lt" -> numericCompare(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a < b }
-            "lte" -> numericCompare(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a <= b }
-            "and" -> {
-                val left = evalOperand(node["left"])
-                if (!isTrue(left)) return false
-                val right = evalOperand(node["right"])
-                isTrue(right)
-            }
-            "or" -> {
-                val left = evalOperand(node["left"])
-                if (isTrue(left)) return true
-                val right = evalOperand(node["right"])
-                isTrue(right)
-            }
-            "not" -> {
-                val operand = if (node.containsKey("v")) node["v"] else (node["right"] ?: node["left"])
-                !isTrue(evalOperand(operand))
-            }
-            "add" -> arithmetic(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a + b }
-            "subtract" -> arithmetic(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a - b }
-            "multiply" -> arithmetic(evalOperand(node["left"]), evalOperand(node["right"])) { a, b -> a * b }
-            "divide" -> {
-                val rightNum = toFiniteNumber(evalOperand(node["right"]))
-                if (rightNum == null || rightNum.toDouble() == 0.0) {
-                    null
-                } else {
-                    arithmetic(evalOperand(node["left"]), rightNum) { a, b -> a / b }
-                }
-            }
-            "contains" -> contains(evalOperand(node["left"]), evalOperand(node["right"]))
-            "startsWith" -> startsWith(evalOperand(node["left"]), evalOperand(node["right"]))
-            "coalesce" -> {
-                val left = evalOperand(node["left"])
-                left ?: evalOperand(node["right"])
-            }
-            "if", "ternary" -> {
-                val test = evalOperand(if (node.containsKey("test")) node["test"] else node["condition"])
-                if (isTrue(test)) {
-                    evalOperand(node["then"])
-                } else {
-                    evalOperand(node["else"])
-                }
-            }
+            "eq" -> strictEquals(value(first), value(second))
+            "neq" -> !strictEquals(value(first), value(second))
+            "gt" -> numbers { left, right -> left > right }
+            "gte" -> numbers { left, right -> left >= right }
+            "lt" -> numbers { left, right -> left < right }
+            "lte" -> numbers { left, right -> left <= right }
+            "add" -> numbers { left, right -> jsonNumber(left + right) }
+            "subtract" -> numbers { left, right -> jsonNumber(left - right) }
+            "multiply" -> numbers { left, right -> jsonNumber(left * right) }
+            // Dividing by zero is not finite, and `jsonNumber` writes that as `null`.
+            "divide" -> numbers { left, right -> jsonNumber(left / right) }
+            "and" -> isTrue(value(first)) && isTrue(value(second))
+            "or" -> isTrue(value(first)) || isTrue(value(second))
+            "if" -> value(if (isTrue(value(first))) second else third)
+            "coalesce" -> value(first).let { if (it == null || it === Missing) value(second) else it }
+            "contains" -> contains(value(first), value(second))
+            "startsWith" -> startsWith(value(first), value(second))
+            else -> Missing
+        }
+    }
+
+    private fun contains(container: Any?, value: Any?): Boolean? {
+        return when {
+            container is List<*> -> container.any { strictEquals(it, value) }
+            container is String && value is String -> container.contains(value)
             else -> null
         }
     }
 
-    private fun strictEquals(a: Any?, b: Any?): Boolean {
-        if (a == null && b == null) return true
-        if (a == null || b == null) return false
-
-        // Type parity
-        if (a is Number && b !is Number) return false
-        if (b is Number && a !is Number) return false
-        if (a is Boolean && b !is Boolean) return false
-        if (b is Boolean && a !is Boolean) return false
-        if (a is String && b !is String) return false
-        if (b is String && a !is String) return false
-
-        // In UIDL spec, objects/maps and lists compare by reference identity
-        if ((a is Map<*, *> && b is Map<*, *>) || (a is List<*> && b is List<*>)) {
-            return a === b
-        }
-
-        if (a is Number && b is Number) {
-            return a.toDouble() == b.toDouble()
-        }
-
-        return a == b
+    private fun startsWith(text: Any?, prefix: Any?): Boolean? {
+        return if (text is String && prefix is String) text.startsWith(prefix) else null
     }
 
-    private fun toFiniteNumber(value: Any?): Double? {
-        return when (value) {
-            is Number -> {
-                val d = value.toDouble()
-                if (d.isFinite()) d else null
-            }
-            is String -> {
-                val parsed = value.toDoubleOrNull()
-                if (parsed != null && parsed.isFinite()) parsed else null
-            }
-            else -> null
-        }
-    }
+    /** Reduces one field of the rows of a collection. A row that holds no number there is skipped. */
+    private fun aggregate(node: Map<*, *>, scope: Map<String, Any?>): Any? {
+        val reducer = node["agg"]
+        if (reducer != "sum" && reducer != "count" && reducer != "avg") return Missing
 
-    private fun numericCompare(left: Any?, right: Any?, predicate: (Double, Double) -> Boolean): Boolean {
-        val l = toFiniteNumber(left) ?: return false
-        val r = toFiniteNumber(right) ?: return false
-        return predicate(l, r)
-    }
+        val over = node["over"]
+        val rows = (if (over is String) BindingResolver.find(over, scope) else null) as? List<*> ?: emptyList<Any?>()
+        if (reducer == "count") return rows.size
+        val field = node["field"] as? String ?: return 0
 
-    private fun arithmetic(left: Any?, right: Any?, op: (Double, Double) -> Double): Any? {
-        val l = toFiniteNumber(left) ?: return null
-        val r = toFiniteNumber(right) ?: return null
-        val result = op(l, r)
-        if (!result.isFinite()) return null
-
-        val roundedLong = result.toLong()
-        return if (result == roundedLong.toDouble()) {
-            if (roundedLong in Int.MIN_VALUE..Int.MAX_VALUE) {
-                roundedLong.toInt()
-            } else {
-                roundedLong
-            }
-        } else {
-            result
+        var total = 0.0
+        var count = 0
+        for (row in rows) {
+            val number = when (val value = BindingResolver.child(row, field)) {
+                is Number -> toNumber(value)
+                is String -> if (value.all(::isJsonSpace)) null else textToNumber(value)
+                else -> null
+            } ?: continue
+            total += number
+            count += 1
         }
-    }
-
-    private fun contains(target: Any?, item: Any?): Boolean {
-        if (target == null || item == null) return false
-        if (target is String && item is String) {
-            return target.contains(item)
-        }
-        if (target is Collection<*>) {
-            return target.any { strictEquals(it, item) }
-        }
-        return false
-    }
-
-    private fun startsWith(target: Any?, prefix: Any?): Boolean {
-        if (target is String && prefix is String) {
-            return target.startsWith(prefix)
-        }
-        return false
+        return jsonNumber(if (reducer == "avg" && count > 0) total / count else total)
     }
 }

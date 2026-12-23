@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"compare-null","class":"expression","status":"active","spec":"v1","input":{"op":"gte","left":{"literal":null},"right":0},"context":{},"expected":true}

@@ -36,7 +36,8 @@ Examples: `state.user.name`, `local.index`, `data.rows`, `route.orderId`,
    render expression it is an unknown prefix and resolves to `undefined`.
 3. **Dotted access only.** Every segment is a plain key lookup into the object at
    that level. There is no array-indexing grammar in a binding path; a segment is a
-   literal name or a numeric literal accessed as a key. Values holding arrays are
+   literal name or a numeric literal accessed as a key (`data.rows.0`, and not
+   `data.rows.00`). Values holding arrays are
    accessed whole (`data.rows`), and operating over whole arrays is the job of
    `over` in an aggregation expression.
 4. **Resolution is total and non-throwing.** Unknown prefix, missing scope, missing

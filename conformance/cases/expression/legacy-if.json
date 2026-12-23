@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"legacy-if","class":"expression","status":"active","spec":"v1","input":{"if":[{"==":[{"path":"state.n"},1]},"one","other"]},"context":{"state":{"n":2}},"expected":"other"}

@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"number-text-with-suffix","class":"expression","status":"active","spec":"v1","input":{"op":"add","left":"5f","right":0},"context":{},"expected":null}

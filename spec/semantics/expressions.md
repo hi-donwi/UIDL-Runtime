@@ -15,7 +15,7 @@ code**.
 | `{"path": "<binding>"}` | A legacy alias of binding resolution: `resolvePath(path, scope)` (see `bindings.md`). |
 | `{"$bind": "<binding>"}` | Binding resolution — canonical form of `path`. |
 | `{"$expr": <Expr>}` | A wrapper carrying an expression as a value; evaluates to the inner expression's result. |
-| `{"agg": <op>, "over": <binding>, "field"?: <key>}` | Aggregate `sum`, `count`, or `avg` over the collection at `over`; rows that are not objects, or not numbers under `field`, are skipped. `count` needs no field. A missing collection aggregates to `0`. |
+| `{"agg": <op>, "over": <binding>, "field"?: <key>}` | Aggregate `sum`, `count`, or `avg` over the collection at `over`; rows that are not objects, or not numbers under `field`, are skipped. Text with a number shape counts as that number. `count` counts every row and needs no field. A missing collection aggregates to `0`. |
 
 A non-object expression (bare number, string, boolean, `null`) evaluates to itself.
 
@@ -34,11 +34,17 @@ A non-object expression (bare number, string, boolean, `null`) evaluates to itse
 | `and` | any | Operands are coerced with `Boolean()`, true when both are truthy. |
 | `or` | any | False when both are falsy, otherwise true. |
 | `not` | any | `!Boolean(operand)` on `v`. |
-| `add` `subtract` `multiply` | number | Numeric arithmetic with the same coercion and `null`-on-junk rule as comparisons. |
+| `add` `subtract` `multiply` | number | Numeric arithmetic with the same coercion and `null`-on-junk rule as comparisons. A result too large for a number is `null`, as JSON has no `Infinity`. |
 | `divide` | number | Numeric division; **divide by zero yields `null`**, never `Infinity`/`NaN`. |
 | `contains` | collection, value | Strict element membership (`===`) for arrays; substring (`includes`) for strings. Wrong container type → `null`. |
 | `startsWith` | string, string | `String.prototype.startsWith`. Either operand not a string → `null`. |
 | `coalesce` | any | `left` if not `null`/`undefined`, else `right`. |
+
+`Number()` reads `null`, `false`, an empty list and text that is empty or only white space as `0`, and
+`true` as `1`. It reads text that starts with `0x`, `0o` or `0b` in that base, and a list of one item
+as the text of that item. A missing value is no number: `{"op": "gte", "left": <missing>, "right": 0}`
+is `null`, and with `null` on the left it is `true`. A missing value is not equal to `null` either.
+Only `coalesce` treats the two alike.
 
 `eq` is the only objectwise-safe operator: for non-primitive operands it is
 **reference equality**, so comparing two separately-constructed objects is `false`.

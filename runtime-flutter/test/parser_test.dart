@@ -55,7 +55,7 @@ void main() {
       );
     });
 
-    test('rejects document without root node with INVALID_DOCUMENT', () {
+    test('rejects document without root node with DOCUMENT_VALIDATION', () {
       final json = {
         'version': '1.0.0',
         'id': 'test-doc',
@@ -64,7 +64,7 @@ void main() {
       expect(
         () => UidlParser.parse(json),
         throwsA(predicate((e) =>
-            e is UidlException && e.code == UidlErrorCodes.invalidDocument)),
+            e is UidlException && e.code == 'DOCUMENT_VALIDATION')),
       );
     });
   });

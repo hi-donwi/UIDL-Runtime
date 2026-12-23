@@ -14,12 +14,12 @@ use uidl_runtime::{
 /// fails, so no case is passed over in silence.
 const CASES: [(&str, usize); 9] = [
     ("action", 11),
-    ("action-exec", 2),
-    ("binding", 6),
+    ("action-exec", 5),
+    ("binding", 11),
     ("condition", 10),
     ("data", 2),
     ("error", 6),
-    ("expression", 22),
+    ("expression", 58),
     ("render", 14),
     ("theme", 8),
 ];

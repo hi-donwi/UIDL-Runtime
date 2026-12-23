@@ -1,5 +1,7 @@
 package dev.uidl.runtime.binding
 
+import dev.uidl.runtime.evaluator.Missing
+
 object BindingResolver {
     val renderScopePrefixes: List<String> = listOf("local", "state", "session", "route", "data", "event")
     private val bindPrefixPattern: Regex = Regex("^(local|state|session|route|data|event)(\\..+)?$")
@@ -9,29 +11,38 @@ object BindingResolver {
         return bindPrefixPattern.matches(path)
     }
 
-    @Suppress("UNCHECKED_CAST")
+    /** The value at [path] below [obj], or `null` where the path leads to nothing. */
     fun getByPath(obj: Any?, path: String): Any? {
-        if (obj == null) return null
         if (path.isEmpty()) return obj
+        return below(obj, path).takeUnless { it === Missing }
+    }
 
-        val keys = path.split('.')
-        var current: Any? = obj
+    /** Whether [key] names a member of a host language's object and no key of the model (ADR-0013). */
+    fun isReservedSegment(key: String): Boolean {
+        return key == "__proto__" || key == "constructor" || key == "prototype"
+    }
 
-        for (key in keys) {
-            current = when (current) {
-                is Map<*, *> -> (current as Map<String, Any?>)[key]
-                is List<*> -> {
-                    val index = key.toIntOrNull()
-                    if (index != null && index in current.indices) {
-                        current[index]
-                    } else {
-                        return null
-                    }
-                }
-                else -> return null
-            }
+    private fun below(value: Any?, path: String): Any? {
+        var current = value
+        for (key in path.split('.')) {
+            if (isReservedSegment(key)) return Missing
+            current = child(current, key)
+            if (current === Missing) return Missing
         }
         return current
+    }
+
+    /** What [value] holds under [key]: an object by its key, and a list by a position such as `0`. */
+    internal fun child(value: Any?, key: String): Any? {
+        return when (value) {
+            is Map<*, *> -> if (value.containsKey(key)) value[key] else Missing
+            is List<*> -> {
+                // Only the way JSON writes a number names a position: `1`, and not `01` or `+1`.
+                val index = key.toIntOrNull()
+                if (index != null && index in value.indices && index.toString() == key) value[index] else Missing
+            }
+            else -> Missing
+        }
     }
 
     @Suppress("UNCHECKED_CAST")
@@ -55,19 +66,23 @@ object BindingResolver {
         current[lastKey] = value
     }
 
+    /**
+     * The value of a binding path such as `state.user.name`, or `null` for a path that leads to
+     * nothing and for one that starts with no scope (`spec/semantics/bindings.md`). `event` is in
+     * the scope only while an action runs.
+     */
     fun resolvePath(path: String, scope: Map<String, Any?>): Any? {
-        for (prefix in renderScopePrefixes) {
-            if (path.startsWith("$prefix.")) {
-                val target = scope[prefix] ?: return null
-                val subPath = path.substring(prefix.length + 1)
-                return getByPath(target, subPath)
-            } else if (path == prefix) {
-                return scope[prefix]
-            }
-        }
+        return find(path, scope).takeUnless { it === Missing }
+    }
 
-        // Fallback: direct path resolution against root scope
-        return getByPath(scope, path)
+    /** As [resolvePath], with [Missing] for a path that leads to nothing. */
+    internal fun find(path: String, scope: Map<String, Any?>): Any? {
+        if (path == "event") return child(scope, path)
+        val dot = path.indexOf('.')
+        if (dot < 0) return Missing
+        val prefix = path.substring(0, dot)
+        if (prefix !in renderScopePrefixes) return Missing
+        return below(child(scope, prefix), path.substring(dot + 1))
     }
 
     @Suppress("UNCHECKED_CAST")

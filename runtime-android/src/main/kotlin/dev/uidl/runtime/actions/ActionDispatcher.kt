@@ -37,6 +37,12 @@ class ActionDispatcher(
             "validate"
         )
 
+        /**
+         * The keys that make the value of a `setState` an expression. The specification has the first
+         * two; documents for earlier versions of this runtime also write one without its `$expr`.
+         */
+        private val EXPRESSION_KEYS = listOf("\$bind", "\$expr", "op", "literal")
+
         fun isReservedDataEnvelopePath(path: String): Boolean {
             val normalized = if (path.startsWith("state.")) path.substring("state.".length) else path
             return normalized == "\$data" || normalized.startsWith("\$data.")
@@ -105,12 +111,25 @@ class ActionDispatcher(
                     val mergedScope = scope.toMutableMap().apply {
                         if (eventPayload != null) put("event", eventPayload)
                     }
-                    val resolvedValue = ExpressionEvaluator.evaluate(value, mergedScope)
+                    val resolvedValue = when {
+                        // `value: null` means what the event produced (actions.md).
+                        value == null -> eventPayload
+                        value is Map<*, *> && EXPRESSION_KEYS.any(value::containsKey) ->
+                            ExpressionEvaluator.evaluate(value, mergedScope)
+                        // Any other map or list is the document's own data.
+                        else -> value
+                    }
                     if (targetPath != null) {
                         if (isReservedDataEnvelopePath(targetPath)) {
                             throw UidlException(
                                 code = UidlErrorCodes.INVALID_STATE,
                                 message = "setState path \"$targetPath\" targets the reserved \$data envelope. Documents may read state.\$data.* but must not write it."
+                            )
+                        }
+                        if (targetPath.split('.').any(BindingResolver::isReservedSegment)) {
+                            throw UidlException(
+                                code = UidlErrorCodes.INVALID_STATE,
+                                message = "setState path \"$targetPath\" names a reserved path segment."
                             )
                         }
                         BindingResolver.setByPath(state, targetPath, resolvedValue)

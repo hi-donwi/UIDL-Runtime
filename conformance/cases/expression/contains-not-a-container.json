@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"contains-not-a-container","class":"expression","status":"active","spec":"v1","input":{"op":"contains","left":5,"right":5},"context":{},"expected":null}

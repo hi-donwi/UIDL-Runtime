@@ -97,5 +97,20 @@ void main() {
       final result = ExpressionEvaluator.evaluate(deeplyNested, {});
       expect(result, isNull);
     });
+
+    test('still reads the names of earlier versions', () {
+      const scope = <String, dynamic>{};
+      expect(ExpressionEvaluator.evaluate({'op': 'ne', 'left': 1, 'right': 2}, scope), isTrue);
+      expect(
+        ExpressionEvaluator.evaluate({'op': 'ternary', 'condition': true, 'then': 'a', 'else': 'b'}, scope),
+        'a',
+      );
+      expect(ExpressionEvaluator.evaluate({'op': 'not', 'right': true}, scope), isFalse);
+    });
+
+    test('gives whole numbers without a fraction', () {
+      final half = ExpressionEvaluator.evaluate({'op': 'divide', 'left': 10, 'right': 2}, const {});
+      expect('$half', '5');
+    });
   });
 }

@@ -4,6 +4,12 @@
 * **Changed ids**: an item of a repeat has the id `<id>-repeat-<index>`. It was `<id>_<index>`. A test that finds an item by its `ValueKey` needs the new one.
 * **Changed layout**: a `Row`, `Column`, `Wrap`, `Stack`, `ListView` or `GridView` lays out the items of a repeat beside its other children. They were in a column of their own, also inside a row, and a repeated `Positioned` in a `Stack` failed. A hidden node leaves no empty box, so it takes no `spacing`.
 * **Changed conditions**: an empty list or object counts as true, and `NaN` as false, as `expressions.md` says.
+* **Expressions** follow the specification (`expressions.md`), as on the other runtimes: the aggregates `sum`, `avg` and `count`; `true`, `null` and empty text read as a number; a missing value is not equal to `null`; and an expression nested too deep gives nothing as a whole.
+* **Whole numbers**: `10 / 2` gives `5` and shows as `5`. It gave `5.0`.
+* **Earlier names**: the operators `ne` and `ternary`, `condition` for the `test` of an `if`, and `right` or `left` for the `v` of a `not` are still read. No version of the specification has them and no other runtime reads them, so write `neq`, `if`, `test` and `v`.
+* **Bindings**: a scope without a path (`state`) and a position written as `01` lead to nothing.
+* **setState** writes a map or a list as it is. A map without an operator was written as `null`.
+* **Error codes**: a document that is not valid is refused with `DOCUMENT_VALIDATION`, the code of the specification. It was `INVALID_DOCUMENT`. `UidlErrorCodes.invalidDocument` and `unknownComponent` keep their names.
 * **DataTable** shows one page at a time (`paginate`, `pageSizes`), and says so when it has no rows. It built every row. A table with fewer rows than the first page size, 50 by default, has no controls.
 * **A new document is shown**: `UidlRenderer` takes a new document, `context`, session, route, data and handlers. It kept what it was first given. The same document, also as an equal copy, keeps its state; another `id` or other initial state starts over.
 * **State stays with its widget** when a node before it appears or disappears.

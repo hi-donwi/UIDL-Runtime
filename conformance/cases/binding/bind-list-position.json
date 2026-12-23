@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"bind-list-position","class":"binding","status":"active","spec":"v1","input":{"$bind":"data.rows.1.name"},"context":{"data":{"rows":[{"name":"a"},{"name":"b"}]}},"expected":"b"}

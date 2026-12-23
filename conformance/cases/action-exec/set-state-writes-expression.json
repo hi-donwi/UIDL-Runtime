@@ -1,0 +1,15 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-writes-expression",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "setState": {
+      "path": "form.count",
+      "value": { "$expr": { "op": "add", "left": { "$bind": "state.form.count" }, "right": 1 } }
+    }
+  },
+  "context": { "state": { "form": { "count": 1, "name": "x" } } },
+  "expected": { "ok": true, "state": { "form": { "count": 2, "name": "x" } } }
+}

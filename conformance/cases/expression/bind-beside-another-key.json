@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"bind-beside-another-key","class":"expression","status":"active","spec":"v1","malformed":true,"input":{"$bind":"state.n","unit":"kg"},"context":{"state":{"n":1}},"expected":null}

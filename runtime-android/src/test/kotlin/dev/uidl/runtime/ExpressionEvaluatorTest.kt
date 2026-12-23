@@ -37,8 +37,8 @@ class ExpressionEvaluatorTest {
         assertThat(ExpressionEvaluator.evaluateCondition(0, scope)).isFalse()
         assertThat(ExpressionEvaluator.evaluateCondition("non-empty", scope)).isTrue()
         assertThat(ExpressionEvaluator.evaluateCondition("", scope)).isFalse()
-        assertThat(ExpressionEvaluator.evaluateCondition(listOf("a"), scope)).isTrue()
-        assertThat(ExpressionEvaluator.evaluateCondition(emptyList<Any>(), scope)).isTrue()
+        assertThat(ExpressionEvaluator.evaluateCondition(mapOf("literal" to listOf("a")), scope)).isTrue()
+        assertThat(ExpressionEvaluator.evaluateCondition(mapOf("literal" to emptyList<Any>()), scope)).isTrue()
     }
 
     @Test
@@ -62,5 +62,20 @@ class ExpressionEvaluatorTest {
             "right" to mapOf("\$bind" to "state.fallback")
         )
         assertThat(ExpressionEvaluator.evaluate(coalesceExpr, scope)).isEqualTo("Default Title")
+    }
+
+    @Test
+    fun `still reads the names of earlier versions`() {
+        val scope = emptyMap<String, Any?>()
+        assertThat(ExpressionEvaluator.evaluate(mapOf("op" to "ne", "left" to 1, "right" to 2), scope)).isEqualTo(true)
+        val ternary = mapOf("op" to "ternary", "condition" to true, "then" to "a", "else" to "b")
+        assertThat(ExpressionEvaluator.evaluate(ternary, scope)).isEqualTo("a")
+        assertThat(ExpressionEvaluator.evaluate(mapOf("op" to "not", "right" to true), scope)).isEqualTo(false)
+    }
+
+    @Test
+    fun `gives whole numbers without a fraction`() {
+        val divide = mapOf("op" to "divide", "left" to 10, "right" to 2)
+        assertThat(ExpressionEvaluator.evaluate(divide, emptyMap()).toString()).isEqualTo("5")
     }
 }

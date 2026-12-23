@@ -136,10 +136,6 @@ class ActionDispatcher {
     return normalized == r'$data' || normalized.startsWith(r'$data.');
   }
 
-  /// Path segments that address an object's prototype in the reference runtime. No path may
-  /// name one, so that a document is refused the same everywhere (bindings.md).
-  static const Set<String> _reservedSegments = {'__proto__', 'constructor', 'prototype'};
-
   /// The fields through which an action of the spec names a state path that it writes, and the
   /// `resultPath` and `errorPath` this runtime also reads for `api` and `query`.
   static const Map<String, List<String>> _statePathFields = {
@@ -156,7 +152,7 @@ class ActionDispatcher {
       reason = '$field must be a non-empty state path.';
     } else if (isReservedDataEnvelopePath(path)) {
       reason = '$field "$path" targets the reserved \$data envelope. Documents may read state.\$data.* but must not write it.';
-    } else if (path.split('.').any(_reservedSegments.contains)) {
+    } else if (path.split('.').any(isReservedSegment)) {
       reason = '$field "$path" names a reserved path segment.';
     }
     if (reason != null) throw UidlException(code: UidlErrorCodes.invalidState, message: reason);
@@ -176,6 +172,16 @@ class ActionDispatcher {
     if (path is! String || path.isEmpty) return;
     setByPath(state, path.startsWith('state.') ? path.substring(6) : path, value);
     onStateChanged?.call();
+  }
+
+  /// The keys that make the value of a `setState` an expression. The specification has the first
+  /// two; documents for earlier versions of this runtime also write one without its `$expr`.
+  static const List<String> _expressionKeys = [r'$bind', r'$expr', 'op', 'literal'];
+
+  /// What `setState` writes for `value`. Any other map or list is the document's own data.
+  static dynamic _valueToWrite(dynamic value, Map<String, dynamic> scope) {
+    final isExpression = value is Map && _expressionKeys.any(value.containsKey);
+    return isExpression ? ExpressionEvaluator.evaluate(value, scope) : value;
   }
 
   /// `value` with every `{"$bind": ...}` and `{"$expr": ...}` in it resolved against `scope`.
@@ -431,11 +437,9 @@ class ActionDispatcher {
         if (actionConfig is Map) {
           final path = actionConfig['path'] ?? actionConfig['target'];
           _assertWritableStatePath('setState.path', path);
+          final value = actionConfig['value'];
           // `value: null`, or no value, means what the event produced (actions.md).
-          final value = actionConfig['value'] == null && eventPayload != null
-              ? eventPayload
-              : ExpressionEvaluator.evaluate(actionConfig['value'], effectiveScope);
-          _write(path, value);
+          _write(path, value == null ? eventPayload : _valueToWrite(value, effectiveScope));
         }
         break;
 
