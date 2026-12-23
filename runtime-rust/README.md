@@ -5,7 +5,7 @@ document describes a screen as JSON: its widgets, state, data sources and action
 what the document says and leaves two things to you: drawing the widgets and reaching the outside
 world.
 
-It passes the same 125 conformance cases as the TypeScript, Android and Flutter runtimes.
+It passes the same 127 conformance cases as the TypeScript, Android and Flutter runtimes.
 
 - **Any user interface.** `render` gives a plain tree of widgets with their props resolved. Draw it
   with egui, iced, Slint, Dioxus, Leptos or GTK, or send it to a client as JSON.

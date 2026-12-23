@@ -23,7 +23,7 @@ import type { DataAdapter } from "../data/types";
 import { evaluate, type RenderScope } from "../expr/evaluate";
 import { hasOwn } from "../utils/hasOwn";
 import { createEventBus } from "./eventBus";
-import { findRefusedStatePaths, type StateWritingActionKind } from "./statePaths";
+import { findRefusedStatePaths, withoutStateScope, type StateWritingActionKind } from "./statePaths";
 
 /**
  * Resolves `{"$bind": "event"}` (the whole eventValue) or `{"$bind": "event.<path>"}` (a field
@@ -338,6 +338,11 @@ export class ActionInterpreter {
     }
   }
 
+  /** Writes at a state path of an action. A path that is left out or empty is not written. */
+  private writeState(path: string | undefined, value: unknown): void {
+    if (path) this.stateStore?.setState(withoutStateScope(path), value);
+  }
+
   private executeAction(action: Action, eventValue?: unknown): void {
     if (isActionOfKind(action, "sequence")) {
       for (const seqAction of action.sequence) {
@@ -379,7 +384,7 @@ export class ActionInterpreter {
         resolvedValue = value;
       }
 
-      this.stateStore?.setState(path, resolvedValue);
+      this.writeState(path, resolvedValue);
       return;
     }
 
@@ -458,9 +463,9 @@ export class ActionInterpreter {
 
   private executeMutation(config: MutationActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("mutate", config);
-    if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
-    if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
-    if (config.fieldErrorsPath) this.stateStore?.setState(config.fieldErrorsPath, {});
+    this.writeState(config.statusPath, "loading");
+    this.writeState(config.errorPath, undefined);
+    this.writeState(config.fieldErrorsPath, {});
     void this.runMutation(config, eventValue);
   }
 
@@ -475,19 +480,19 @@ export class ActionInterpreter {
       }
 
       const data = await this.mutationHandler(request);
-      if (config.resultPath) this.stateStore?.setState(config.resultPath, data);
-      if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
-      if (config.fieldErrorsPath) this.stateStore?.setState(config.fieldErrorsPath, {});
-      if (config.statusPath) this.stateStore?.setState(config.statusPath, "success");
+      this.writeState(config.resultPath, data);
+      this.writeState(config.errorPath, undefined);
+      this.writeState(config.fieldErrorsPath, {});
+      this.writeState(config.statusPath, "success");
 
       const response: MutationResponse = { success: true, request, data };
       this.eventBus.emit("mutation-response", response);
       this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
-      if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
-      if (config.errorPath) this.stateStore?.setState(config.errorPath, normalized.message);
-      if (config.fieldErrorsPath) this.stateStore?.setState(config.fieldErrorsPath, normalized.fields ?? {});
+      this.writeState(config.statusPath, "error");
+      this.writeState(config.errorPath, normalized.message);
+      this.writeState(config.fieldErrorsPath, normalized.fields ?? {});
 
       const response: MutationResponse = {
         success: false,
@@ -542,8 +547,8 @@ export class ActionInterpreter {
 
   private executeCommand(config: CommandActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("command", config);
-    if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
-    if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
+    this.writeState(config.statusPath, "loading");
+    this.writeState(config.errorPath, undefined);
     void this.runCommand(config, eventValue);
   }
 
@@ -558,17 +563,17 @@ export class ActionInterpreter {
       }
 
       const data = await this.commandHandler(request);
-      if (config.resultPath) this.stateStore?.setState(config.resultPath, data);
-      if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
-      if (config.statusPath) this.stateStore?.setState(config.statusPath, "success");
+      this.writeState(config.resultPath, data);
+      this.writeState(config.errorPath, undefined);
+      this.writeState(config.statusPath, "success");
 
       const response: CommandResponse = { success: true, request, data };
       this.eventBus.emit("command-response", response);
       this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
-      if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
-      if (config.errorPath) this.stateStore?.setState(config.errorPath, normalized.message);
+      this.writeState(config.statusPath, "error");
+      this.writeState(config.errorPath, normalized.message);
 
       const response: CommandResponse = {
         success: false,
@@ -598,8 +603,8 @@ export class ActionInterpreter {
 
   private executeDownload(config: DownloadActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("download", config);
-    if (config.statusPath) this.stateStore?.setState(config.statusPath, "loading");
-    if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
+    this.writeState(config.statusPath, "loading");
+    this.writeState(config.errorPath, undefined);
     void this.runDownload(config, eventValue);
   }
 
@@ -614,17 +619,17 @@ export class ActionInterpreter {
       }
 
       const data = await this.downloadHandler(request);
-      if (config.resultPath) this.stateStore?.setState(config.resultPath, data);
-      if (config.errorPath) this.stateStore?.setState(config.errorPath, undefined);
-      if (config.statusPath) this.stateStore?.setState(config.statusPath, "success");
+      this.writeState(config.resultPath, data);
+      this.writeState(config.errorPath, undefined);
+      this.writeState(config.statusPath, "success");
 
       const response: DownloadResponse = { success: true, request, data };
       this.eventBus.emit("download-response", response);
       this.followUp(config.onSuccess, data);
     } catch (error) {
       const normalized = normalizeMutationError(error);
-      if (config.statusPath) this.stateStore?.setState(config.statusPath, "error");
-      if (config.errorPath) this.stateStore?.setState(config.errorPath, normalized.message);
+      this.writeState(config.statusPath, "error");
+      this.writeState(config.errorPath, normalized.message);
 
       const response: DownloadResponse = {
         success: false,
@@ -796,9 +801,7 @@ export class ActionInterpreter {
 
       const data = JSON.parse(text);
 
-      if (config.dataSource && this.stateStore) {
-        this.stateStore.setState(config.dataSource, data);
-      }
+      this.writeState(config.dataSource, data);
 
       this.eventBus.emit("api-response", { success: true, data });
     } catch (error) {

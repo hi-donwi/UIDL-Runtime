@@ -47,4 +47,4 @@ Run the full unit and cross-platform conformance suite:
 
 This runs:
 - Unit tests for AST parser, expression evaluator, and binding resolver.
-- Full cross-platform conformance test suite (125 active test fixtures across 9 domains: expression, condition, binding, action, action-exec, error, render, data, theme).
+- Full cross-platform conformance test suite (127 active test fixtures across 9 domains: expression, condition, binding, action, action-exec, error, render, data, theme).

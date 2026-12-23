@@ -82,7 +82,8 @@ them today — see `ActionInterpreter.run`.
    the path is validated at execution and a bad path reports `INVALID_STATE`. The
    same validation covers every other state path an action names (`statusPath`,
    `errorPath`, `fieldErrorsPath`, `resultPath`, `api.dataSource`) and runs before the
-   action writes anything or calls the host (mutations.md, rule 5).
+   action writes anything or calls the host (mutations.md, rule 6). A path may start with
+   its scope: `state.form.status` and `form.status` are one place (mutations.md, rule 5).
 4. **`api`/`mutate`/`command`/`download`/`query` are fail-closed by default.** `api`
    refuses to run without an allowlist; `mutate`, `command`, and `download` refuse
    without a host handler; `query` refuses without a `dataAdapter` (or for a target

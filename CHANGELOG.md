@@ -20,7 +20,14 @@ All notable changes to this project are documented here. The format follows
   repeats, slots, ids, props and limits. Thirteen shared cases list the nodes, and every runtime runs
   them (ADR-0027).
 - Shared cases for every operator and aggregate of the expression grammar, for the values that read as
-  a number, and for binding paths. There are 125 shared cases now.
+  a number, and for binding paths. There are 127 shared cases now.
+
+### Changed
+
+- A state path of an action may start with its scope, as a binding does: `state.form.status` and
+  `form.status` are one place, for `setState.path`, `statusPath`, `errorPath`, `fieldErrorsPath`,
+  `resultPath` and `api.dataSource`. The React, Rust and Android runtimes wrote the first below a key
+  named `state`, where no binding of the document read it (ADR-0028).
 
 ### Fixed
 

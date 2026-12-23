@@ -1,0 +1,10 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-path-with-scope",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": { "setState": { "path": "state.form.status", "value": "sent" } },
+  "context": { "state": { "form": { "status": "draft", "name": "x" } } },
+  "expected": { "ok": true, "state": { "form": { "status": "sent", "name": "x" } } }
+}

@@ -205,7 +205,11 @@ pub(crate) fn state_path(
         Some(Value::String(_)) if kind != "setState" => return Ok(None),
         _ => return refuse("must be a state path that is not empty.".into()),
     };
+    // A path may start with its scope, as a binding does (ADR-0028).
     let in_state = path.strip_prefix("state.").unwrap_or(path);
+    if in_state.is_empty() {
+        return refuse("must be a state path that is not empty.".into());
+    }
     if in_state == "$data" || in_state.starts_with("$data.") {
         return refuse(format!(
             "\"{path}\" is in the $data envelope, which a document reads and never writes."
@@ -216,7 +220,7 @@ pub(crate) fn state_path(
             "\"{path}\" names \"{segment}\", which is not a key of the model."
         ));
     }
-    Ok(Some(path.clone()))
+    Ok(Some(in_state.to_owned()))
 }
 
 /// The value a `$bind` gives while an action runs: `event`, or a path below it.

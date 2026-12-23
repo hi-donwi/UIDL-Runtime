@@ -46,3 +46,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0025](0025-the-rust-runtime-does-no-input-or-output.md) | The Rust runtime does no input or output | Accepted | 2026-12-23 |
 | [0026](0026-a-document-renders-a-limited-number-of-nodes.md) | A document renders a limited number of nodes | Accepted | 2026-12-23 |
 | [0027](0027-every-runtime-shows-the-same-nodes.md) | Every runtime shows the same nodes | Accepted | 2026-12-23 |
+| [0028](0028-a-state-path-may-start-with-its-scope.md) | A state path may start with its scope | Accepted | 2026-12-23 |

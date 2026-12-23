@@ -1,0 +1,10 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-rejects-scope-alone",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": { "setState": { "path": "state.", "value": 1 } },
+  "context": { "state": { "count": 0 } },
+  "expected": { "ok": false, "code": "INVALID_STATE", "state": { "count": 0 } }
+}

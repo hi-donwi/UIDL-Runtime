@@ -148,7 +148,7 @@ class ActionDispatcher {
 
   static void _assertWritableStatePath(String field, Object? path) {
     String? reason;
-    if (path is! String || path.isEmpty) {
+    if (path is! String || path.isEmpty || path == 'state.') {
       reason = '$field must be a non-empty state path.';
     } else if (isReservedDataEnvelopePath(path)) {
       reason = '$field "$path" targets the reserved \$data envelope. Documents may read state.\$data.* but must not write it.';
@@ -159,7 +159,7 @@ class ActionDispatcher {
   }
 
   /// Refuses the action for the first path it may not write, before it writes anything or
-  /// calls the host (mutations.md, rule 5). A path that is left out is not written.
+  /// calls the host (mutations.md, rule 6). A path that is left out is not written.
   static void _assertWritableStatePaths(String kind, Map<String, dynamic> config) {
     for (final field in _statePathFields[kind]!) {
       final path = config[field];

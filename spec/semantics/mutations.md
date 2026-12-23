@@ -41,11 +41,16 @@ approved contract for the document-visible mutation surface.
 4. **After a mutation, the referencing subtree re-renders.** Which subtrees re-render
    and how the schedule is batched is an implementation decision, but a mutation is
    the only document-driven reason a node's bindings re-evaluate.
-5. **Every state path an action names is validated before the action runs**
+5. **A state path of an action may start with its scope** (ADR-0028). `state.form.status`
+   and `form.status` are one place, in every field that names a state path. One `state.`
+   is dropped: a key of the state that is itself named `state` is written as
+   `state.state.<path>`, as a binding reads it.
+6. **Every state path an action names is validated before the action runs**
    (ADR-0013). That is `setState.path`; `statusPath`, `errorPath`, `fieldErrorsPath`
    and `resultPath` of `mutate`, `command` and `download`; and `api.dataSource`. A path
    into the reserved `$data` namespace (`state.md`), a path with a reserved segment
-   (`bindings.md`), or a path that is empty or not a string reports `INVALID_STATE`.
+   (`bindings.md`), or a path that is empty, `state.` alone or not a string reports
+   `INVALID_STATE`.
    The action then writes nothing and the host handler is not called.
 
 ## Fail-closed defaults
