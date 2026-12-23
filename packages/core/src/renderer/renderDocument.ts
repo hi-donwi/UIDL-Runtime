@@ -1,6 +1,7 @@
 import React from "react";
 import type { ComponentRegistry, UIDLDocument, Theme, LayoutConfig } from "../types";
 import { renderNode } from "./RenderNode";
+import { assertRenderedNodeCount } from "./renderedNodes";
 import { getTheme } from "../theme/registry";
 import { themeToCssVariablesMap } from "../theme/tailwind";
 import { getByPath, type DocumentStateStore } from "../state/createDocumentState";
@@ -59,6 +60,13 @@ export interface RenderOptions {
   apiMaxResponseBytes?: number;
   /** Max number of `api` actions to run concurrently; further calls fail fast. Default 6. */
   apiMaxConcurrentCalls?: number;
+  /**
+   * How many nodes the document may render, with its definitions expanded and its repeated nodes
+   * counted once per item, whether or not a condition hides them. A document over the limit is
+   * not rendered: `renderUIDocument` throws, and `UIDocumentRenderer` shows its error fallback.
+   * Default 100,000.
+   */
+  maxRenderedNodeCount?: number;
   /**
    * BCP 47 tag for the runtime's own text (close buttons, pagination, empty states, accessible
    * names) and the default number/date formatting locale of components that format values.
@@ -254,6 +262,7 @@ export function renderUIDocument(
 ): React.ReactNode {
   warnIfUnresolvedQuery(document);
   const { theme, data, stateSnapshot, session, customComponents, interpreter } = createRenderContext(document, options);
+  assertRenderedNodeCount(document.root, { definitions: document.definitions, data }, options.maxRenderedNodeCount);
 
   const rendered = renderNode(document.root, {
     theme,

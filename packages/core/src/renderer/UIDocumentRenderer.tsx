@@ -10,6 +10,7 @@ import {
   withRuntimeMessages,
 } from "./renderDocument";
 import { DocumentTree, type LiveDocument } from "./DocumentNode";
+import { assertRenderedNodeCount } from "./renderedNodes";
 import {
   useDocumentRuntime,
   useDocumentStateStore,
@@ -32,8 +33,8 @@ import { canSubscribe, openDataSourceSubscriptions } from "../state/dataSourceSu
 export interface UIDocumentRendererProps extends RenderOptions {
   document: UIDLDocument;
   /**
-   * Told when the document fails while it renders: a widget that throws, or a document whose
-   * version this runtime cannot render. The fallback is on screen by then, and the report
+   * Told when the document fails while it renders: a widget that throws, a document whose
+   * version this runtime cannot render, or one that renders more than `maxRenderedNodeCount` nodes. The fallback is on screen by then, and the report
    * says `fatal: true`.
    *
    * Told as well, after the commit and with `fatal: false`, about a node the runtime cannot
@@ -120,6 +121,7 @@ function MountedDocument({
   apiAllowlist,
   apiMaxResponseBytes,
   apiMaxConcurrentCalls,
+  maxRenderedNodeCount,
   locale,
   messages,
   onError,
@@ -217,6 +219,12 @@ function MountedDocument({
   const view = useMemo(
     () => resolveDocumentView(document, { theme, dataSources: effectiveDataSources }, storeState, dataOf),
     [document, theme, effectiveDataSources, storeState, dataOf],
+  );
+
+  // Before any node renders, and again when the rows of a repeated node may have changed.
+  useMemo(
+    () => assertRenderedNodeCount(document.root, { definitions: document.definitions, data: view.data }, maxRenderedNodeCount),
+    [document.root, document.definitions, view.data, maxRenderedNodeCount],
   );
 
   const [dialog, setDialog] = useState<DialogRequest | null>(null);

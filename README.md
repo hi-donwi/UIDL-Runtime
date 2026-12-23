@@ -146,8 +146,10 @@ export function InvoicePage({ document }: { document: UIDLDocument }) {
 }
 ```
 
-A document that fails while it renders, because a widget throws or because this runtime cannot
-render its version, does not take the page around it down. `errorFallback`, or the runtime's
+A document that fails while it renders, because a widget throws, because this runtime cannot
+render its version or because it renders more than 100,000 nodes (`maxRenderedNodeCount`,
+[ADR-0026](docs/adr/0026-a-document-renders-a-limited-number-of-nodes.md)), does not take the
+page around it down. `errorFallback`, or the runtime's
 own message, takes its place, and `onError` is told with `fatal: true`. `onError` is also told,
 with `fatal: false`, about a node the runtime cannot render and an action that fails when it
 runs ([ADR-0017](docs/adr/0017-a-failing-document-shows-a-fallback.md)).

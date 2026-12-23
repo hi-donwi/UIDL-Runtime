@@ -24,8 +24,8 @@ export interface RenderScope extends ExprRenderScope {
   actionInterpreter?: ActionInterpreter;
   registry?: ComponentRegistry;
   definitions?: Record<string, UIDLNode>;
-  /** componentIds currently being expanded, ancestor-first — used to detect circular references. */
-  componentStack?: string[];
+  /** The definitions the node was written in. Unset for a node outside all of them. */
+  place?: DefinitionPlace;
   /** Host-registered custom React components accessible via { type: "custom", props: { component: "Name" } } */
   customComponents?: Record<string, React.ComponentType<Record<string, unknown>>>;
   /**
@@ -33,6 +33,22 @@ export interface RenderScope extends ExprRenderScope {
    * the host, because React is rendering. Unset, only a development build names the node.
    */
   noteFailure?: (report: DocumentErrorReport) => void;
+}
+
+/** Where a node was written: inside the content of which definitions. */
+export interface DefinitionPlace {
+  /** The componentIds of those definitions, outermost first. One of them must not be expanded again. */
+  stack: readonly string[];
+  /**
+   * What the instance of the innermost definition gave to it. These nodes were written where the
+   * instance was, so an instance of the same definition among them is no circle.
+   */
+  given: { nodes: ReadonlySet<UIDLNode>; place: DefinitionPlace | undefined };
+}
+
+/** The place of `child`, a node below one that has `place`. */
+export function placeBelow(child: UIDLNode, place: DefinitionPlace | undefined): DefinitionPlace | undefined {
+  return place?.given.nodes.has(child) ? place.given.place : place;
 }
 
 type NodeComponent = React.ComponentType<Record<string, unknown>>;
@@ -62,13 +78,9 @@ const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange"]);
  */
 export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.ReactNode {
   if (node.componentId) {
-    const found = componentDefinition(node.componentId, scope.definitions, scope.componentStack);
-    if ("failure" in found) return leaveOut(node, scope, found.failure.code, found.failure.message);
-
-    return renderNode(instantiateComponent(node, found.definition), {
-      ...scope,
-      componentStack: [...(scope.componentStack ?? []), node.componentId],
-    });
+    const expansion = expandInstance(node, node.componentId, scope.definitions, scope.place);
+    if ("failure" in expansion) return leaveOut(node, scope, expansion.failure.code, expansion.failure.message);
+    return renderNode(expansion.instance, { ...scope, place: expansion.place });
   }
 
   const plan = planNode(node, scope);
@@ -79,7 +91,7 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
   const normalized = normalizeNodeResponsive(node);
   const view = viewOf(normalized, plan, scope);
   return renderView(normalized, plan, view, scope, resolveEvents(normalized.events ?? {}, scope.actionInterpreter, normalized.type), {
-    child: (child) => renderNode(child, scope),
+    child: (child) => renderNode(child, { ...scope, place: placeBelow(child, scope.place) }),
     item: (item, index, itemName) =>
       renderNode(repeatItemNode(normalized, itemName, item, index), {
         ...scope,
@@ -89,23 +101,28 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
 }
 
 /**
- * The definition a node that names `componentId` expands to, or why it cannot be expanded where
- * it is: the definition takes part in a circle of definitions, or the document has none.
+ * What a node that names `componentId` expands to: the instance of the definition, and the place
+ * of the nodes below it. Or why it cannot be expanded where it is: it was written in the content
+ * of that same definition, or the document has no such definition.
  */
-export function componentDefinition(
+export function expandInstance(
+  node: UIDLNode,
   componentId: string,
   definitions: Record<string, UIDLNode> | undefined,
-  componentStack: string[] | undefined,
-): { definition: UIDLNode } | { failure: { code: string; message: string } } {
-  if (componentStack?.includes(componentId)) {
-    const circle = [...componentStack, componentId].join(" -> ");
-    return { failure: { code: ERROR_CODES.DOCUMENT_VALIDATION, message: `Circular componentId reference detected: ${circle}` } };
+  place: DefinitionPlace | undefined,
+): { instance: UIDLNode; place: DefinitionPlace } | { failure: { code: string; message: string } } {
+  const stack = [...(place?.stack ?? []), componentId];
+  if (place?.stack.includes(componentId)) {
+    const message = `Circular componentId reference detected: ${stack.join(" -> ")}`;
+    return { failure: { code: ERROR_CODES.DOCUMENT_VALIDATION, message } };
   }
-  const definition = definitions?.[componentId];
+  const definition = definitions && hasOwn(definitions, componentId) ? definitions[componentId] : undefined;
   if (!definition) {
     return { failure: { code: ERROR_CODES.UNSUPPORTED_COMPONENT, message: `Unknown componentId: ${componentId}` } };
   }
-  return { definition };
+
+  const nodes = new Set([...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]);
+  return { instance: instantiateComponent(node, definition), place: { stack, given: { nodes, place } } };
 }
 
 /**
@@ -419,7 +436,9 @@ function resolveProps(
   for (const [key, value] of Object.entries(props)) {
     let resolvedValue = value;
     let origin: PropOrigin = "literal";
-    if (value && typeof value === "object" && hasOwn(value, "$bind")) {
+    if (isRepeatedItem(key, value, scope)) {
+      origin = "resolved";
+    } else if (value && typeof value === "object" && hasOwn(value, "$bind")) {
       resolvedValue = resolveBinding((value as { $bind: string }).$bind, scope, notes);
       origin = "resolved";
     } else if (value && typeof value === "object" && hasOwn(value, "$expr")) {
@@ -440,6 +459,11 @@ function resolveProps(
   }
 
   return resolved;
+}
+
+/** Whether a prop is the item that a `repeat` gave the node: a row of data, which is passed on as it is. */
+function isRepeatedItem(key: string, value: unknown, scope: RenderScope): boolean {
+  return typeof value === "object" && scope.local !== undefined && hasOwn(scope.local, key) && scope.local[key] === value;
 }
 
 function resolveDataSourceProps(
