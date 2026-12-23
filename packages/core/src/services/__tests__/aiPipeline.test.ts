@@ -310,7 +310,23 @@ describe("AI UIDL Generation & Validation Pipeline", () => {
         semanticOptions: { maxNodeCount: 10 },
       });
       expect(result.success).toBe(false);
-      expect(result.issues.some((i) => i.code === "NODE_COUNT_EXCEEDED")).toBe(true);
+      expect(result.issues.map((i) => i.code)).toEqual(["NODE_COUNT_EXCEEDED"]);
+      expect(result.metrics.nodeCount).toBe(21);
+    });
+
+    it("refuses, and does not throw, a document nested deeper than the call stack", () => {
+      const levels = 50_000;
+      let node: UIDLNode = { id: "leaf", type: "Text" };
+      for (let i = 0; i < levels; i++) node = { id: `n${i}`, type: "Column", children: [node] };
+      let prop: unknown = 1;
+      for (let i = 0; i < levels; i++) prop = { a: prop };
+
+      for (const root of [node, { id: "root", type: "Text", props: { prop } }]) {
+        const doc: UIDLDocument = { version: "1.0", id: "deep", name: "Deep", root };
+        const result = validateAndSanitizeUidl(doc, { semanticOptions: { maxNodeCount: Infinity, maxDepth: Infinity } });
+        expect(result.success).toBe(false);
+        expect(result.issues.map((i) => i.code)).toEqual(["TREE_DEPTH_EXCEEDED"]);
+      }
     });
   });
 

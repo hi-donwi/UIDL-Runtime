@@ -15,7 +15,7 @@
  */
 
 import { useMemo } from "react";
-import { prefixFormat } from "../utils/chart";
+import { extentOf, prefixFormat } from "../utils/chart";
 import { useRuntimeMessages } from "../i18n/runtimeMessagesContext";
 
 export interface ChartGeometryProps {
@@ -82,16 +82,14 @@ function useChartScale({
   return useMemo(() => {
     const viewBoxWidth = aspectRatio * viewBoxHeight;
     const padding = axisPadding + pointsPadding;
-    const flat = points.flat();
-    const min = flat.length ? Math.min(...flat) : 0;
-    const max = flat.length ? Math.max(...flat) : 0;
+    const { min, max } = extentOf(points.flat());
     const hMin = Math.min(yMin ?? min, 0);
     let hMax = Math.max(yMax ?? max, 0);
     if (hMax === hMin) {
       hMax = hMax + 1000;
     }
 
-    const count = Math.max(...points.map((series) => series.length), 0);
+    const count = extentOf(points.map((series) => series.length)).max;
     const xs = Array.from({ length: count }, (_, i) =>
       padding + left + (i * (viewBoxWidth - left - 2 * padding)) / (count - 1 || 1),
     );
@@ -393,8 +391,8 @@ export function MeridianLineChart({
             <mask key={`mask-${i}`} id={`${gradientId}-mask-${i}`}>
               <rect
                 x="0"
-                y={scale.ys[i]?.length ? Math.min(...scale.ys[i]) : 0}
-                height={viewBoxHeight - (scale.ys[i]?.length ? Math.min(...scale.ys[i]) : 0)}
+                y={extentOf(scale.ys[i] ?? []).min}
+                height={viewBoxHeight - extentOf(scale.ys[i] ?? []).min}
                 width="100%"
                 fill={`url('#${gradientId}')`}
               />

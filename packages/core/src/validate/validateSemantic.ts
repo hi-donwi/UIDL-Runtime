@@ -6,6 +6,7 @@ import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
 import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
 import { hasOwn } from "../utils/hasOwn";
+import { checkNested } from "./nesting";
 import type { UIDLDocument, UIDLNode } from "../types";
 
 export interface SemanticIssue {
@@ -30,7 +31,13 @@ export interface SemanticIssue {
 }
 
 export interface SemanticValidationOptions {
+  /** How many nodes may be inside one another. 32 unless it is set. */
   maxDepth?: number;
+  /**
+   * How many nodes a document may have. 500 unless it is set, a bound for documents from outside
+   * the host. A compiled form has about four nodes for each field, so a host that compiles forms
+   * of more than 120 fields sets a higher one for them.
+   */
   maxNodeCount?: number;
   /**
    * The catalog a strict check reads in place of the types of the default registry. A type is
@@ -400,19 +407,22 @@ export function validateUidlSemantic(
     if (currentDepth > maxAllowedDepth) {
       issues.push({
         code: "TREE_DEPTH_EXCEEDED",
-        message: `Tree depth of ${currentDepth} exceeds maximum allowed depth of ${maxAllowedDepth}`,
+        message: `Tree depth of ${currentDepth} exceeds maximum allowed depth of ${maxAllowedDepth} (maxDepth)`,
         path: nodePath,
         nodeId: node.id,
       });
     }
 
     if (totalNodeCount > maxAllowedNodes) {
-      issues.push({
-        code: "NODE_COUNT_EXCEEDED",
-        message: `Total node count exceeds maximum allowed limit of ${maxAllowedNodes}`,
-        path: nodePath,
-        nodeId: node.id,
-      });
+      // Told once, at the first node over the limit, and not for each of the nodes after it.
+      if (totalNodeCount === maxAllowedNodes + 1) {
+        issues.push({
+          code: "NODE_COUNT_EXCEEDED",
+          message: `Total node count exceeds maximum allowed limit of ${maxAllowedNodes} (maxNodeCount)`,
+          path: nodePath,
+          nodeId: node.id,
+        });
+      }
       // Early return to prevent pathological recursion
       return;
     }
@@ -522,19 +532,24 @@ export function validateUidlSemantic(
     }
   }
 
-  // Walk root
-  if (doc.root && typeof doc.root === "object") {
-    walkNode(doc.root, 1, "root");
-  }
+  function walkDocument() {
+    if (doc.root && typeof doc.root === "object") {
+      walkNode(doc.root, 1, "root");
+    }
 
-  // Walk definitions (templates/reusable nodes)
-  if (doc.definitions && typeof doc.definitions === "object") {
-    for (const [defKey, defNode] of Object.entries(doc.definitions)) {
-      if (defNode && typeof defNode === "object") {
-        walkNode(defNode, 1, `definitions.${defKey}`);
+    // Definitions are templates of nodes that the tree reuses.
+    if (doc.definitions && typeof doc.definitions === "object") {
+      for (const [defKey, defNode] of Object.entries(doc.definitions)) {
+        if (defNode && typeof defNode === "object") {
+          walkNode(defNode, 1, `definitions.${defKey}`);
+        }
       }
     }
   }
+
+  // A value can be nested deeper than the call stack holds, which is no reason to throw.
+  const { tooDeep } = checkNested(walkDocument);
+  if (tooDeep !== undefined) issues.push({ code: "TREE_DEPTH_EXCEEDED", message: tooDeep });
 
   return {
     valid: issues.length === 0,

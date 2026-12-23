@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { prefixFormat } from "../chart";
+import { extentOf, prefixFormat } from "../chart";
 
 /**
  * The ticks of a Meridian chart's y axis: `divisions` equal steps from `from` to `to`, computed
@@ -71,5 +71,16 @@ describe("prefixFormat", () => {
       }
     }
     expect(failures).toEqual([]);
+  });
+});
+
+describe("extentOf", () => {
+  it("gives the least and the greatest value, and 0 for no values", () => {
+    expect(extentOf([3, -2, 8])).toEqual({ min: -2, max: 8 });
+    expect(extentOf([])).toEqual({ min: 0, max: 0 });
+  });
+
+  it("reads a series longer than a call takes arguments", () => {
+    expect(extentOf(Array.from({ length: 1_000_000 }, (_, i) => i))).toEqual({ min: 0, max: 999_999 });
   });
 });
