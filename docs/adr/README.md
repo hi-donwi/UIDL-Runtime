@@ -43,3 +43,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0022](0022-the-package-is-built-for-baseline-widely-available.md) | The package is built for the browsers of Baseline Widely Available | Accepted | 2026-12-05 |
 | [0023](0023-row-and-column-lay-out-as-flex-by-default.md) | Row and Column lay out as flex by default | Accepted | 2026-12-05 |
 | [0024](0024-the-flutter-runtime-hands-its-host-the-requests-the-spec-writes.md) | The Flutter runtime hands its host the requests the spec writes | Accepted | 2026-12-06 |
+| [0025](0025-the-rust-runtime-does-no-input-or-output.md) | The Rust runtime does no input or output | Accepted | 2026-12-23 |

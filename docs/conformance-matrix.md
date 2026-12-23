@@ -6,20 +6,20 @@ This document defines the cross-platform specification compliance, test coverage
 
 ## 1. Runtime Platform Matrix
 
-The UIDL specification guarantees deterministic, identical behavior across web, mobile, and server environments. Each runtime consumes the same JSON UIDL documents and validates them against the canonical spec schemas.
+The UIDL specification guarantees deterministic, identical behavior across web, mobile, desktop, and server environments. Each runtime consumes the same JSON UIDL documents and validates them against the canonical spec schemas.
 
-| Capability / Seam | Web / React (`packages/core`) | Android Native (`runtime-android`) | Flutter Native (`runtime-flutter`) | Server Generator (`server/uidl-generator`) |
-|---|---|---|---|---|
-| **Language & Tooling** | TypeScript 7 / Node 22, 24 or 26 | Kotlin 2.1 / Java 21 / Maven | Dart 3.11 / Flutter stable | Java 21 / Jackson / Maven |
-| **AST Parser & Validator** | Zod Schema + JSON Schema | Jackson ObjectMapper + Typed AST | Dart `jsonDecode` + Model Parsers | Jackson 2.18 + Fluent Builders |
-| **Dot-Notation Bindings** | `resolvePath` (state, data, session) | `BindingResolver.resolve` | `BindingResolver.resolvePath` | Java Model Properties |
-| **Declarative Expressions** | `evaluate` recursive AST | `ExpressionEvaluator.evaluate` | `ExpressionEvaluator.evaluate` | N/A (Server produces AST) |
-| **Condition Evaluation** | Boolean truthiness coercion | Boolean truthiness coercion | Boolean truthiness coercion | Conditional block generation |
-| **Action Dispatcher** | `ActionInterpreter` | `ActionDispatcher` | `ActionDispatcher` | N/A |
-| **UI Rendering Engine** | React 18/19 + Tailwind v4 | Jetpack Compose abstraction | Flutter Widget Tree | N/A (JSON emitter) |
-| **Telemetry & Metrics** | `MetricsCollector` (p50/p95) | Microbenchmark harness | Latency and frame timers | Quarkus Micrometer / OTel |
-| **Conformance Test Runner** | Vitest (`conformance.test.ts`) | JUnit 5 (`ConformanceRunnerTest.kt`) | Flutter Test (`conformance_test.dart`) | JUnit 5 (`ConformanceRunnerTest.java`) |
-| **Conformance Pass Rate** | **66 / 66** | **66 / 66** | **66 / 66** | 11 of the 66: the 3 `DOCUMENT_VALIDATION` error cases and the 8 theme cases, beside its compiler tests |
+| Capability / Seam | Web / React (`packages/core`) | Android Native (`runtime-android`) | Flutter Native (`runtime-flutter`) | Rust (`runtime-rust`) | Server Generator (`server/uidl-generator`) |
+|---|---|---|---|---|---|
+| **Language & Tooling** | TypeScript 7 / Node 22, 24 or 26 | Kotlin 2.1 / Java 21 / Maven | Dart 3.11 / Flutter stable | Rust 1.85 or later / Cargo | Java 21 / Jackson / Maven |
+| **AST Parser & Validator** | Zod Schema + JSON Schema | Jackson ObjectMapper + Typed AST | Dart `jsonDecode` + Model Parsers | `serde_json` + shape checks | Jackson 2.18 + Fluent Builders |
+| **Dot-Notation Bindings** | `resolvePath` (state, data, session) | `BindingResolver.resolve` | `BindingResolver.resolvePath` | `Scope::resolve` | Java Model Properties |
+| **Declarative Expressions** | `evaluate` recursive AST | `ExpressionEvaluator.evaluate` | `ExpressionEvaluator.evaluate` | `evaluate` | N/A (Server produces AST) |
+| **Condition Evaluation** | Boolean truthiness coercion | Boolean truthiness coercion | Boolean truthiness coercion | Boolean truthiness coercion | Conditional block generation |
+| **Action Dispatcher** | `ActionInterpreter` | `ActionDispatcher` | `ActionDispatcher` | `Runtime::run` and `Runtime::settle` | N/A |
+| **UI Rendering Engine** | React 18/19 + Tailwind v4 | Jetpack Compose abstraction | Flutter Widget Tree | `RenderedNode` tree, drawn by the host | N/A (JSON emitter) |
+| **Telemetry & Metrics** | `MetricsCollector` (p50/p95) | Microbenchmark harness | Latency and frame timers | `cargo run --release --example scale` | Quarkus Micrometer / OTel |
+| **Conformance Test Runner** | Vitest (`conformance.test.ts`) | JUnit 5 (`ConformanceRunnerTest.kt`) | Flutter Test (`conformance_test.dart`) | Cargo (`tests/conformance.rs`) | JUnit 5 (`ConformanceRunnerTest.java`) |
+| **Conformance Pass Rate** | **66 / 66** | **66 / 66** | **66 / 66** | **66 / 66** | 11 of the 66: the 3 `DOCUMENT_VALIDATION` error cases and the 8 theme cases, beside its compiler tests |
 
 Each runtime runner takes every case of `conformance/cases/` whose `status` is `active`, and all
 66 are. Vitest reports 67 tests for `conformance.test.ts`: the 66 cases and one that reports the
@@ -29,13 +29,13 @@ token references they emit.
 
 Existing `action` cases remain schema-accept. Additive `action-exec` cases (2) execute `setState` write and `$data` reject.
 
-Action fixtures assert vocabulary/schema accept, not execution. The Flutter runner also runs each of them, with an event as input, and compares what its host handlers receive and what its state holds (`validate` does nothing there yet). Render fixtures: React produces an element; Flutter pumps a `UidlRenderer` and finds the document's text; Android Compose produces a `UidlRenderedNode` tree for `Column`/`Text`.
+Action fixtures assert vocabulary/schema accept, not execution. The Flutter runner also runs each of them, with an event as input, and compares what its host handlers receive and what its state holds (`validate` does nothing there yet). Render fixtures: React produces an element; Flutter pumps a `UidlRenderer` and finds the document's text; Android Compose produces a `UidlRenderedNode` tree for `Column`/`Text`; Rust produces a `RenderedNode` tree and leaves out no node.
 
 ---
 
 ## 1.1 Widget capability matrix
 
-Honest coverage of the 37 React `defaultWidgets` types. Native columns mean the type is registered and exposes the same document data (labels, rows, titles, encoded values). Pixel-identical React charts/QR encoders are still out of scope. ListView/GridView match React: they are child containers, not DataTable.
+Honest coverage of the 37 React `defaultWidgets` types. Native columns mean the type is registered and exposes the same document data (labels, rows, titles, encoded values). Pixel-identical React charts/QR encoders are still out of scope. ListView/GridView match React: they are child containers, not DataTable. The Rust runtime draws nothing: it resolves a node of each of these types and hands it to its host.
 
 | Widget | Web / React | Flutter | Android Compose tree |
 |---|---|---|---|
@@ -96,7 +96,7 @@ All conformance test cases are stored as declarative JSON fixtures in `conforman
 | `render` | 1 | Active | Full document instantiation into valid native UI element trees |
 | `data` | 2 | Active | Reactive data source resolution: inline arrays, unstarted query descriptors |
 | `theme` | 8 | Active | Token references against the exported themes in `conformance/themes/`: primitive, semantic and typography values, and `{...}` references as CSS variables |
-| **Total** | **66** | **All Active** | **Every case passes on the TypeScript, Android and Flutter runtimes** |
+| **Total** | **66** | **All Active** | **Every case passes on the TypeScript, Android, Flutter and Rust runtimes** |
 
 ---
 
@@ -208,6 +208,12 @@ cd runtime-android
 cd runtime-flutter
 flutter pub get
 flutter test test/conformance_test.dart
+```
+
+### Rust Runtime
+```bash
+cd runtime-rust
+cargo test --test conformance
 ```
 
 ### Java UIDL Generator

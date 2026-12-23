@@ -33,6 +33,8 @@ conformance/
 
 - `npx vitest run packages/core/src/conformance`: reads all `active` cases and
   executes them with the reference runtime.
+- `cargo test --test conformance` in `runtime-rust`: executes the same cases with the Rust
+  runtime. It counts them by class, so a case added here needs a new count there.
 - `node scripts/validate-spec.mjs`: validates every `*.schema.json` against itself,
   validates the 25 real shipped documents against `document.schema.json`, validates
   every conformance case against the case schema, checks every expression against
