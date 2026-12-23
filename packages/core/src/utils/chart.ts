@@ -61,3 +61,15 @@ export const MERIDIAN_SERIES_COLORS = ["#33a1ff", "#df9eb8", "#59ba8b", "#f2d14b
 
 export const MERIDIAN_CHART_GRID_COLOR = "rgba(0, 0, 0, 0.2)";
 export const MERIDIAN_CHART_FONT_COLOR = "#7c7c7c";
+
+/** The least and the greatest of `values`, or 0 for none. `Math.min(...values)` throws for a long list. */
+export function extentOf(values: readonly number[]): { min: number; max: number } {
+  if (values.length === 0) return { min: 0, max: 0 };
+  let min = Infinity;
+  let max = -Infinity;
+  for (const value of values) {
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  return { min, max };
+}

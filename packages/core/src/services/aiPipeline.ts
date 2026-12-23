@@ -2,6 +2,7 @@ import { DocumentSchema } from "../schemas/document";
 import { assertSupportedDocumentVersion, DocumentVersionError } from "../version";
 import { generateUidlFromPrompt } from "./aiPromptGenerator";
 import { validateUidlSemantic, type SemanticValidationOptions } from "../validate/validateSemantic";
+import { checkNested } from "../validate/nesting";
 import type { UIDLDocument } from "../types";
 
 export interface AiPipelineIssue {
@@ -61,8 +62,11 @@ export function validateAndSanitizeUidl(
     };
   }
 
-  const parseResult = DocumentSchema.safeParse(candidate);
-  if (!parseResult.success) {
+  const { result: parseResult, tooDeep } = checkNested(() => DocumentSchema.safeParse(candidate));
+  if (tooDeep !== undefined) {
+    issues.push({ phase: "schema", code: "TREE_DEPTH_EXCEEDED", message: tooDeep });
+  }
+  if (parseResult && !parseResult.success) {
     for (const zodIssue of parseResult.error.issues) {
       issues.push({
         phase: "schema",
@@ -73,7 +77,7 @@ export function validateAndSanitizeUidl(
     }
   }
 
-  const doc = parseResult.success ? (parseResult.data as UIDLDocument) : undefined;
+  const doc = parseResult?.success ? (parseResult.data as UIDLDocument) : undefined;
 
   // Version Check
   if (doc?.version) {

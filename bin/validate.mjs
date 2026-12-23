@@ -28,7 +28,16 @@ for (const filePath of args) {
     continue;
   }
 
-  const result = DocumentSchema.safeParse(parsed);
+  let result;
+  try {
+    result = DocumentSchema.safeParse(parsed);
+  } catch (err) {
+    // The schema calls itself for each level, so a file can be nested deeper than the stack holds.
+    if (!(err instanceof RangeError)) throw err;
+    console.error(`✗ ${filePath}: nested too deeply to be checked`);
+    hasError = true;
+    continue;
+  }
   if (result.success) {
     console.log(`✓ ${filePath}`);
   } else {

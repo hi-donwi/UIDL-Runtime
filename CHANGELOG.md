@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `validateUidlSemantic` and `validateAndSanitizeUidl` refuse a document that is nested deeper than
+  the call stack holds, with `TREE_DEPTH_EXCEEDED`. They threw a `RangeError`. `uidl-validate` names
+  such a file and checks the next one.
+- `validateUidlSemantic` reports `NODE_COUNT_EXCEEDED` once, at the first node over the limit. It
+  reported it for each node after it, 19,500 times for a document of 20,000 nodes. The message names
+  the option that sets the limit.
+- `Chart`, `MeridianBarChart` and `MeridianLineChart` draw a series of more than about 120,000 points.
+  They threw a `RangeError`.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
