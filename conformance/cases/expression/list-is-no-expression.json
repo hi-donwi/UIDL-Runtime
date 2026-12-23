@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"list-is-no-expression","class":"expression","status":"active","spec":"v1","malformed":true,"input":{"op":"coalesce","left":[1,2],"right":"fallback"},"context":{},"expected":"fallback"}

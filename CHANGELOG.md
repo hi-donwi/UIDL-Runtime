@@ -18,7 +18,9 @@ All notable changes to this project are documented here. The format follows
   validator reports `NODE_COUNT_EXCEEDED`. A host that renders more sets a higher one (ADR-0026).
 - `spec/semantics/rendering.md`, which says which nodes a document shows: visibility, definitions,
   repeats, slots, ids, props and limits. Thirteen shared cases list the nodes, and every runtime runs
-  them. There are 81 shared cases now (ADR-0027).
+  them (ADR-0027).
+- Shared cases for every operator and aggregate of the expression grammar, for the values that read as
+  a number, and for binding paths. There are 125 shared cases now.
 
 ### Fixed
 
@@ -27,6 +29,12 @@ All notable changes to this project are documented here. The format follows
   slots and read neither `state` nor `repeat.itemName`. Both gave a table no rows of its `dataSource`, and
   took an empty list for false in a condition (ADR-0027). `runtime-flutter/CHANGELOG.md` has the details
   for Flutter hosts.
+- `runtime-android` and `runtime-flutter` evaluate expressions as the React and Rust runtimes do. Neither
+  had the aggregates `sum`, `avg` and `count`, told a missing value from `null`, or read `true`, `null` or
+  empty text as a number. Android allowed a nesting of 32 instead of 64 and gave `false` for a comparison
+  without a number, where the specification says `null`. A `setState` that writes an object wrote `null`.
+- An arithmetic operator or an aggregate whose result is too large for a number gives `null`, as a
+  division by zero does. It gave `Infinity`, which JSON cannot hold.
 - What a document renders has a limit. `maxNodeCount` counts the nodes a document holds, and a document
   of 2 KB whose definitions hold one another, or whose repeated nodes are inside one another, could
   render millions of them.

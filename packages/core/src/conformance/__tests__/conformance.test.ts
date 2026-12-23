@@ -88,7 +88,8 @@ describe("conformance (spec v1)", () => {
   describe("expression", () => {
     for (const c of active.filter((c) => c.class === "expression")) {
       it(`evaluates ${c.id}`, () => {
-        expect(evaluate(c.input, c.context)).toEqual(c.expected);
+        // undefined cannot round-trip through JSON; cases encode it as null.
+        expect(evaluate(c.input, c.context) ?? null).toEqual(c.expected);
       });
     }
   });

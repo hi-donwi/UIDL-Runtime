@@ -1,0 +1,10 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-writes-object",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": { "setState": { "path": "filter", "value": { "status": "open", "tags": ["a", "b"] } } },
+  "context": { "state": { "filter": null, "count": 0 } },
+  "expected": { "ok": true, "state": { "filter": { "status": "open", "tags": ["a", "b"] }, "count": 0 } }
+}

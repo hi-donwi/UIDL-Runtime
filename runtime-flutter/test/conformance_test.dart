@@ -231,7 +231,7 @@ void main() {
           }
           expect(
             () => UidlParser.parse(input),
-            throwsA(isA<UidlException>()),
+            throwsA(isA<UidlException>().having((error) => error.code, 'code', c['expected'])),
           );
         });
       }

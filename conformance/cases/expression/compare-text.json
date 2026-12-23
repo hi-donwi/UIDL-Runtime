@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"compare-text","class":"expression","status":"active","spec":"v1","input":{"op":"lt","left":"abc","right":1},"context":{},"expected":null}

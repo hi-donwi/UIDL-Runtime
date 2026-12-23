@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"multiply-overflow","class":"expression","status":"active","spec":"v1","input":{"op":"multiply","left":1e+308,"right":10},"context":{},"expected":null}

@@ -1,0 +1,10 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "set-state-rejects-reserved-segment",
+  "class": "action-exec",
+  "status": "active",
+  "spec": "v1",
+  "input": { "setState": { "path": "form.__proto__.admin", "value": true } },
+  "context": { "state": { "form": {} } },
+  "expected": { "ok": false, "code": "INVALID_STATE", "state": { "form": {} } }
+}

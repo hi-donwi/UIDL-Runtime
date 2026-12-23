@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"number-spaced-text","class":"expression","status":"active","spec":"v1","input":{"op":"add","left":" 12\n","right":"-.5e1"},"context":{},"expected":7}

@@ -1,285 +1,180 @@
 import '../binding/binding_resolver.dart';
 import '../spec/constants.dart';
+import 'json_values.dart';
 
+/// Evaluates the expressions of `spec/semantics/expressions.md`.
+///
+/// It is total: a missing value, an operand of the wrong kind and a node the grammar does not know
+/// give `null`, never an exception. So does the whole of an expression that is nested deeper than
+/// [maxExpressionDepth].
 class ExpressionEvaluator {
   static dynamic evaluate(dynamic expr, Map<String, dynamic> scope) {
-    return _evaluateDepth(expr, scope, 0);
+    final value = _resolve(expr, scope);
+    return value is Missing ? null : value;
   }
 
   static bool evaluateCondition(dynamic expr, Map<String, dynamic> scope) {
-    return _isTrue(evaluate(expr, scope));
+    return isTrue(_resolve(expr, scope));
   }
 
-  /// `Boolean(value)` of `expressions.md`: a list and an object count as true, empty or not.
-  static bool _isTrue(dynamic value) {
-    if (value == null) return false;
-    if (value is bool) return value;
-    if (value is num) return value != 0 && !value.isNaN;
-    if (value is String) return value.isNotEmpty;
-    return true;
+  static Object? _resolve(Object? expr, Map<String, dynamic> scope) {
+    try {
+      return _evaluateAt(expr, scope, 0);
+    } on _TooDeep {
+      return missing;
+    }
   }
 
-  static dynamic _evaluateDepth(dynamic node, Map<String, dynamic> scope, int depth) {
-    if (node == null) return null;
+  static Object? _evaluateAt(Object? expr, Map<String, dynamic> scope, int depth) {
+    if (depth > maxExpressionDepth) throw const _TooDeep();
+    // A list is no expression, and a plain value is itself.
+    if (expr is List) return missing;
+    if (expr is! Map) return expr;
 
-    if (depth > maxExpressionDepth) {
-      // Bounded complexity rule: abort evaluation beyond maximum depth
-      return null;
+    if (expr.containsKey('literal')) return expr['literal'];
+    if (expr.length == 1) {
+      final bound = expr[r'$bind'];
+      if (bound is String) return findPath(bound, scope);
+      if (expr.containsKey(r'$expr')) return _evaluateAt(expr[r'$expr'], scope, depth + 1);
     }
-
-    if (node is num || node is bool || node is String) {
-      return node;
-    }
-
-    if (node is! Map) {
-      return node;
-    }
-
-    final map = Map<String, dynamic>.from(node);
-
-    // 1. Literal leaf
-    if (map.containsKey('literal')) {
-      return map['literal'];
-    }
-
-    // 2. $bind leaf
-    if (map.containsKey(r'$bind')) {
-      final bindPath = map[r'$bind'];
-      if (bindPath is String) {
-        return resolvePath(bindPath, scope);
-      }
-      return null;
-    }
-
-    // 3. $expr wrapper leaf
-    if (map.containsKey(r'$expr')) {
-      return _evaluateDepth(map[r'$expr'], scope, depth + 1);
-    }
-
-    // 4. Path leaf
-    if (map.containsKey('path')) {
-      final path = map['path'];
-      if (path is String) {
-        return resolvePath(path, scope);
-      }
-      return null;
-    }
-
-    // 5. Canonical op form: {"op": "...", ...}
-    if (map.containsKey('op')) {
-      return _evaluateOp(map, scope, depth);
-    }
-
-    // 6. Legacy prefix/infix forms
-    if (map.containsKey('==')) {
-      final operands = map['=='];
-      if (operands is List && operands.length >= 2) {
-        return _strictEquals(
-          _evaluateDepth(operands[0], scope, depth + 1),
-          _evaluateDepth(operands[1], scope, depth + 1),
-        );
-      }
-      return false;
-    }
-
-    if (map.containsKey('!=')) {
-      final operands = map['!='];
-      if (operands is List && operands.length >= 2) {
-        return !_strictEquals(
-          _evaluateDepth(operands[0], scope, depth + 1),
-          _evaluateDepth(operands[1], scope, depth + 1),
-        );
-      }
-      return true;
-    }
-
-    if (map.containsKey('and')) {
-      final operands = map['and'];
-      if (operands is List && operands.length >= 2) {
-        final left = _evaluateDepth(operands[0], scope, depth + 1);
-        if (!_isTrue(left)) return false;
-        final right = _evaluateDepth(operands[1], scope, depth + 1);
-        return _isTrue(right);
-      }
-      return false;
-    }
-
-    if (map.containsKey('or')) {
-      final operands = map['or'];
-      if (operands is List && operands.length >= 2) {
-        final left = _evaluateDepth(operands[0], scope, depth + 1);
-        if (_isTrue(left)) return true;
-        final right = _evaluateDepth(operands[1], scope, depth + 1);
-        return _isTrue(right);
-      }
-      return false;
-    }
-
-    if (map.containsKey('not')) {
-      final operand = map['not'];
-      return !_isTrue(_evaluateDepth(operand, scope, depth + 1));
-    }
-
-    if (map.containsKey('if')) {
-      final operands = map['if'];
-      if (operands is List && operands.length >= 3) {
-        final cond = _evaluateDepth(operands[0], scope, depth + 1);
-        return _isTrue(cond)
-            ? _evaluateDepth(operands[1], scope, depth + 1)
-            : _evaluateDepth(operands[2], scope, depth + 1);
-      }
-      return null;
-    }
-
-    if (map.containsKey('??')) {
-      final operands = map['??'];
-      if (operands is List && operands.length >= 2) {
-        final left = _evaluateDepth(operands[0], scope, depth + 1);
-        if (left != null) return left;
-        return _evaluateDepth(operands[1], scope, depth + 1);
-      }
-      return null;
-    }
-
-    return null;
+    final path = expr['path'];
+    if (path is String) return findPath(path, scope);
+    if (expr.containsKey('agg') && expr.containsKey('over')) return _aggregate(expr, scope);
+    if (expr.containsKey('op')) return _canonical(expr, scope, depth + 1);
+    return _keyed(expr, scope, depth + 1);
   }
 
-  static dynamic _evaluateOp(Map<String, dynamic> node, Map<String, dynamic> scope, int depth) {
-    final op = node['op'] as String?;
-    if (op == null) return null;
+  /// The shapes that name their operator, such as `{"op": "eq", "left": ..., "right": ...}`.
+  static Object? _canonical(Map node, Map<String, dynamic> scope, int depth) {
+    Object? operand(String key, [String? earlier, String? earliest]) {
+      for (final name in [key, earlier, earliest]) {
+        if (name != null && node.containsKey(name)) return node[name];
+      }
+      return missing;
+    }
 
-    dynamic evalOperand(dynamic operand) => _evaluateDepth(operand, scope, depth + 1);
+    final op = _earlierOps[node['op']] ?? node['op'];
+    return switch (op) {
+      'not' => !isTrue(_evaluateAt(operand('v', 'right', 'left'), scope, depth)),
+      'if' => _apply(op, [operand('test', 'condition'), operand('then'), operand('else')], scope, depth),
+      _ => _apply(op, [operand('left'), operand('right')], scope, depth),
+    };
+  }
+
+  /// Names that documents for earlier versions of this runtime hold, beside `condition` for `test`
+  /// and `right` or `left` for `v`. The specification has none of them, nor has another runtime.
+  static const Map<String, String> _earlierOps = {'ne': 'neq', 'ternary': 'if'};
+
+  static const Map<String, String> _keyedOps = {
+    '==': 'eq',
+    '!=': 'neq',
+    'and': 'and',
+    'or': 'or',
+    'not': 'not',
+    'if': 'if',
+    '??': 'coalesce',
+  };
+
+  /// The shapes that have their operator as a key, such as `{"==": [left, right]}`.
+  static Object? _keyed(Map node, Map<String, dynamic> scope, int depth) {
+    for (final MapEntry(key: key, value: op) in _keyedOps.entries) {
+      if (!node.containsKey(key)) continue;
+      final operands = node[key];
+      if (op == 'not') return !isTrue(_evaluateAt(operands, scope, depth));
+      return operands is List ? _apply(op, operands, scope, depth) : missing;
+    }
+    return missing;
+  }
+
+  static Object? _apply(Object? op, List operands, Map<String, dynamic> scope, int depth) {
+    Object? value(int index) =>
+        _evaluateAt(index < operands.length ? operands[index] : missing, scope, depth);
+
+    // Both operands as numbers, or `null` when one of them is not a finite number.
+    Object? numbers(Object? Function(double left, double right) compute) {
+      final left = toNumber(value(0));
+      final right = toNumber(value(1));
+      return left == null || right == null ? null : compute(left, right);
+    }
 
     switch (op) {
       case 'eq':
-        return _strictEquals(evalOperand(node['left']), evalOperand(node['right']));
-
-      case 'ne':
+        return strictEquals(value(0), value(1));
       case 'neq':
-        return !_strictEquals(evalOperand(node['left']), evalOperand(node['right']));
-
+        return !strictEquals(value(0), value(1));
       case 'gt':
-        return _numericCompare(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a > b);
-
+        return numbers((left, right) => left > right);
       case 'gte':
-        return _numericCompare(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a >= b);
-
+        return numbers((left, right) => left >= right);
       case 'lt':
-        return _numericCompare(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a < b);
-
+        return numbers((left, right) => left < right);
       case 'lte':
-        return _numericCompare(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a <= b);
-
-      case 'and':
-        final left = evalOperand(node['left']);
-        if (!_isTrue(left)) return false;
-        final right = evalOperand(node['right']);
-        return _isTrue(right);
-
-      case 'or':
-        final left = evalOperand(node['left']);
-        if (_isTrue(left)) return true;
-        final right = evalOperand(node['right']);
-        return _isTrue(right);
-
-      case 'not':
-        final operand = node.containsKey('v') ? node['v'] : node['right'] ?? node['left'];
-        return !_isTrue(evalOperand(operand));
-
+        return numbers((left, right) => left <= right);
       case 'add':
-        return _arithmetic(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a + b);
-
+        return numbers((left, right) => jsonNumber(left + right));
       case 'subtract':
-        return _arithmetic(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a - b);
-
+        return numbers((left, right) => jsonNumber(left - right));
       case 'multiply':
-        return _arithmetic(evalOperand(node['left']), evalOperand(node['right']), (a, b) => a * b);
-
+        return numbers((left, right) => jsonNumber(left * right));
       case 'divide':
-        return _arithmetic(evalOperand(node['left']), evalOperand(node['right']), (a, b) => b == 0 ? null : a / b);
-
-      case 'contains':
-        return _contains(evalOperand(node['left']), evalOperand(node['right']));
-
-      case 'startsWith':
-        return _startsWith(evalOperand(node['left']), evalOperand(node['right']));
-
-      case 'coalesce':
-        final left = evalOperand(node['left']);
-        if (left != null) return left;
-        return evalOperand(node['right']);
-
+        // Dividing by zero is not finite, and `jsonNumber` writes that as `null`.
+        return numbers((left, right) => jsonNumber(left / right));
+      case 'and':
+        return isTrue(value(0)) && isTrue(value(1));
+      case 'or':
+        return isTrue(value(0)) || isTrue(value(1));
       case 'if':
-      case 'ternary':
-        final test = evalOperand(node.containsKey('test') ? node['test'] : node['condition']);
-        return _isTrue(test)
-            ? evalOperand(node['then'])
-            : evalOperand(node['else']);
-
+        return value(isTrue(value(0)) ? 1 : 2);
+      case 'coalesce':
+        final first = value(0);
+        return first == null || first is Missing ? value(1) : first;
+      case 'contains':
+        return _contains(value(0), value(1));
+      case 'startsWith':
+        final text = value(0);
+        final prefix = value(1);
+        return text is String && prefix is String ? text.startsWith(prefix) : null;
       default:
-        return null;
+        return missing;
     }
   }
 
-  static bool _strictEquals(dynamic a, dynamic b) {
-    if (a == null && b == null) return true;
-    if (a == null || b == null) return false;
-
-    // Strict type parity: 1 != "1"
-    if (a is num && b is! num) return false;
-    if (b is num && a is! num) return false;
-    if (a is bool && b is! bool) return false;
-    if (b is bool && a is! bool) return false;
-    if (a is String && b is! String) return false;
-    if (b is String && a is! String) return false;
-
-    // In UIDL spec, objects/maps and lists compare by reference identity
-    if ((a is Map && b is Map) || (a is List && b is List)) {
-      return identical(a, b);
-    }
-
-    return a == b;
-  }
-
-  static num? _toFiniteNumber(dynamic value) {
-    if (value is num) {
-      return value.isFinite ? value : null;
-    }
-    if (value is String) {
-      final parsed = num.tryParse(value);
-      return (parsed != null && parsed.isFinite) ? parsed : null;
-    }
+  static bool? _contains(Object? container, Object? value) {
+    if (container is List) return container.any((item) => strictEquals(item, value));
+    if (container is String && value is String) return container.contains(value);
     return null;
   }
 
-  static bool? _numericCompare(dynamic left, dynamic right, bool Function(num a, num b) compare) {
-    final a = _toFiniteNumber(left);
-    final b = _toFiniteNumber(right);
-    if (a == null || b == null) return null;
-    return compare(a, b);
-  }
+  /// Reduces one field of the rows of a collection. A row that holds no number there is skipped.
+  static Object? _aggregate(Map node, Map<String, dynamic> scope) {
+    final reducer = node['agg'];
+    if (reducer != 'sum' && reducer != 'count' && reducer != 'avg') return missing;
 
-  static num? _arithmetic(dynamic left, dynamic right, num? Function(num a, num b) apply) {
-    final a = _toFiniteNumber(left);
-    final b = _toFiniteNumber(right);
-    if (a == null || b == null) return null;
-    return apply(a, b);
-  }
+    final over = node['over'];
+    final source = over is String ? findPath(over, scope) : null;
+    final rows = source is List ? source : const [];
+    if (reducer == 'count') return rows.length;
+    final field = node['field'];
+    if (field is! String) return 0;
 
-  static bool? _contains(dynamic container, dynamic value) {
-    if (container is List) {
-      return container.contains(value);
+    var total = 0.0;
+    var count = 0;
+    for (final row in rows) {
+      final value = childOf(row, field);
+      final number = switch (value) {
+        num() => toNumber(value),
+        String() => isBlank(value) ? null : textToNumber(value),
+        _ => null,
+      };
+      if (number == null) continue;
+      total += number;
+      count += 1;
     }
-    if (container is String && value is String) {
-      return container.contains(value);
-    }
-    return null;
+    return jsonNumber(reducer == 'avg' && count > 0 ? total / count : total);
   }
+}
 
-  static bool? _startsWith(dynamic str, dynamic prefix) {
-    if (str is String && prefix is String) {
-      return str.startsWith(prefix);
-    }
-    return null;
-  }
+/// The expression is nested too deep.
+class _TooDeep implements Exception {
+  const _TooDeep();
 }

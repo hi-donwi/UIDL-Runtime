@@ -273,7 +273,7 @@ function evaluateOp(node: OpExpr, scope: RenderScope, depth: number): unknown {
     case "multiply":
       return arithmetic(node.left, node.right, scope, depth, (a, b) => a * b);
     case "divide":
-      return arithmetic(node.left, node.right, scope, depth, (a, b) => (b === 0 ? null : a / b));
+      return arithmetic(node.left, node.right, scope, depth, (a, b) => a / b);
     case "contains":
       return contains(evalOperand(node.left, scope, depth), evalOperand(node.right, scope, depth));
     case "startsWith":
@@ -314,17 +314,21 @@ function arithmetic(
   right: Expr | undefined,
   scope: RenderScope,
   depth: number,
-  apply: (a: number, b: number) => number | null,
+  apply: (a: number, b: number) => number,
 ): number | null {
   const a = toFiniteNumber(evalOperand(left, scope, depth));
   const b = toFiniteNumber(evalOperand(right, scope, depth));
   if (a === null || b === null) return null;
-  return apply(a, b);
+  return finiteOrNull(apply(a, b));
 }
 
 function toFiniteNumber(value: unknown): number | null {
-  const asNumber = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(asNumber) ? asNumber : null;
+  return finiteOrNull(typeof value === "number" ? value : Number(value));
+}
+
+/** JSON has no value for a number that is not finite, such as the result of a division by zero. */
+function finiteOrNull(value: number): number | null {
+  return Number.isFinite(value) ? value : null;
 }
 
 function contains(container: unknown, value: unknown): boolean | null {
@@ -338,7 +342,7 @@ function startsWith(string: unknown, prefix: unknown): boolean | null {
   return string.startsWith(prefix);
 }
 
-function evaluateAgg(expr: AggExpr, scope: RenderScope): number | undefined {
+function evaluateAgg(expr: AggExpr, scope: RenderScope): number | null | undefined {
   // Checked as a value: a document can name a reducer that the type does not allow.
   const reducer: unknown = expr.agg;
   if (reducer !== "sum" && reducer !== "count" && reducer !== "avg") return undefined;
@@ -357,6 +361,6 @@ function evaluateAgg(expr: AggExpr, scope: RenderScope): number | undefined {
   }
 
   const total = values.reduce((sum, value) => sum + value, 0);
-  if (expr.agg === "sum") return total;
-  return values.length === 0 ? 0 : total / values.length;
+  if (expr.agg === "sum") return finiteOrNull(total);
+  return values.length === 0 ? 0 : finiteOrNull(total / values.length);
 }

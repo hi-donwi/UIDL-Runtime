@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"eq-same-list","class":"expression","status":"active","spec":"v1","input":{"op":"eq","left":{"$bind":"state.list"},"right":{"path":"state.list"}},"context":{"state":{"list":[1]}},"expected":true}

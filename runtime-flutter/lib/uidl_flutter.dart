@@ -5,7 +5,7 @@ export 'model/node.dart';
 export 'parser/document_parser.dart';
 export 'validation/version_guard.dart';
 export 'evaluator/expression_evaluator.dart';
-export 'binding/binding_resolver.dart';
+export 'binding/binding_resolver.dart' hide childOf, findPath, isReservedSegment;
 export 'data/data_source.dart';
 export 'data/in_memory_adapter.dart';
 export 'data/http_adapter.dart';
