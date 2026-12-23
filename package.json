@@ -1,6 +1,6 @@
 {
   "name": "uidl-runtime",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "main": "./dist/uidl-runtime.js",
   "module": "./dist/uidl-runtime.mjs",
   "types": "./dist/index.d.ts",

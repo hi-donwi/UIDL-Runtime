@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 
 - `HttpAdapter` takes a function for `headers`, sync or async, and calls it before each request,
@@ -874,7 +876,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.1...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.3.0...HEAD
+[0.3.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.1...uidl-runtime-v0.3.0
 [0.2.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...uidl-runtime-v0.2.1
 [0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...uidl-runtime-v0.2.0
 [0.1.18]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.17...v0.1.18
