@@ -5,7 +5,6 @@ import dev.uidl.runtime.data.DataSources
 import dev.uidl.runtime.model.UidlDocument
 import dev.uidl.runtime.model.UidlNode
 import dev.uidl.runtime.spec.UidlErrorCodes
-import dev.uidl.runtime.spec.UidlException
 
 /**
  * Host-agnostic render tree. The JVM test harness cannot depend on AndroidX Compose;

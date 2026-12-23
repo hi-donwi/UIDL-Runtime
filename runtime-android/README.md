@@ -51,6 +51,7 @@ session.actions.onNavigate = { route, params -> navigator.open(route, params) }
 session.actions.onSnackbar = { message -> snackbars.show(message) }
 session.actions.onStateChanged = { session.loadSources(); show(session.render()) }
 session.actions.apiHosts = setOf("api.example.com")    // `api` reaches no other host name
+session.actions.apiOrigin = "https://api.example.com"  // stands before an address such as /v1/orders
 
 session.loadSources()                       // asks for the rows of the `$query` sources
 ```
