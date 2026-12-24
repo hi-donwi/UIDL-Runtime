@@ -1,7 +1,8 @@
-## Unreleased
+## 0.7.0
 
-Rows, bars and columns place their children where the document says. Code written for 0.6.0 compiles as it is, but a
-page whose style names an alignment looks different, as in the React runtime.
+Rows, bars and columns place their children where the document says, and icons have the names of the React runtime.
+Code written for 0.6.0 compiles as it is, but a page whose style names an alignment looks different, as in the React
+runtime. Check the headers and bars of your pages: a button that stood next to the title may now stand at the other end.
 
 * **Alignment**: a `Row`, `Navbar`, `Toolbar` and `Column` read `justifyContent` and `alignItems` from their style. They ignored both, so the button of a header stood next to its title and not at the other end. `mainAxisAlignment` and `crossAxisAlignment` in the props still come first. A responsive value is read at its `base`. With `stretch` a child keeps its own size and starts at the edge.
 * **Column** with `alignItems` of `center` or `end` is as wide as its parent, so that its children stand in the middle or at the end of the page. In a `Row` or a `Wrap` it is as wide as its widest child.
