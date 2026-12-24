@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The snackbar of an action that failed looks like a failure: an exclamation mark in red, where it had the green check of
+  a confirmation. A screen reader says it at once, because it is an `alert` now. A test that looks for this message by
+  the role `status` needs `alert`. The snackbar of a `showSnackbar` action is as before.
+
+### Added
+
+- `tone="error"` on `Snackbar`, for a host that shows one itself.
+
 ## [0.4.1] - 2026-12-24
 
 The pages that the compilers write, and four example documents, fit a phone. Nothing has to change in a

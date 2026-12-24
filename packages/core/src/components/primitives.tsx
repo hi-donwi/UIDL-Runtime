@@ -2256,11 +2256,15 @@ export interface SnackbarProps extends HTMLAttributes<HTMLDivElement> {
   message?: string;
   duration?: number;
   onClose?: () => void;
-  /** Leading outline icon. Toasts read as confirmations, so a check is the default. */
+  /** `error` for something that failed. Toasts read as confirmations otherwise. */
+  tone?: "success" | "error";
+  /** Leading outline icon. The default is a check, or an exclamation mark for an `error`. */
   iconName?: string;
 }
 
-export function Snackbar({ message, duration = 3000, onClose, iconName = "check-circle", ...props }: SnackbarProps) {
+export function Snackbar({ message, duration = 3000, onClose, tone, iconName, ...props }: SnackbarProps) {
+  const failed = tone === "error";
+  const icon = iconName ?? (failed ? "exclamation-circle" : "check-circle");
   useEffect(() => {
     if (!message || !onClose) return;
     const timer = setTimeout(onClose, duration);
@@ -2272,8 +2276,9 @@ export function Snackbar({ message, duration = 3000, onClose, iconName = "check-
   return (
     <div
       {...props}
-      role="status"
-      aria-live="polite"
+      // A screen reader says at once that something failed, and a confirmation when it is quiet.
+      role={failed ? "alert" : "status"}
+      aria-live={failed ? "assertive" : "polite"}
       className={cn(
         // Toast + App's #toast-container: a 24rem
         // white card, bordered and rounded-lg, pinned to the bottom end edge (`mb-3 pe-6`).
@@ -2281,7 +2286,7 @@ export function Snackbar({ message, duration = 3000, onClose, iconName = "check-
         props.className,
       )}
     >
-      {iconName && <Icon name={iconName} className="h-5 w-5 flex-shrink-0 text-green-500" />}
+      {icon && <Icon name={icon} className={cn("h-5 w-5 flex-shrink-0", failed ? "text-red-500" : "text-green-500")} />}
       <span className="min-w-0 flex-1">{message}</span>
     </div>
   );

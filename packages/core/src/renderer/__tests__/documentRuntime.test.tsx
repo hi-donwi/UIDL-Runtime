@@ -89,7 +89,7 @@ describe("a mounted document", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save" }));
       await act(async () => call.reject(new Error("The period is closed")));
 
-      expect(await screen.findByText("The period is closed")).toBeInTheDocument();
+      expect(await screen.findByRole("alert")).toHaveTextContent("The period is closed");
       expect(store.getValue("save.status")).toBe("error");
     });
 

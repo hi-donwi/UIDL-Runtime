@@ -306,6 +306,7 @@ function MountedDocument({
       <Snackbar
         message={snackbar?.message}
         duration={snackbar?.duration}
+        tone={snackbar?.tone}
         onClose={() => setSnackbar(null)}
       />
     </>,
