@@ -1,9 +1,12 @@
-## Unreleased
+## 0.6.0
 
-Rows fit narrow screens, a badge has its own room, and the cells of a grid are as high as their
-contents. A test that looks for a row or a column of a document with `find.byType` needs
-`find.bySubtype<Row>()` or `find.bySubtype<Column>()`, because these are now subclasses. One that looks
-for a `GridView` needs the key of its node, because it is no longer that widget.
+Rows fit narrow screens, a badge has its own room, and a grid has the columns its document names, with
+cells as high as their contents. Code written for 0.5.0 compiles as it is, but a page with a grid, a
+badge or a full row looks different. Check these pages on a phone and on a wide screen.
+
+A test that looks for a row or a column of a document with `find.byType` needs `find.bySubtype<Row>()` or
+`find.bySubtype<Column>()`, because these are now subclasses. One that looks for a `GridView` needs the
+key of its node, because it is no longer that widget.
 
 * **Rows** (`Row`, `Navbar`, `Toolbar` and `PageBar`) keep their children inside them. Where these do not fit beside each other, the widest get less room, so a long text goes on below instead of past the edge of the screen. A text gives way before the label of a button. A row whose children fit looks as before.
 * **In a row**, a `TextField`, `Textarea`, `ListView`, `GridView`, `Chart`, `KanbanBoard`, `AspectRatio` and `VideoPlayer` are shown. They failed there, which could leave the whole page empty. A field is 240 pixels wide and the others are 320, or less where the row has less room.
