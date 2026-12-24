@@ -381,9 +381,10 @@ Allowed action: npm stage publish
 
 No `NPM_TOKEN` repository secret is required for staging. The workflow uses Node.js 24 and
 npm 11.21.2, disables package-manager cache in the release job, requires manual dispatches
-to run from the default branch, validates the requested version against `package.json`, and
-refuses to stage a version that already exists on npm. Staged packages are not publicly
-available until a package maintainer reviews and approves the exact stage with npm 2FA:
+to run from the default branch, and validates the requested version against `package.json`. It
+stages nothing for a version that npm already has, so a GitHub release created after the approval
+skips the staging. Staged packages are not publicly available until a package maintainer reviews
+and approves the exact stage with npm 2FA:
 
 ```bash
 npm stage list uidl-runtime

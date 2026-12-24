@@ -19,7 +19,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  stage:
+  check:
     # A release of this package is tagged uidl-runtime-v<version>; the releases up to 0.1.18
     # were tagged v<version>. The Flutter package of this repository tags its releases
     # v<version> too, so a release whose tag lacks this package's prefix skips the job.
@@ -27,20 +27,11 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       startsWith(github.event.release.tag_name, 'uidl-runtime-v')
     runs-on: ubuntu-latest
+    outputs:
+      published: ${{ steps.npm.outputs.published }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version: '24.22.1'
-          registry-url: https://registry.npmjs.org
-          package-manager-cache: false
-
-      - name: Install npm CLI with staged publishing support
-        run: npm install --global npm@11.21.2
-
-      - run: corepack enable && corepack prepare pnpm@10.18.1 --activate && pnpm install --frozen-lockfile
 
       - name: Check manual dispatch uses default branch
         if: github.event_name == 'workflow_dispatch'
@@ -64,13 +55,46 @@ jobs:
             exit 1
           fi
 
-      - name: Check package version is not already on npm
+      # The GitHub release is created once the staged package is approved, so npm has the version
+      # by then. Only a clear 404 lets the version be staged; any other answer stops the run.
+      - name: Check whether npm has this version
+        id: npm
         run: |
           version="$(node -p "require('./package.json').version")"
-          if npm view "uidl-runtime@${version}" version --registry=https://registry.npmjs.org >/dev/null 2>&1; then
-            echo "uidl-runtime@${version} is already published on npm."
-            exit 1
-          fi
+          status="$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' \
+            "https://registry.npmjs.org/uidl-runtime/${version}")"
+          case "$status" in
+            200)
+              echo "published=true" >> "$GITHUB_OUTPUT"
+              echo "::notice::uidl-runtime@${version} is already published on npm. Nothing is staged."
+              ;;
+            404)
+              echo "published=false" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "::error::npm answered ${status} for uidl-runtime@${version}."
+              exit 1
+              ;;
+          esac
+
+  stage:
+    needs: check
+    if: needs.check.outputs.published == 'false'
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.22.1'
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Install npm CLI with staged publishing support
+        run: npm install --global npm@11.21.2
+
+      - run: corepack enable && corepack prepare pnpm@10.18.1 --activate && pnpm install --frozen-lockfile
 
       - name: Type-check
         run: pnpm run typecheck
