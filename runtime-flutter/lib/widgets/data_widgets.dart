@@ -2,6 +2,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'flex.dart';
+
 List<Map<dynamic, dynamic>> mapsOf(dynamic value) {
   if (value is List) {
     return value.whereType<Map>().toList();
@@ -227,7 +229,7 @@ Widget buildDialog({
     key: ValueKey(id),
     title: title.isEmpty ? null : Text(title),
     content: children.isNotEmpty
-        ? (children.length == 1 ? children.first : Column(children: children))
+        ? (children.length == 1 ? children.first : UidlColumn(children: children))
         : Text(content?.toString() ?? ''),
   );
 }
@@ -314,7 +316,7 @@ Widget buildDrawer({
         else if (children.length == 1)
           children.first
         else
-          Column(children: children),
+          UidlColumn(children: children),
       ],
     ),
   );

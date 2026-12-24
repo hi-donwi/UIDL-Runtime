@@ -40,7 +40,98 @@ class UidlRow extends Row {
   }
 }
 
-class _RenderUidlRow extends RenderFlex {
+/// A [Column] that can hold a [Spacer] where its height is open, as in a page that scrolls. There is
+/// no free space there, so the [Spacer] takes none.
+class UidlColumn extends Column {
+  const UidlColumn({
+    super.key,
+    super.mainAxisAlignment,
+    super.crossAxisAlignment,
+    super.spacing,
+    super.children,
+  });
+
+  @override
+  RenderFlex createRenderObject(BuildContext context) => _RenderUidlColumn(
+        mainAxisAlignment: mainAxisAlignment,
+        mainAxisSize: mainAxisSize,
+        crossAxisAlignment: crossAxisAlignment,
+        textDirection: getEffectiveTextDirection(context),
+        verticalDirection: verticalDirection,
+        textBaseline: textBaseline,
+        clipBehavior: clipBehavior,
+        spacing: spacing,
+      );
+}
+
+abstract class _RenderUidlFlex extends RenderFlex {
+  _RenderUidlFlex({
+    super.direction,
+    super.mainAxisAlignment,
+    super.mainAxisSize,
+    super.crossAxisAlignment,
+    super.textDirection,
+    super.verticalDirection,
+    super.textBaseline,
+    super.clipBehavior,
+    super.spacing,
+  });
+
+  static bool _isFlexible(RenderBox child) => ((child.parentData! as FlexParentData).flex ?? 0) > 0;
+
+  /// The children that share the free space, each without a share. A [RenderFlex] fails where there
+  /// is no end to that space.
+  Map<RenderBox, int> get _withoutShare => {for (final child in getChildrenAsList().where(_isFlexible)) child: 0};
+
+  /// Runs [layout] while the children in [flexes] have these instead of their own.
+  T _sharing<T>(Map<RenderBox, int> flexes, T Function() layout) {
+    final given = <FlexParentData, (int?, FlexFit?)>{};
+    try {
+      for (final MapEntry(key: child, value: flex) in flexes.entries) {
+        final data = child.parentData! as FlexParentData;
+        given[data] = (data.flex, data.fit);
+        data
+          ..flex = flex
+          ..fit = data.fit ?? FlexFit.loose;
+      }
+      return layout();
+    } finally {
+      for (final MapEntry(key: data, value: (flex, fit)) in given.entries) {
+        data
+          ..flex = flex
+          ..fit = fit;
+      }
+    }
+  }
+}
+
+class _RenderUidlColumn extends _RenderUidlFlex {
+  _RenderUidlColumn({
+    super.mainAxisAlignment,
+    super.mainAxisSize,
+    super.crossAxisAlignment,
+    super.textDirection,
+    super.verticalDirection,
+    super.textBaseline,
+    super.clipBehavior,
+    super.spacing,
+  }) : super(direction: Axis.vertical);
+
+  Map<RenderBox, int> _flexes(BoxConstraints constraints) => constraints.hasBoundedHeight ? const {} : _withoutShare;
+
+  @override
+  void performLayout() => _sharing(_flexes(constraints), super.performLayout);
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) =>
+      _sharing(_flexes(constraints), () => super.computeDryLayout(constraints));
+
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline baseline) =>
+      _sharing(_flexes(constraints), () => super.computeDryBaseline(constraints, baseline));
+}
+
+class _RenderUidlRow extends _RenderUidlFlex {
   _RenderUidlRow({
     super.mainAxisAlignment,
     super.mainAxisSize,
@@ -77,36 +168,19 @@ class _RenderUidlRow extends RenderFlex {
     // Without a width there is nothing to fit, so that row lays its children out once.
     final deeper = constraints.hasBoundedWidth ? 1 : 0;
     _depth += deeper;
-    final given = <FlexParentData, (int?, FlexFit?)>{};
     try {
-      for (final MapEntry(key: child, value: flex) in _flexes(constraints, layoutChild).entries) {
-        final data = child.parentData! as FlexParentData;
-        given[data] = (data.flex, data.fit);
-        data
-          ..flex = flex
-          ..fit = data.fit ?? FlexFit.loose;
-      }
-      return layout();
+      return _sharing(_flexes(constraints, layoutChild), layout);
     } finally {
       _depth -= deeper;
-      for (final MapEntry(key: data, value: (flex, fit)) in given.entries) {
-        data
-          ..flex = flex
-          ..fit = fit;
-      }
     }
   }
 
   /// The flex of each child that needs another than its own.
   Map<RenderBox, int> _flexes(BoxConstraints constraints, ChildLayouter layoutChild) {
-    final children = getChildrenAsList();
-    bool isFlexible(RenderBox child) => ((child.parentData! as FlexParentData).flex ?? 0) > 0;
-
     // Without a width to share, as in a row inside a row, a child that would fill it has its own.
-    if (!constraints.hasBoundedWidth) {
-      return {for (final child in children.where(isFlexible)) child: 0};
-    }
+    if (!constraints.hasBoundedWidth) return _withoutShare;
     if (_depth > _deepest) return const {};
+    final children = getChildrenAsList();
 
     // As a RenderFlex lays out a child without a flex.
     final free = crossAxisAlignment == CrossAxisAlignment.stretch
@@ -114,7 +188,7 @@ class _RenderUidlRow extends RenderFlex {
         : BoxConstraints(maxHeight: constraints.maxHeight);
     final widths = {
       for (final child in children)
-        if (!isFlexible(child)) child: layoutChild(child, free).width,
+        if (!_RenderUidlFlex._isFlexible(child)) child: layoutChild(child, free).width,
     };
     final room = math.max(0.0, constraints.maxWidth - spacing * (children.length - 1));
     if (widths.values.sum <= room + precisionErrorTolerance) return const {};
@@ -122,7 +196,7 @@ class _RenderUidlRow extends RenderFlex {
     var least = {
       for (final child in children) child: math.min(_leastWidth(child), widths[child] ?? double.infinity),
     };
-    for (final child in children.where(isFlexible)) {
+    for (final child in children.where(_RenderUidlFlex._isFlexible)) {
       widths[child] = least[child]!;
     }
     // Where even the longest words do not fit, those give way in the same manner.
@@ -148,7 +222,7 @@ class _RenderUidlRow extends RenderFlex {
 
     return {
       for (final (index, width) in within(low).indexed)
-        if (width < widths[children[index]]! || isFlexible(children[index]))
+        if (width < widths[children[index]]! || _RenderUidlFlex._isFlexible(children[index]))
           // A flex is a whole number, so it counts parts of a pixel.
           children[index]: math.max(1, (width * 1024).round()),
     };
