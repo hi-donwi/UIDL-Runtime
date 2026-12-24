@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uidl_flutter/uidl_flutter.dart';
@@ -160,5 +162,41 @@ void main() {
     expect(tester.getSize(find.text('High Risk')).height, 20);
     expect(tester.getSize(find.textContaining('wider')).height, greaterThan(20));
     expect(rect(tester, 'wide').right, lessThanOrEqualTo(300));
+  });
+
+  testWidgets('a badge shows its icon before its label, in the color of the text', (tester) async {
+    final badge = node('Badge', 'badge', props: {'label': 'Balanced', 'color': 'green', 'iconName': 'check-circle'});
+    await show(tester, node('Column', 'page', children: [badge]));
+    final icon = find.byIcon(Icons.check_circle_outline);
+    expect(tester.getSize(icon), const Size(14, 14));
+    expect(tester.widget<Icon>(icon).color, styleOf(tester, 'Balanced').color);
+    expect(tester.getRect(find.text('Balanced')).left - tester.getRect(icon).right, 4);
+    expect(tester.getRect(icon).left - rect(tester, 'badge').left, 8);
+  });
+
+  testWidgets('a badge whose icon has an unknown name shows its label only', (tester) async {
+    final badge = node('Badge', 'badge', props: {'label': 'Paid', 'iconName': 'no-such-icon'});
+    await show(tester, node('Column', 'page', children: [badge]));
+    expect(find.byType(Icon), findsNothing);
+    expect(find.text('Paid'), findsOneWidget);
+  });
+
+  testWidgets('every icon name of the React runtime is an icon', (tester) async {
+    final names = RegExp(r'^  "?([a-z0-9-]+)"?: \[', multiLine: true)
+        .allMatches(File('../packages/core/src/components/iconPaths.ts').readAsStringSync())
+        .map((match) => match[1]!)
+        .toList();
+    expect(names.length, greaterThan(150));
+    await show(
+      tester,
+      node('Wrap', 'page', children: [
+        for (final name in names) node('Icon', name, props: {'name': name}),
+      ]),
+    );
+    final unknown = [
+      for (final name in names)
+        if (tester.widget<Icon>(find.byKey(ValueKey(name))).icon == Icons.help_outline) name,
+    ];
+    expect(unknown, ['question-circle']);
   });
 }

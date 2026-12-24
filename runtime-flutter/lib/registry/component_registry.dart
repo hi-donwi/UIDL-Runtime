@@ -72,6 +72,44 @@ class ComponentRegistry {
   /// The space the style of [node] asks for between its children.
   double _gapOf(UidlNode node) => ThemeResolver.parseGap(node.style?['gap']);
 
+  /// What the style of [node] says of [name]. A responsive value is read at its `base`.
+  String? _styleOf(UidlNode node, String name) {
+    final value = node.style?[name];
+    return (value is Map ? value['base'] : value)?.toString();
+  }
+
+  /// How the children of [node] share the free space of its row or column: as its props say, or else
+  /// the `justifyContent` of its style.
+  MainAxisAlignment _mainAxisOf(UidlNode node, Map<String, dynamic> props) =>
+      _parseMainAxisAlignment(props['mainAxisAlignment'] ?? _styleOf(node, 'justifyContent'));
+
+  /// A row of [children] as [node] aligns them: in the middle of its height, unless its props or the
+  /// `alignItems` of its style say otherwise.
+  Widget _row(UidlNode node, Map<String, dynamic> props, List<Widget> children) => _padded(
+        node,
+        props,
+        UidlRow(
+          key: ValueKey(node.id),
+          crossAxisAlignment: props['crossAxisAlignment'] == null
+              ? _alignItems(node, orElse: CrossAxisAlignment.center)
+              : _parseCrossAxisAlignment(props['crossAxisAlignment']),
+          mainAxisAlignment: _mainAxisOf(node, props),
+          spacing: _gapOf(node),
+          children: children,
+        ),
+      );
+
+  /// The `alignItems` of the style of [node]. A `stretch` starts where the children of the React
+  /// runtime do, and leaves each its own size: a parent without an end cannot be filled.
+  CrossAxisAlignment _alignItems(UidlNode node, {required CrossAxisAlignment orElse}) =>
+      switch (_styleOf(node, 'alignItems')) {
+        'start' || 'stretch' => CrossAxisAlignment.start,
+        'center' => CrossAxisAlignment.center,
+        'end' => CrossAxisAlignment.end,
+        'baseline' => CrossAxisAlignment.baseline,
+        _ => orElse,
+      };
+
   /// The space [node] asks for around what is in it, in its props or its style. One below zero is
   /// none.
   EdgeInsets? _paddingOf(UidlNode node, Map<String, dynamic> props) {
@@ -97,37 +135,28 @@ class ComponentRegistry {
     register('Column', (context, node, props, children, onEvent) {
       // From the left edge, as in the React runtime. That one stretches the children too, which in
       // Flutter would ignore the width a child gives itself, and fails where the width has no limit.
-      final crossAxisAlignment =
-          _parseCrossAxisAlignment(props['crossAxisAlignment'], orElse: CrossAxisAlignment.start);
-      final mainAxisAlignment = _parseMainAxisAlignment(props['mainAxisAlignment']);
-      return _padded(
+      final own = props['crossAxisAlignment'];
+      final styled = switch (_alignItems(node, orElse: CrossAxisAlignment.start)) {
+        // Children above each other have no line in common.
+        CrossAxisAlignment.baseline => CrossAxisAlignment.start,
+        final alignment => alignment,
+      };
+      final column = _padded(
         node,
         props,
         UidlColumn(
           key: ValueKey(node.id),
-          crossAxisAlignment: crossAxisAlignment,
-          mainAxisAlignment: mainAxisAlignment,
+          crossAxisAlignment: own == null ? styled : _parseCrossAxisAlignment(own, orElse: CrossAxisAlignment.start),
+          mainAxisAlignment: _mainAxisOf(node, props),
           spacing: _gapOf(node),
           children: children,
         ),
       );
+      // The middle or the end is that of the page, and not of the widest child.
+      return own == null && styled != CrossAxisAlignment.start ? UidlFullWidth(child: column) : column;
     });
 
-    register('Row', (context, node, props, children, onEvent) {
-      final crossAxisAlignment = _parseCrossAxisAlignment(props['crossAxisAlignment']);
-      final mainAxisAlignment = _parseMainAxisAlignment(props['mainAxisAlignment']);
-      return _padded(
-        node,
-        props,
-        UidlRow(
-          key: ValueKey(node.id),
-          crossAxisAlignment: crossAxisAlignment,
-          mainAxisAlignment: mainAxisAlignment,
-          spacing: _gapOf(node),
-          children: children,
-        ),
-      );
-    });
+    register('Row', (context, node, props, children, onEvent) => _row(node, props, children));
 
     register('Container', (context, node, props, children, onEvent) {
       final color = ThemeResolver.parseColor(props['backgroundColor'] ?? node.style?['backgroundColor']);
@@ -320,7 +349,7 @@ class ComponentRegistry {
       final iconName = props['name']?.toString() ?? props['icon']?.toString();
       final size = props['size'] is num ? props['size'].toDouble() : null;
       final color = ThemeResolver.parseColor(props['color']);
-      final iconData = _resolveIconData(iconName);
+      final iconData = _iconNamed(iconName) ?? Icons.help_outline;
       return Icon(
         iconData,
         key: ValueKey(node.id),
@@ -342,6 +371,7 @@ class ComponentRegistry {
         background: ThemeResolver.parseColor(props['backgroundColor'] ?? node.style?['backgroundColor']),
         padding: _paddingOf(node, props),
         style: node.style == null ? null : ThemeResolver.resolveTextStyle(node.style, context),
+        icon: _iconNamed(props['iconName']?.toString()),
         child: switch (children) {
           [] => UidlOneLine(child: Text(label)),
           [final child] => child,
@@ -500,11 +530,11 @@ class ComponentRegistry {
     });
 
     register('Navbar', (context, node, props, children, onEvent) {
-      return _padded(node, props, UidlRow(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
+      return _row(node, props, children);
     });
 
     register('Toolbar', (context, node, props, children, onEvent) {
-      return _padded(node, props, UidlRow(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
+      return _row(node, props, children);
     });
 
     register('Drawer', (context, node, props, children, onEvent) {
@@ -861,15 +891,19 @@ class ComponentRegistry {
   }
 
   static MainAxisAlignment _parseMainAxisAlignment(dynamic val) {
-    switch (val?.toString().toLowerCase()) {
+    switch (val?.toString().toLowerCase().replaceAll('-', '')) {
       case 'start':
         return MainAxisAlignment.start;
+      case 'center':
+        return MainAxisAlignment.center;
       case 'end':
         return MainAxisAlignment.end;
       case 'spacebetween':
         return MainAxisAlignment.spaceBetween;
       case 'spacearound':
         return MainAxisAlignment.spaceAround;
+      case 'spaceevenly':
+        return MainAxisAlignment.spaceEvenly;
       default:
         return MainAxisAlignment.start;
     }
@@ -909,8 +943,9 @@ class ComponentRegistry {
     );
   }
 
-  static IconData? _resolveIconData(String? name) {
-    if (name == null || name.isEmpty) return Icons.help_outline;
+  /// The icon called [name] in Material or in the React runtime, or `null` for one that is in neither.
+  static IconData? _iconNamed(String? name) {
+    if (name == null || name.isEmpty) return null;
 
     const iconMap = <String, IconData>{
       'home': Icons.home,
@@ -1134,9 +1169,134 @@ class ComponentRegistry {
       'redeem': Icons.redeem,
       'card_giftcard': Icons.card_giftcard,
       'loyalty': Icons.loyalty,
+      // The names of the React runtime that are not above.
+      'academic_cap': Icons.school,
+      'adjustments': Icons.tune,
+      'arrow_left': Icons.arrow_back,
+      'arrow_long_down': Icons.south,
+      'arrow_long_up': Icons.north,
+      'arrow_right': Icons.arrow_forward,
+      'arrow_turn_down_left': Icons.subdirectory_arrow_left,
+      'arrow_uturn_left': Icons.undo,
+      'arrows_right_left': Icons.swap_horiz,
+      'banknotes': Icons.payments,
+      'beaker': Icons.science,
+      'bell': Icons.notifications,
+      'bell_alert': Icons.notifications_active,
+      'book_open': Icons.menu_book,
+      'briefcase': Icons.work,
+      'building_library': Icons.account_balance,
+      'building_office': Icons.business,
+      'calculator': Icons.calculate,
+      'calendar': Icons.calendar_today,
+      'calendar_range': Icons.date_range,
+      'chart_bar_square': Icons.insert_chart_outlined,
+      'chat_bubble': Icons.chat_bubble_outline,
+      'check_badge': Icons.verified_outlined,
+      'check_circle': Icons.check_circle_outline,
+      'chevron_down': Icons.expand_more,
+      'chevron_up': Icons.expand_less,
+      'chevron_up_down': Icons.unfold_more,
+      'chevrons_left': Icons.keyboard_double_arrow_left,
+      'chevrons_right': Icons.keyboard_double_arrow_right,
+      'circle_stack': Icons.storage,
+      'clipboard': Icons.content_paste,
+      'clipboard_check': Icons.assignment_turned_in_outlined,
+      'clipboard_copy': Icons.content_copy,
+      'clipboard_list': Icons.assignment_outlined,
+      'clock': Icons.access_time,
+      'cog': Icons.settings,
+      'command_line': Icons.terminal,
+      'computer_desktop': Icons.desktop_windows,
+      'cpu_chip': Icons.memory,
+      'cube': Icons.view_in_ar,
+      'cube_transparent': Icons.view_in_ar_outlined,
+      'currency_dollar': Icons.attach_money,
+      'cursor_arrow': Icons.near_me,
+      'device_phone': Icons.smartphone,
+      'document': Icons.insert_drive_file_outlined,
+      'document_chart': Icons.assessment_outlined,
+      'document_check': Icons.task_outlined,
+      'document_plus': Icons.note_add_outlined,
+      'document_search': Icons.find_in_page_outlined,
+      'document_text': Icons.description_outlined,
+      'duplicate': Icons.content_copy,
+      'ellipsis': Icons.more_horiz,
+      'envelope': Icons.mail_outline,
+      'exclamation_circle': Icons.error_outline,
+      'exclamation_triangle': Icons.warning_amber,
+      'external_link': Icons.open_in_new,
+      'eye': Icons.visibility_outlined,
+      'face_smile': Icons.sentiment_satisfied_outlined,
+      'film': Icons.movie_outlined,
+      'filter': Icons.filter_alt_outlined,
+      'fingerprint': Icons.fingerprint,
+      'fire': Icons.local_fire_department,
+      'globe': Icons.public,
+      'hand_raised': Icons.back_hand_outlined,
+      'hashtag': Icons.tag,
+      'heart': Icons.favorite_border,
+      'identification': Icons.badge_outlined,
+      'inbox_stack': Icons.all_inbox,
+      'information_circle': Icons.info_outline,
+      'key': Icons.key,
+      'language': Icons.translate,
+      'lifebuoy': Icons.support,
+      'light_bulb': Icons.lightbulb_outline,
+      'list_bullet': Icons.format_list_bulleted,
+      'lock_closed': Icons.lock_outline,
+      'map_pin': Icons.place_outlined,
+      'megaphone': Icons.campaign_outlined,
+      'minus': Icons.remove,
+      'moon': Icons.dark_mode_outlined,
+      'newspaper': Icons.newspaper,
+      'no_symbol': Icons.block,
+      'numbered_list': Icons.format_list_numbered,
+      'paint_brush': Icons.brush,
+      'pencil': Icons.edit_outlined,
+      'percent_badge': Icons.percent,
+      'plus': Icons.add,
+      'presentation_chart': Icons.slideshow,
+      'printer': Icons.print,
+      'puzzle_piece': Icons.extension_outlined,
+      'question_circle': Icons.help_outline,
+      'queue_list': Icons.view_agenda_outlined,
+      'receipt_percent': Icons.receipt_long,
+      'receipt_refund': Icons.receipt,
+      'rectangle_group': Icons.dashboard_outlined,
+      'rectangle_stack': Icons.layers_outlined,
+      'rocket_launch': Icons.rocket_launch,
+      'scale': Icons.scale,
+      'scissors': Icons.content_cut,
+      'server': Icons.dns_outlined,
+      'shield_check': Icons.verified_user_outlined,
+      'shield_exclamation': Icons.gpp_maybe_outlined,
+      'shopping_bag': Icons.shopping_bag_outlined,
+      'sparkles': Icons.auto_awesome,
+      'square_3_stack': Icons.layers,
+      'squares': Icons.grid_view,
+      'squares_plus': Icons.dashboard_customize,
+      'sun': Icons.light_mode_outlined,
+      'swatch': Icons.palette,
+      'table_cells': Icons.table_chart_outlined,
+      'ticket': Icons.confirmation_number_outlined,
+      'trash': Icons.delete_outline,
+      'trophy': Icons.emoji_events_outlined,
+      'truck': Icons.local_shipping,
+      'user': Icons.person_outline,
+      'user_circle': Icons.account_circle_outlined,
+      'user_group': Icons.groups_outlined,
+      'user_plus': Icons.person_add_alt,
+      'users': Icons.people_outline,
+      'variable': Icons.functions,
+      'view_columns': Icons.view_column_outlined,
+      'wallet': Icons.account_balance_wallet_outlined,
+      'window': Icons.web_asset,
+      'wrench': Icons.build_outlined,
+      'x_circle': Icons.cancel_outlined,
     };
 
-    final lowerName = name.toLowerCase();
+    final lowerName = name.toLowerCase().replaceAll('-', '_');
     if (iconMap.containsKey(lowerName)) {
       return iconMap[lowerName];
     }
@@ -1147,6 +1307,6 @@ class ComponentRegistry {
       }
     }
 
-    return Icons.help_outline;
+    return null;
   }
 }

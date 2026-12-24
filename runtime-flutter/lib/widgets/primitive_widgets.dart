@@ -140,6 +140,9 @@ class UidlBadge extends StatelessWidget {
   final Color? background;
   final EdgeInsets? padding;
   final TextStyle? style;
+
+  /// A mark before the [child], in the color of its text.
+  final IconData? icon;
   final Widget child;
 
   const UidlBadge({
@@ -149,6 +152,7 @@ class UidlBadge extends StatelessWidget {
     this.background,
     this.padding,
     this.style,
+    this.icon,
     required this.child,
   });
 
@@ -171,6 +175,11 @@ class UidlBadge extends StatelessWidget {
   Widget build(BuildContext context) {
     final (light, strong, dark) = _colors[color] ?? _colors['gray']!;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final textStyle = TextStyle(
+      color: isDark ? light : strong,
+      fontSize: isPill ? 12 : null,
+      fontWeight: isPill ? FontWeight.w500 : null,
+    ).merge(style);
     // Where the parent sets the size, as a list does, the badge keeps its own.
     return Align(
       alignment: AlignmentDirectional.topStart,
@@ -186,12 +195,15 @@ class UidlBadge extends StatelessWidget {
           borderRadius: BorderRadius.circular(6),
         ),
         child: DefaultTextStyle.merge(
-          style: TextStyle(
-            color: isDark ? light : strong,
-            fontSize: isPill ? 12 : null,
-            fontWeight: isPill ? FontWeight.w500 : null,
-          ).merge(style),
-          child: child,
+          style: textStyle,
+          child: switch (icon) {
+            null => child,
+            final icon => UidlRow(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4,
+                children: [Icon(icon, size: 14, color: textStyle.color), child],
+              ),
+          },
         ),
       ),
     );

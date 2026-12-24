@@ -1,3 +1,14 @@
+## Unreleased
+
+Rows, bars and columns place their children where the document says. Code written for 0.6.0 compiles as it is, but a
+page whose style names an alignment looks different, as in the React runtime.
+
+* **Alignment**: a `Row`, `Navbar`, `Toolbar` and `Column` read `justifyContent` and `alignItems` from their style. They ignored both, so the button of a header stood next to its title and not at the other end. `mainAxisAlignment` and `crossAxisAlignment` in the props still come first. A responsive value is read at its `base`. With `stretch` a child keeps its own size and starts at the edge.
+* **Column** with `alignItems` of `center` or `end` is as wide as its parent, so that its children stand in the middle or at the end of the page. In a `Row` or a `Wrap` it is as wide as its widest child.
+* **mainAxisAlignment** takes `center` and `spaceEvenly` too. Both started at the edge.
+* **Badge** shows the icon that its `iconName` names, before its label.
+* **Icons** have the names of the React runtime too, such as `check-circle` or `building-office`. Those that Material calls otherwise were a question mark.
+
 ## 0.6.0
 
 Rows fit narrow screens, a badge has its own room, and a grid has the columns its document names, with
