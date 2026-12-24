@@ -5,6 +5,7 @@
  * a filter strip, summary cards, and read-only structured data tables.
  */
 
+import { FIGURE_COLUMNS } from "~/compiler/figures";
 import type { UIDLDocument, UIDLNode } from "~/types";
 import type { Language } from "~/utils/i18n";
 import { meridianPageHeader, button } from "../../meridian/meridianLayout";
@@ -164,7 +165,7 @@ export function buildReportPage(
       props: {
         style: {
           display: "grid",
-          gridTemplateColumns: `repeat(${spec.summaries.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: FIGURE_COLUMNS,
         },
       },
       style: { borderWidth: "border-b", borderColor: BORDER_COLOR },

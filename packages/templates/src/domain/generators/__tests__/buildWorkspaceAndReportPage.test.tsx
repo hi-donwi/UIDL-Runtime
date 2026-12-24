@@ -134,6 +134,16 @@ describe("buildWorkspacePage · generator", () => {
   });
 });
 
+describe("headline figures", () => {
+  it("stand side by side as far as they have room, on a workspace and on a report", () => {
+    const pages = { "workspace-kpis": buildWorkspacePage(SAMPLE_WORKSPACE_SPEC), "report-summary-strip": buildReportPage(SAMPLE_REPORT_SPEC) };
+    for (const [id, page] of Object.entries(pages)) {
+      const row = page.root.children?.find((node) => node.id === id);
+      expect(row?.props?.style).toEqual({ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" });
+    }
+  });
+});
+
 describe("buildReportPage · generator", () => {
   it("produces a valid UIDL document passing DocumentSchema.parse with filters and summaries", () => {
     const doc = buildReportPage(SAMPLE_REPORT_SPEC, { company: "shoe-company" });

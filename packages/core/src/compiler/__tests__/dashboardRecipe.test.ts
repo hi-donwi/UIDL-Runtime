@@ -55,6 +55,15 @@ describe("Dashboard recipe — metrics/filter/summary/chart states", () => {
     expect(collectNodes(doc.root, (n) => !!n.id && /^dashboard-kpis-kpi-\d+$/.test(n.id))).toHaveLength(2);
   });
 
+  it("metrics: as many KPIs side by side as have room, however many there are", () => {
+    for (const count of [1, 2, 6]) {
+      const kpis = Array.from({ length: count }, (_, i) => ({ label: { id: `KPI ${i}`, en: `KPI ${i}` }, value: i }));
+      const doc = compileDashboardPage({ ...sampleMeta(), kpis }, { hostCapabilities: caps() });
+      const kpiRow = collectNodes(doc.root, (n) => n.id === "dashboard-kpis")[0] as { props: Record<string, unknown> };
+      expect(kpiRow.props.style).toEqual({ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" });
+    }
+  });
+
   it("charts: renders Chart per charts with correct chartType/xKey/yKey and dataSource handling", () => {
     const doc = compileDashboardPage(sampleMeta(), { hostCapabilities: caps() });
     const charts = collectNodes(doc.root, (n) => n.type === "Chart");

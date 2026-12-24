@@ -7,6 +7,7 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
+import { FIGURE_COLUMNS } from "./figures.js";
 import type { DashboardKpi, DashboardPageMeta, HostCapabilities, RoutePolicy, UiPolicy } from "./types.js";
 
 export interface CompileDashboardOptions {
@@ -43,7 +44,7 @@ function kpiRow(id: string, cells: KpiCell[]): UIDLNode {
   return {
     id,
     type: "GridView",
-    props: { style: { display: "grid", gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` } },
+    props: { style: { display: "grid", gridTemplateColumns: FIGURE_COLUMNS } },
     style: { borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: cells.map((cell, idx) => ({
       id: `${id}-kpi-${idx}`,

@@ -6,6 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The headline figures that `compileDashboardPage`, `compileListPage` and `compileReportPage` write
+  stand side by side as far as there is room for 180 pixels each. They were in one row however many
+  there were, so four of them had under 100 pixels each on a 390 pixel phone and a long figure ran
+  into the next one. They still take one row where they fit in it.
+- The `dashboard-analytics`, `finance-ops-suite`, `knowledge-pack-suite` and `saas-growth-suite`
+  documents fit as many cards, charts and tables side by side as have room, and the side menu of the
+  first two lies across the top below 768 pixels. At 1024 pixels and wider they lay out as before.
+
 ## [0.4.0] - 2026-12-24
 
 A host may have to change for two things. An action whose state path starts with `state.` now writes

@@ -102,9 +102,9 @@ describe("buildListPage · generator", () => {
 
   it("includes summaries KPI section when meta.listView.summaries is declared", () => {
     const doc = buildListPage(SAMPLE_INVOICE_META, { lang: "id" });
-    const rootChildren = (doc.root as { children: Array<{ id: string }> }).children;
+    const rootChildren = (doc.root as { children: Array<{ id: string; props?: Record<string, unknown> }> }).children;
     const summaryNode = rootChildren.find((c) => c.id === "list-summaries");
-    expect(summaryNode).toBeDefined();
+    expect(summaryNode?.props?.style).toEqual({ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" });
   });
 });
 

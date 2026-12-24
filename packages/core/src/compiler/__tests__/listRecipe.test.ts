@@ -75,7 +75,7 @@ describe("List recipe — search/filter/sort/page/action", () => {
     const fromSpecifiers = Array.from(importsText.matchAll(/from\s+["']([^"']+)["']/g)).map((m) => m[1]);
     for (const spec of fromSpecifiers) {
       expect(spec).toMatch(
-        /^(\.\.\/types(\.js)?|\.\.\/utils\/(i18n|listCell)(\.js)?|\.\/types(\.js)?)$/,
+        /^(\.\.\/types(\.js)?|\.\.\/utils\/(i18n|listCell)(\.js)?|\.\/(figures|types)(\.js)?)$/,
       );
     }
   });
@@ -148,8 +148,8 @@ describe("List recipe — search/filter/sort/page/action", () => {
     const cols = table.props.columns as Array<{ key: string; align?: string; label: string }>;
     expect(cols.map((c) => c.key)).toEqual(["customer", "amount", "status"]);
     expect(cols.find((c) => c.key === "amount")?.align).toBe("right");
-    const summary = collectNodes(doc.root, (n) => n.id === "list-summaries")[0];
-    expect(summary).toBeDefined();
+    const summary = collectNodes(doc.root, (n) => n.id === "list-summaries")[0] as { props: Record<string, unknown> };
+    expect(summary.props.style).toEqual({ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" });
   });
 
   it("summaries aggregate the loaded rows instead of printing SUM(field) as text", () => {

@@ -7,6 +7,7 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
+import { FIGURE_COLUMNS } from "./figures.js";
 import { validateHostCapabilities, type HostCapabilities, type ReportPageMeta, type RoutePolicy, type UiPolicy } from "./types.js";
 
 export interface CompileReportOptions {
@@ -109,7 +110,7 @@ export function compileReportPage(meta: ReportPageMeta, options: CompileReportOp
     children.push({
       id: "report-summary-strip",
       type: "GridView",
-      props: { style: { display: "grid", gridTemplateColumns: `repeat(${summaries.length}, minmax(0, 1fr))` } },
+      props: { style: { display: "grid", gridTemplateColumns: FIGURE_COLUMNS } },
       style: { borderWidth: "border-b", borderColor: BORDER_COLOR },
       children: summaries.map((summary, idx) => ({
         id: `summary-${idx}`,
