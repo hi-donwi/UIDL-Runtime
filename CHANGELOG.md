@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-24
+
+A host may have to change for two things. An action whose state path starts with `state.` now writes
+where the bindings of the document read, so a document that read such a value from `state.state.` has to
+read it from `state.`. And a document that renders more than 100,000 nodes is refused, unless the host
+sets a higher `maxRenderedNodeCount`. The Android, Flutter and Rust runtimes named below are in this
+repository and not in the npm package.
+
 ### Added
 
 - `runtime-rust`, a runtime for Rust programs. It resolves a document to a tree of widgets and runs
@@ -944,7 +952,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.3.0...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.0...HEAD
+[0.4.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.3.0...uidl-runtime-v0.4.0
 [0.3.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.1...uidl-runtime-v0.3.0
 [0.2.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...uidl-runtime-v0.2.1
 [0.2.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/v0.1.18...uidl-runtime-v0.2.0
