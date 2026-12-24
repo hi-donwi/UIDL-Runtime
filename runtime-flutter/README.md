@@ -208,9 +208,20 @@ its own `onClick`.
 }
 ```
 
-A button that you register yourself submits the form with `UidlFormScope.maybeOf(context)?.submit()`.
-Take the context from a `Builder` inside your button, because the one a builder function gets is above
-the form.
+Enter in a text field presses the first submit button of its form, as in a browser, so it does nothing
+while that button is disabled. A form without a submit button is sent when it has one text field. On
+Android and iOS, only the last text field of a form sends it; the key of the others leaves the field.
+
+Build a button that you register yourself in a `UidlSubmitButton`, and Enter presses it too:
+
+```dart
+registry.register('Button', (context, node, props, children, onEvent) {
+  return UidlSubmitButton(
+    onClick: props['disabled'] == true ? null : () => onEvent('onClick'),
+    builder: (onPressed) => ElevatedButton(onPressed: onPressed, child: Text('${props['label']}')),
+  );
+});
+```
 
 ### Accessibility
 

@@ -573,7 +573,12 @@ void main() {
       },
     };
 
-    UidlDocument formOf(List<UidlNode> buttons, {List<UidlNode> outside = const []}) => UidlDocument(
+    UidlDocument formOf(
+      List<UidlNode> buttons, {
+      List<UidlNode> more = const [],
+      List<UidlNode> outside = const [],
+    }) =>
+        UidlDocument(
           version: '1.0.0',
           id: 'task-form',
           name: 'Task',
@@ -603,6 +608,7 @@ void main() {
                       ],
                     },
                   ),
+                  ...more,
                   UidlNode(id: 'buttons', type: 'Row', children: buttons),
                 ],
               ),
@@ -736,6 +742,216 @@ void main() {
       await tester.pump();
 
       expect(sent, ['task.save']);
+    });
+
+    group('and Enter in a text field', () {
+      const saveButton = UidlNode(id: 'save', type: 'Button', props: {'label': 'Save', 'type': 'submit'});
+      const notes = UidlNode(id: 'notes', type: 'TextField', props: {'label': 'Notes'});
+      final desktop = TargetPlatformVariant.desktop();
+      final phone = TargetPlatformVariant.mobile();
+
+      Future<void> enter(WidgetTester tester, String id) async {
+        await tester.showKeyboard(find.byKey(ValueKey(id)));
+        await tester.testTextInput.receiveAction(TextInputAction.done);
+        await tester.pump();
+      }
+
+      testWidgets('sends what was typed, after the onClick of the button', (tester) async {
+        final sent = <Object>[];
+        const button = UidlNode(
+          id: 'save',
+          type: 'Button',
+          props: {'label': 'Save', 'type': 'submit'},
+          events: {
+            'onClick': [
+              {
+                'command': {'name': 'click'},
+              },
+            ],
+          },
+        );
+        await show(tester, formOf([button]), (name, payload) async => sent.add([name, payload]));
+
+        await tester.enterText(find.byType(TextField), 'Buy milk');
+        await enter(tester, 'title');
+
+        expect(sent, [
+          ['click', isEmpty],
+          [
+            'task.save',
+            {
+              'form': {'title': 'Buy milk'},
+            },
+          ],
+        ]);
+      }, variant: TargetPlatformVariant.all());
+
+      testWidgets('presses only the first submit button', (tester) async {
+        final sent = <String>[];
+        const other = UidlNode(id: 'other', type: 'Button', props: {'label': 'Other', 'type': 'submit'});
+        await show(tester, formOf(const [saveButton, other]), (name, _) async => sent.add(name));
+
+        await enter(tester, 'title');
+
+        expect(sent, ['task.save']);
+      });
+
+      testWidgets('does nothing while the button is disabled', (tester) async {
+        final answers = <Completer<void>>[];
+        const button = UidlNode(
+          id: 'save',
+          type: 'Button',
+          props: {'label': 'Save', 'type': 'submit', 'disabled': whileSaving},
+        );
+        await show(tester, formOf([button]), (_, _) {
+          answers.add(Completer<void>());
+          return answers.last.future;
+        });
+
+        await enter(tester, 'title');
+        await enter(tester, 'title');
+        expect(answers, hasLength(1));
+
+        answers.single.complete();
+        await tester.pump();
+        await enter(tester, 'title');
+        expect(answers, hasLength(2));
+      });
+
+      testWidgets('sends from every field on a computer', (tester) async {
+        final sent = <String>[];
+        await show(tester, formOf(const [saveButton], more: const [notes]), (name, _) async => sent.add(name));
+
+        await enter(tester, 'title');
+        await enter(tester, 'notes');
+
+        expect(sent, ['task.save', 'task.save']);
+      }, variant: desktop);
+
+      testWidgets('sends from the last field on a phone, where the key of the others leaves them', (tester) async {
+        final sent = <String>[];
+        const fixed = UidlNode(id: 'fixed', type: 'TextField', props: {'label': 'Number', 'readOnly': true});
+        const off = UidlNode(id: 'off', type: 'TextField', props: {'label': 'Owner', 'enabled': false});
+        await show(tester, formOf(const [saveButton], more: const [notes, fixed, off]), (name, _) async => sent.add(name));
+
+        await enter(tester, 'title');
+        expect(sent, isEmpty);
+        await enter(tester, 'notes');
+        expect(sent, ['task.save']);
+      }, variant: phone);
+
+      testWidgets('sends a form without a button when it is the only field', (tester) async {
+        final sent = <String>[];
+        const lines = UidlNode(id: 'lines', type: 'Textarea', props: {'label': 'Lines'});
+        await show(tester, formOf(const [], more: const [lines]), (name, _) async => sent.add(name));
+        await enter(tester, 'title');
+        expect(sent, ['task.save']);
+
+        await show(tester, formOf(const [], more: const [notes]), (name, _) async => sent.add(name));
+        await enter(tester, 'title');
+        expect(sent, ['task.save']);
+      }, variant: desktop);
+
+      testWidgets('starts a new line in a Textarea', (tester) async {
+        final sent = <String>[];
+        const lines = UidlNode(id: 'lines', type: 'Textarea', props: {'label': 'Lines'});
+        await show(tester, formOf(const [saveButton], more: const [lines]), (name, _) async => sent.add(name));
+
+        await tester.showKeyboard(find.byKey(const ValueKey('lines')));
+        await tester.testTextInput.receiveAction(TextInputAction.newline);
+        await tester.pump();
+
+        expect(sent, isEmpty);
+        expect(tester.widget<TextField>(find.byType(TextField).last).onSubmitted, isNull);
+      });
+
+      testWidgets('does nothing outside of a form', (tester) async {
+        final sent = <String>[];
+        const outside = UidlNode(id: 'outside', type: 'TextField', props: {'label': 'Search'});
+        await show(tester, formOf(const [saveButton], outside: const [outside]), (name, _) async => sent.add(name));
+
+        await enter(tester, 'outside');
+
+        expect(sent, isEmpty);
+      });
+
+      testWidgets('presses a button that the host registers itself', (tester) async {
+        final sent = <String>[];
+        final registry = ComponentRegistry()
+          ..register(
+            'Button',
+            (_, node, props, _, _) => UidlSubmitButton(
+              onClick: () => sent.add('click'),
+              builder: (onPressed) => IconButton(icon: const Icon(Icons.save), onPressed: onPressed),
+            ),
+          );
+        await show(
+          tester,
+          formOf(const [UidlNode(id: 'save', type: 'Button')], more: const [notes]),
+          (name, _) async => sent.add(name),
+          registry: registry,
+        );
+
+        await enter(tester, 'title');
+        await tester.tap(find.byIcon(Icons.save));
+        await tester.pump();
+
+        expect(sent, ['click', 'task.save', 'click', 'task.save']);
+      }, variant: desktop);
+    });
+  });
+
+  group('the children of a', () {
+    const fields = [
+      UidlNode(id: 'text', type: 'Text', props: {'value': 'Section'}),
+      UidlNode(id: 'title', type: 'TextField', props: {'label': 'Title'}),
+      UidlNode(
+        id: 'priority',
+        type: 'Select',
+        props: {
+          'label': 'Priority',
+          'options': [
+            {'value': 'low', 'label': 'Low'},
+          ],
+        },
+      ),
+      UidlNode(id: 'done', type: 'Checkbox', props: {'label': 'Completed'}),
+    ];
+
+    Future<List<double>> lefts(WidgetTester tester, String type, [Map<String, dynamic> props = const {}]) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: UidlDocument(
+                version: '1.0.0',
+                id: 'fields',
+                name: 'Fields',
+                root: UidlNode(id: 'root', type: type, props: props, children: fields),
+              ),
+            ),
+          ),
+        ),
+      );
+      return [
+        for (final id in ['text', 'title', 'priority', 'done']) tester.getTopLeft(find.byKey(ValueKey(id))).dx,
+      ];
+    }
+
+    for (final type in ['Column', 'Container', 'Form', 'Panel']) {
+      testWidgets('$type start at the same edge', (tester) async {
+        final found = await lefts(tester, type);
+        expect(found.toSet(), hasLength(1), reason: '$found');
+      });
+    }
+
+    testWidgets('Column stand where its crossAxisAlignment says', (tester) async {
+      final centered = await lefts(tester, 'Column', {'crossAxisAlignment': 'center'});
+      expect(centered[1], 0);
+      expect(centered[0], greaterThan(300));
+
+      final ended = await lefts(tester, 'Column', {'crossAxisAlignment': 'end'});
+      expect(ended[0], greaterThan(centered[0]));
     });
   });
 
