@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import '../model/node.dart';
+import '../theme/grid_columns.dart';
 import '../theme/theme_resolver.dart';
 import '../widgets/data_widgets.dart';
 import '../widgets/form_scope.dart';
@@ -76,6 +77,14 @@ class ComponentRegistry {
   EdgeInsets? _paddingOf(UidlNode node, Map<String, dynamic> props) {
     final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']);
     return padding == null || padding.isNonNegative ? padding : null;
+  }
+
+  /// The columns [node] asks for: in the CSS of its props, or else in the classes of its style, where
+  /// the React runtime reads them too.
+  UidlGridColumns? _columnsOf(BuildContext context, UidlNode node, Map<String, dynamic> props) {
+    final css = props['style'];
+    return UidlGridColumns.parse(css is Map ? css['gridTemplateColumns'] : null) ??
+        UidlGridColumns.ofClasses(node.style?['display'], () => MediaQuery.sizeOf(context).width);
   }
 
   /// [child] with the space around it that [node] asks for.
@@ -458,6 +467,7 @@ class ComponentRegistry {
         maxWidth: _contentWidth,
         child: UidlGrid(
           key: ValueKey(node.id),
+          columns: _columnsOf(context, node, props) ?? UidlGridColumns.two,
           spacing: _gapOf(node),
           padding: _paddingOf(node, props),
           children: children,
