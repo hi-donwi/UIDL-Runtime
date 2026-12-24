@@ -130,6 +130,74 @@ class UidlCheckbox extends StatelessWidget {
   }
 }
 
+/// A short status on a colour of its own, beside what it is about.
+class UidlBadge extends StatelessWidget {
+  /// One of the names in [_colors]. Any other is gray.
+  final String? color;
+
+  /// Whether it is the smaller one, for the status of a row or a document.
+  final bool isPill;
+  final Color? background;
+  final EdgeInsets? padding;
+  final TextStyle? style;
+  final Widget child;
+
+  const UidlBadge({
+    super.key,
+    this.color,
+    this.isPill = false,
+    this.background,
+    this.padding,
+    this.style,
+    required this.child,
+  });
+
+  /// The shades 200, 700 and 800 that the reference renderer uses: 200 with a text of 700 in a light
+  /// theme, and 800 with a text of 200 in a dark one.
+  static const _colors = {
+    'gray': (Color(0xFFE5E7EB), Color(0xFF364153), Color(0xFF1E2939)),
+    'orange': (Color(0xFFFFD6A7), Color(0xFFCA3500), Color(0xFF9F2D00)),
+    'green': (Color(0xFFB9F8CF), Color(0xFF008236), Color(0xFF016630)),
+    'red': (Color(0xFFFFC9C9), Color(0xFFC10007), Color(0xFF9F0712)),
+    'yellow': (Color(0xFFFFF085), Color(0xFFA65F00), Color(0xFF894B00)),
+    'blue': (Color(0xFFBEDBFF), Color(0xFF1447E6), Color(0xFF193CB8)),
+    'indigo': (Color(0xFFC6D2FF), Color(0xFF432DD7), Color(0xFF372AAC)),
+    'pink': (Color(0xFFFCCEE8), Color(0xFFC6005C), Color(0xFFA3004C)),
+    'purple': (Color(0xFFE9D4FF), Color(0xFF8200DB), Color(0xFF6E11B0)),
+    'teal': (Color(0xFF96F7E4), Color(0xFF00786F), Color(0xFF005F5A)),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final (light, strong, dark) = _colors[color] ?? _colors['gray']!;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    // Where the parent sets the size, as a list does, the badge keeps its own.
+    return Align(
+      alignment: AlignmentDirectional.topStart,
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Container(
+        padding: padding ??
+            (isPill
+                ? const EdgeInsets.symmetric(horizontal: 6, vertical: 2)
+                : const EdgeInsets.symmetric(horizontal: 8, vertical: 4)),
+        decoration: BoxDecoration(
+          color: background ?? (isDark ? dark : light),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(
+            color: isDark ? light : strong,
+            fontSize: isPill ? 12 : null,
+            fontWeight: isPill ? FontWeight.w500 : null,
+          ).merge(style),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 /// A wrapper for [Positioned] that falls back gracefully to [Container]
 /// when rendered outside of a [Stack] (e.g. during isolated catalog testing).
 class UidlPositioned extends StatelessWidget {

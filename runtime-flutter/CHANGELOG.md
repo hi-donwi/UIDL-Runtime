@@ -1,11 +1,12 @@
 ## Unreleased
 
-Rows fit narrow screens. A test that looks for a row of a document with `find.byType(Row)` needs
-`find.bySubtype<Row>()`, because it is now a subclass of `Row`.
+Rows fit narrow screens, and a badge has its own room. A test that looks for a row of a document with
+`find.byType(Row)` needs `find.bySubtype<Row>()`, because it is now a subclass of `Row`.
 
 * **Rows** (`Row`, `Navbar`, `Toolbar` and `PageBar`) keep their children inside them. Where these do not fit beside each other, the widest get less room, so a long text goes on below instead of past the edge of the screen. A text gives way before the label of a button. A row whose children fit looks as before.
 * **In a row**, a `TextField`, `Textarea`, `ListView`, `GridView`, `Chart`, `KanbanBoard`, `AspectRatio` and `VideoPlayer` are shown. They failed there, which could leave the whole page empty. A field is 240 pixels wide and the others are 320, or less where the row has less room.
 * **Expanded and Flexible** share the room that the other children of a row leave. They were only as wide as their child. In a `Column` they still are only as high as their child.
+* **Badge** has its own room. It was drawn over what stood beside it, and one with children was a red dot on the first of them. It is now a box around its `label` or its children, in the `color` it names, with the smaller `pill` as `variant`, as in the React runtime. Without a `color` it is gray, where every badge was red. A page with badges takes more room than before. A `label` together with a child is still a mark on that child, such as a count on an icon.
 
 ## 0.5.0
 

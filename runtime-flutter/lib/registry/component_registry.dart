@@ -317,10 +317,22 @@ class ComponentRegistry {
 
     register('Badge', (context, node, props, children, onEvent) {
       final label = props['value']?.toString() ?? props['label']?.toString() ?? '';
-      return Badge(
+      // A label with a child is a mark on that child, such as a count on an icon.
+      if (label.isNotEmpty && children.isNotEmpty) {
+        return Badge(key: ValueKey(node.id), label: Text(label), child: children.first);
+      }
+      return UidlBadge(
         key: ValueKey(node.id),
-        label: label.isEmpty ? null : Text(label),
-        child: children.isEmpty ? const SizedBox.shrink() : children.first,
+        color: props['color']?.toString(),
+        isPill: props['variant'] == 'pill',
+        background: ThemeResolver.parseColor(props['backgroundColor'] ?? node.style?['backgroundColor']),
+        padding: _paddingOf(node, props),
+        style: node.style == null ? null : ThemeResolver.resolveTextStyle(node.style, context),
+        child: switch (children) {
+          [] => UidlOneLine(child: Text(label)),
+          [final child] => child,
+          _ => UidlRow(mainAxisSize: MainAxisSize.min, children: children),
+        },
       );
     });
 
