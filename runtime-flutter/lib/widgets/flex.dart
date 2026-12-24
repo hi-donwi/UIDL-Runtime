@@ -15,7 +15,7 @@ class UidlRow extends Row {
     super.crossAxisAlignment,
     super.spacing,
     super.children,
-  });
+  }) : super(textBaseline: TextBaseline.alphabetic);
 
   @override
   RenderFlex createRenderObject(BuildContext context) => _RenderUidlRow(
@@ -30,14 +30,17 @@ class UidlRow extends Row {
       );
 
   /// Whether the widget of [context] is a child of a [UidlRow], with no other layout between.
-  static bool isAround(BuildContext context) {
-    Widget? parent;
-    context.visitAncestorElements((element) {
-      if (element is RenderObjectElement) parent = element.widget;
-      return parent == null;
-    });
-    return parent is UidlRow;
-  }
+  static bool isAround(BuildContext context) => _layoutAround(context) is UidlRow;
+}
+
+/// The widget that lays out that of [context].
+Widget? _layoutAround(BuildContext context) {
+  Widget? parent;
+  context.visitAncestorElements((element) {
+    if (element is RenderObjectElement) parent = element.widget;
+    return parent == null;
+  });
+  return parent;
 }
 
 /// A [Column] that can hold a [Spacer] where its height is open, as in a page that scrolls. There is
@@ -260,6 +263,47 @@ class _RenderUidlOwnWidth extends RenderLimitedBox {
 
   @override
   double computeMaxIntrinsicWidth(double height) => maxWidth;
+}
+
+/// Gives [child] all the width there is, as a block of a page has. In a row, a [Wrap] or a column
+/// that does not start at its left edge it has its own, as there in the reference renderer.
+class UidlFullWidth extends StatelessWidget {
+  final Widget child;
+
+  const UidlFullWidth({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) => switch (_layoutAround(context)) {
+        UidlRow() || Wrap() => child,
+        UidlColumn(:final crossAxisAlignment) when crossAxisAlignment != CrossAxisAlignment.start => child,
+        _ => _FullWidth(child: child),
+      };
+}
+
+class _FullWidth extends SingleChildRenderObjectWidget {
+  const _FullWidth({super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderFullWidth();
+}
+
+class _RenderFullWidth extends RenderProxyBox {
+  /// Without a limit there is no width to fill.
+  static BoxConstraints _filled(BoxConstraints constraints) =>
+      constraints.hasBoundedWidth ? constraints.tighten(width: constraints.maxWidth) : constraints;
+
+  @override
+  void performLayout() {
+    child!.layout(_filled(constraints), parentUsesSize: true);
+    size = child!.size;
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => child!.getDryLayout(_filled(constraints));
+
+  @override
+  double? computeDryBaseline(BoxConstraints constraints, TextBaseline baseline) =>
+      child!.getDryBaseline(_filled(constraints), baseline);
 }
 
 /// Keeps [child] on one line in a [UidlRow] as long as other children can give way.
