@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'form_scope.dart';
+import 'row.dart';
 
 /// A stable, controlled text field that maintains its [TextEditingController]
 /// across builds without dropping keyboard focus or resetting cursor position.
@@ -173,8 +174,8 @@ class UidlPositioned extends StatelessWidget {
   }
 }
 
-/// A wrapper for [Expanded] that falls back gracefully to its [child]
-/// when rendered outside of a [Flex] (Row/Column).
+/// An [Expanded] in a [UidlRow], and just its [child] elsewhere. A column has no height to share
+/// when it scrolls.
 class UidlExpanded extends StatelessWidget {
   final int flex;
   final Widget child;
@@ -187,10 +188,7 @@ class UidlExpanded extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasFlexAncestor = context.findAncestorWidgetOfExactType<Flex>() != null;
-    if (!hasFlexAncestor) {
-      return child;
-    }
+    if (!UidlRow.isAround(context)) return child;
     return Expanded(
       flex: flex > 0 ? flex : 1,
       child: child,
@@ -198,8 +196,7 @@ class UidlExpanded extends StatelessWidget {
   }
 }
 
-/// A wrapper for [Flexible] that falls back gracefully to its [child]
-/// when rendered outside of a [Flex] (Row/Column).
+/// A [Flexible] in a [UidlRow], and just its [child] elsewhere.
 class UidlFlexible extends StatelessWidget {
   final int flex;
   final FlexFit fit;
@@ -214,10 +211,7 @@ class UidlFlexible extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasFlexAncestor = context.findAncestorWidgetOfExactType<Flex>() != null;
-    if (!hasFlexAncestor) {
-      return child;
-    }
+    if (!UidlRow.isAround(context)) return child;
     return Flexible(
       flex: flex > 0 ? flex : 1,
       fit: fit,

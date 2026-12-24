@@ -1288,7 +1288,7 @@ void main() {
         },
       });
 
-      expect(tester.widget<Row>(find.byType(Row)).children, hasLength(3));
+      expect(tester.widget<Row>(find.bySubtype<Row>()).children, hasLength(3));
       expect(tester.getTopLeft(find.text('Ann')).dy, tester.getTopLeft(find.text('Bo')).dy);
     });
 

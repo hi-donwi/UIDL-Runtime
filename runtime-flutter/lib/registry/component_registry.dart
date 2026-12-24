@@ -8,6 +8,7 @@ import '../widgets/data_widgets.dart';
 import '../widgets/form_scope.dart';
 import '../widgets/interactive_widgets.dart';
 import '../widgets/primitive_widgets.dart';
+import '../widgets/row.dart';
 
 typedef WidgetBuilderFn = Widget Function(
   BuildContext context,
@@ -62,6 +63,10 @@ class ComponentRegistry {
     return Column(key: key, crossAxisAlignment: CrossAxisAlignment.start, spacing: spacing, children: children);
   }
 
+  /// The width of a field, and of a list, a chart or a video, in a row that leaves it open.
+  static const _fieldWidth = 240.0;
+  static const _contentWidth = 320.0;
+
   /// The space the style of [node] asks for between its children.
   double _gapOf(UidlNode node) => ThemeResolver.parseGap(node.style?['gap']);
 
@@ -104,7 +109,7 @@ class ComponentRegistry {
       return _padded(
         node,
         props,
-        Row(
+        UidlRow(
           key: ValueKey(node.id),
           crossAxisAlignment: crossAxisAlignment,
           mainAxisAlignment: mainAxisAlignment,
@@ -170,8 +175,8 @@ class ComponentRegistry {
       final label = props['label']?.toString() ?? props['text']?.toString() ?? (children.isEmpty ? 'Button' : null);
       final variant = props['variant']?.toString().toLowerCase();
       final childWidget = children.isNotEmpty
-          ? (children.length == 1 ? children.first : Row(mainAxisSize: MainAxisSize.min, children: children))
-          : (label != null ? Text(label) : const SizedBox.shrink());
+          ? (children.length == 1 ? children.first : UidlRow(mainAxisSize: MainAxisSize.min, children: children))
+          : (label != null ? UidlOneLine(child: Text(label)) : const SizedBox.shrink());
 
       void click() => onEvent('onClick', props['payload'] ?? props['value']);
 
@@ -195,16 +200,19 @@ class ComponentRegistry {
       final obscureText = props['obscureText'] == true;
       final readOnly = props['readOnly'] == true;
       final enabled = props['enabled'] != false;
-      return UidlTextField(
-        key: ValueKey(node.id),
-        nodeId: node.id,
-        value: value,
-        label: _labelOf(props),
-        placeholder: props['placeholder']?.toString(),
-        obscureText: obscureText,
-        readOnly: readOnly,
-        enabled: enabled,
-        onChanged: (val) => onEvent('onChange', val),
+      return UidlOwnWidth(
+        maxWidth: _fieldWidth,
+        child: UidlTextField(
+          key: ValueKey(node.id),
+          nodeId: node.id,
+          value: value,
+          label: _labelOf(props),
+          placeholder: props['placeholder']?.toString(),
+          obscureText: obscureText,
+          readOnly: readOnly,
+          enabled: enabled,
+          onChanged: (val) => onEvent('onChange', val),
+        ),
       );
     });
 
@@ -264,12 +272,15 @@ class ComponentRegistry {
     register('ListView', (context, node, props, children, onEvent) {
       final shrinkWrap = props['shrinkWrap'] != false;
       final scrollable = props['scrollable'] != false;
-      return ListView(
-        key: ValueKey(node.id),
-        shrinkWrap: shrinkWrap,
-        physics: scrollable ? null : const NeverScrollableScrollPhysics(),
-        padding: _paddingOf(node, props),
-        children: children,
+      return UidlOwnWidth(
+        maxWidth: _contentWidth,
+        child: ListView(
+          key: ValueKey(node.id),
+          shrinkWrap: shrinkWrap,
+          physics: scrollable ? null : const NeverScrollableScrollPhysics(),
+          padding: _paddingOf(node, props),
+          children: children,
+        ),
       );
     });
 
@@ -377,16 +388,19 @@ class ComponentRegistry {
       final value = props['value']?.toString() ?? '';
       final readOnly = props['readOnly'] == true;
       final enabled = props['enabled'] != false;
-      return UidlTextField(
-        key: ValueKey(node.id),
-        nodeId: node.id,
-        value: value,
-        label: _labelOf(props),
-        placeholder: props['placeholder']?.toString(),
-        readOnly: readOnly,
-        enabled: enabled,
-        maxLines: 4,
-        onChanged: (val) => onEvent('onChange', val),
+      return UidlOwnWidth(
+        maxWidth: _fieldWidth,
+        child: UidlTextField(
+          key: ValueKey(node.id),
+          nodeId: node.id,
+          value: value,
+          label: _labelOf(props),
+          placeholder: props['placeholder']?.toString(),
+          readOnly: readOnly,
+          enabled: enabled,
+          maxLines: 4,
+          onChanged: (val) => onEvent('onChange', val),
+        ),
       );
     });
 
@@ -423,14 +437,17 @@ class ComponentRegistry {
     });
 
     register('GridView', (context, node, props, children, onEvent) {
-      return GridView.count(
-        key: ValueKey(node.id),
-        crossAxisCount: 2,
-        shrinkWrap: true,
-        padding: _paddingOf(node, props),
-        mainAxisSpacing: _gapOf(node),
-        crossAxisSpacing: _gapOf(node),
-        children: children,
+      return UidlOwnWidth(
+        maxWidth: _contentWidth,
+        child: GridView.count(
+          key: ValueKey(node.id),
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          padding: _paddingOf(node, props),
+          mainAxisSpacing: _gapOf(node),
+          crossAxisSpacing: _gapOf(node),
+          children: children,
+        ),
       );
     });
 
@@ -439,15 +456,15 @@ class ComponentRegistry {
     });
 
     register('PageBar', (context, node, props, children, onEvent) {
-      return Row(key: ValueKey(node.id), children: children);
+      return UidlRow(key: ValueKey(node.id), children: children);
     });
 
     register('Chart', (context, node, props, children, onEvent) {
-      return buildChart(id: node.id, props: props);
+      return UidlOwnWidth(maxWidth: _contentWidth, child: buildChart(id: node.id, props: props));
     });
 
     register('KanbanBoard', (context, node, props, children, onEvent) {
-      return buildKanban(id: node.id, props: props);
+      return UidlOwnWidth(maxWidth: _contentWidth, child: buildKanban(id: node.id, props: props));
     });
 
     register('TreeView', (context, node, props, children, onEvent) {
@@ -459,11 +476,11 @@ class ComponentRegistry {
     });
 
     register('Navbar', (context, node, props, children, onEvent) {
-      return _padded(node, props, Row(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
+      return _padded(node, props, UidlRow(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
     });
 
     register('Toolbar', (context, node, props, children, onEvent) {
-      return _padded(node, props, Row(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
+      return _padded(node, props, UidlRow(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
     });
 
     register('Drawer', (context, node, props, children, onEvent) {
@@ -637,7 +654,7 @@ class ComponentRegistry {
       if (width != null || height != null) {
         widget = SizedBox(width: width, height: height, child: widget);
       }
-      return widget;
+      return width == null && height == null ? UidlOwnWidth(maxWidth: _contentWidth, child: widget) : widget;
     });
 
     register('SafeArea', (context, node, props, children, onEvent) {
@@ -727,18 +744,21 @@ class ComponentRegistry {
       final showLiveBadge = props['showLiveBadge'] == true;
       final title = props['title']?.toString();
       final fit = _parseBoxFit(props['fit']);
-      return UidlVideoPlayer(
-        key: ValueKey(node.id),
-        src: src,
-        fit: fit,
-        autoplay: autoplay,
-        muted: muted,
-        loop: loop,
-        showControls: showControls,
-        showLiveBadge: showLiveBadge,
-        title: title,
-        onPlay: () => onEvent('onPlay'),
-        onPause: () => onEvent('onPause'),
+      return UidlOwnWidth(
+        maxWidth: _contentWidth,
+        child: UidlVideoPlayer(
+          key: ValueKey(node.id),
+          src: src,
+          fit: fit,
+          autoplay: autoplay,
+          muted: muted,
+          loop: loop,
+          showControls: showControls,
+          showLiveBadge: showLiveBadge,
+          title: title,
+          onPlay: () => onEvent('onPlay'),
+          onPause: () => onEvent('onPause'),
+        ),
       );
     });
 
