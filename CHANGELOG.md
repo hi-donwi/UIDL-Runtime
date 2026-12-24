@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-24
+
+The pages that the compilers write, and four example documents, fit a phone. Nothing has to change in a
+host. Of the four documents, the npm package has `saas-growth-suite`, in its gallery.
+
 ### Changed
 
 - The headline figures that `compileDashboardPage`, `compileListPage` and `compileReportPage` write
@@ -962,7 +967,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.0...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.1...HEAD
+[0.4.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.0...uidl-runtime-v0.4.1
 [0.4.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.3.0...uidl-runtime-v0.4.0
 [0.3.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.1...uidl-runtime-v0.3.0
 [0.2.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.0...uidl-runtime-v0.2.1
