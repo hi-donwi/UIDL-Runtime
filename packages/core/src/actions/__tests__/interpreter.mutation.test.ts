@@ -104,6 +104,7 @@ describe("ActionInterpreter - mutate", () => {
     expect(snackbarListener).toHaveBeenCalledWith({
       message: expect.stringContaining("mutationHandler"),
       duration: 5000,
+      tone: "error",
     });
   });
 

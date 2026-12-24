@@ -93,6 +93,21 @@ describe("UIDocumentRenderer — showSnackbar", () => {
     const snackbar = screen.getByRole("status");
     expect(snackbar).toHaveTextContent("Saved successfully");
     expect(snackbar.getAttribute("aria-live")).toBe("polite");
+    expect(snackbar.querySelector("svg")).toHaveClass("text-green-500");
+  });
+
+  it("shows a failure as one, and not with the check of a confirmation", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const user = userEvent.setup();
+    const doc = makeDocument({ onClick: [{ api: { method: "POST", url: "https://elsewhere.example/save" } }] });
+
+    render(<UIDocumentRenderer document={doc} apiAllowlist={[]} />);
+    await user.click(screen.getByTestId("trigger"));
+
+    const snackbar = await screen.findByRole("alert");
+    expect(snackbar.getAttribute("aria-live")).toBe("assertive");
+    expect(snackbar.querySelector("svg")).toHaveClass("text-red-500");
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("auto-dismisses after the configured duration", () => {

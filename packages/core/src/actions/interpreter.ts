@@ -502,7 +502,7 @@ export class ActionInterpreter {
         ...(normalized.fields ? { fields: normalized.fields } : {}),
       };
       this.eventBus.emit("mutation-response", response);
-      this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
+      this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000, tone: "error" });
       this.followUp(config.onError, response);
     }
   }
@@ -583,7 +583,7 @@ export class ActionInterpreter {
         ...(normalized.fields ? { fields: normalized.fields } : {}),
       };
       this.eventBus.emit("command-response", response);
-      this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
+      this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000, tone: "error" });
       this.followUp(config.onError, response);
     }
   }
@@ -639,7 +639,7 @@ export class ActionInterpreter {
         ...(normalized.fields ? { fields: normalized.fields } : {}),
       };
       this.eventBus.emit("download-response", response);
-      this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000 });
+      this.eventBus.emit("snackbar", { message: normalized.message, duration: 5000, tone: "error" });
       this.followUp(config.onError, response);
     }
   }
@@ -674,7 +674,7 @@ export class ActionInterpreter {
     const respond = (response: QueryResponse) => {
       this.eventBus.emit("query-response", response);
       if (!response.success) {
-        this.eventBus.emit("snackbar", { message: response.error ?? 'Unknown "query" failure', duration: 5000 });
+        this.eventBus.emit("snackbar", { message: response.error ?? 'Unknown "query" failure', duration: 5000, tone: "error" });
       }
     };
 
@@ -734,7 +734,7 @@ export class ActionInterpreter {
         success: false,
         error: `Too many concurrent "api" actions in flight (limit: ${this.apiMaxConcurrentCalls})`,
       });
-      this.eventBus.emit("snackbar", { message: "Too many API requests in flight", duration: 5000 });
+      this.eventBus.emit("snackbar", { message: "Too many API requests in flight", duration: 5000, tone: "error" });
       return;
     }
 
@@ -812,6 +812,7 @@ export class ActionInterpreter {
       this.eventBus.emit("snackbar", {
         message: error instanceof Error ? error.message : "API request failed",
         duration: 5000,
+        tone: "error",
       });
     } finally {
       this.inFlightApiCalls--;

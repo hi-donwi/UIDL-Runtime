@@ -12,6 +12,8 @@ export interface DialogRequest {
 export interface SnackbarRequest {
   message: string;
   duration?: number;
+  /** `error` where the runtime reports an action that failed. A `showSnackbar` action sets none. */
+  tone?: "error";
 }
 
 /** What a mounted document does with the feedback its actions ask for. */
