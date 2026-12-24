@@ -22,6 +22,9 @@
 * **Card and Chip**: `Card` renders a Material card with a padding and a corner radius of 12 by default, and an ink response when the node handles `onClick`. `Chip` renders an `ActionChip` whose `onClick` carries its `value`, or its label. Both are native to Flutter: the React runtime has no `Card` or `Chip`.
 * **Container**: `width`, `height`, `borderRadius`, `borderColor` and `borderWidth`, and an ink response for `onClick`.
 * **Button**: the `outline`, `text` and `tonal` variants; children in place of the label; `onClick` carries the `payload` or `value` prop.
+* **Form**: a `Button` with `type: "submit"` runs the `onSubmit` of the form it is in, after its own `onClick`. `onSubmit` never ran. A button that a host registers itself submits with `UidlFormScope.maybeOf(context)?.submit()`.
+* **Checkbox and Switch** show `checked`, as in the React runtime, so they can be turned off again and a form sends what they show. They read only `value`, which still works.
+* **Changed buttons**: a `Button` with `disabled: true` or `enabled: false` is shown as disabled and does nothing. It ran its `onClick`.
 * **Panel**: `elevation`, `color` or `backgroundColor`, `margin` and `padding`.
 * **Command Action**: reads the spec's `{"command": {"name": ..., "payload": ...}}` and resolves `$bind` and `$expr` in both against the event. The `command` and `params` keys it read before still work.
 * **Mutate Action**: a `mutate` with `operation` and `collection`, as the spec writes it, goes to the new `onMutationRequest` handler as a `MutationRequest`. The `mutation` and `payload` shape still goes to `onMutate`.

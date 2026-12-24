@@ -21,3 +21,4 @@ export 'renderer/render_context.dart';
 export 'renderer/rendered_node.dart';
 export 'renderer/uidl_renderer.dart';
 export 'state/uidl_document_state.dart';
+export 'widgets/form_scope.dart';

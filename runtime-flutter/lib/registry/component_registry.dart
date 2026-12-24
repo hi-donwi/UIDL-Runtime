@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../model/node.dart';
 import '../theme/theme_resolver.dart';
 import '../widgets/data_widgets.dart';
+import '../widgets/form_scope.dart';
 import '../widgets/interactive_widgets.dart';
 import '../widgets/primitive_widgets.dart';
 
@@ -45,6 +46,9 @@ class ComponentRegistry {
   }
 
   Set<String> get registeredTypes => _builders.keys.toSet();
+
+  /// `checked` is the name in the recipes and in the React runtime. Earlier versions read only `value`.
+  bool _isChecked(Map<String, dynamic> props) => (props['checked'] ?? props['value']) == true;
 
   Widget _childColumn(List<Widget> children, {Key? key}) {
     if (children.isEmpty) return const SizedBox.shrink();
@@ -140,32 +144,30 @@ class ComponentRegistry {
           ? (children.length == 1 ? children.first : Row(mainAxisSize: MainAxisSize.min, children: children))
           : (label != null ? Text(label) : const SizedBox.shrink());
 
-      void onPressed() => onEvent('onClick', props['payload'] ?? props['value']);
+      void click() => onEvent('onClick', props['payload'] ?? props['value']);
 
-      if (variant == 'outline' || variant == 'outlined') {
-        return OutlinedButton(
-          key: ValueKey(node.id),
-          onPressed: onPressed,
-          child: childWidget,
-        );
-      } else if (variant == 'text') {
-        return TextButton(
-          key: ValueKey(node.id),
-          onPressed: onPressed,
-          child: childWidget,
-        );
-      } else if (variant == 'tonal') {
-        return FilledButton.tonal(
-          key: ValueKey(node.id),
-          onPressed: onPressed,
-          child: childWidget,
-        );
+      Widget button(VoidCallback? onPressed) {
+        final key = ValueKey(node.id);
+        return switch (variant) {
+          'outline' || 'outlined' => OutlinedButton(key: key, onPressed: onPressed, child: childWidget),
+          'text' => TextButton(key: key, onPressed: onPressed, child: childWidget),
+          'tonal' => FilledButton.tonal(key: key, onPressed: onPressed, child: childWidget),
+          _ => FilledButton(key: key, onPressed: onPressed, child: childWidget),
+        };
       }
 
-      return FilledButton(
-        key: ValueKey(node.id),
-        onPressed: onPressed,
-        child: childWidget,
+      final disabled = props['disabled'] == true || props['enabled'] == false;
+      if (props['type'] != 'submit') return button(disabled ? null : click);
+      // The context given here is that of the renderer, which is above the form.
+      return Builder(
+        builder: (context) => button(
+          disabled
+              ? null
+              : () {
+                  click();
+                  UidlFormScope.maybeOf(context)?.submit();
+                },
+        ),
       );
     });
 
@@ -294,7 +296,7 @@ class ComponentRegistry {
     register('Checkbox', (context, node, props, children, onEvent) {
       return Checkbox(
         key: ValueKey(node.id),
-        value: props['value'] == true,
+        value: _isChecked(props),
         onChanged: (value) => onEvent('onChange', value),
       );
     });
@@ -302,7 +304,7 @@ class ComponentRegistry {
     register('Switch', (context, node, props, children, onEvent) {
       return Switch(
         key: ValueKey(node.id),
-        value: props['value'] == true,
+        value: _isChecked(props),
         onChanged: (value) => onEvent('onChange', value),
       );
     });
@@ -375,7 +377,10 @@ class ComponentRegistry {
     });
 
     register('Form', (context, node, props, children, onEvent) {
-      return Form(key: ValueKey(node.id), child: _childColumn(children));
+      return Form(
+        key: ValueKey(node.id),
+        child: UidlFormScope(submit: () => onEvent('onSubmit'), child: _childColumn(children)),
+      );
     });
 
     register('GridView', (context, node, props, children, onEvent) {

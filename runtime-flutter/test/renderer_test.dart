@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uidl_flutter/uidl_flutter.dart';
@@ -548,6 +550,286 @@ void main() {
         findsWidgets,
       );
     });
+  });
+
+  group('a form', () {
+    const whileSaving = {
+      r'$expr': {
+        '==': [
+          {'path': 'state.saving'},
+          {'literal': 'loading'},
+        ],
+      },
+    };
+    const save = {
+      'command': {
+        'name': 'task.save',
+        'payload': {
+          'form': {
+            r'$expr': {'path': 'state.form'},
+          },
+        },
+        'statusPath': 'saving',
+      },
+    };
+
+    UidlDocument formOf(List<UidlNode> buttons, {List<UidlNode> outside = const []}) => UidlDocument(
+          version: '1.0.0',
+          id: 'task-form',
+          name: 'Task',
+          initialState: const {'form': <String, dynamic>{}},
+          root: UidlNode(
+            id: 'root',
+            type: 'Column',
+            children: [
+              UidlNode(
+                id: 'fields',
+                type: 'Form',
+                events: const {
+                  'onSubmit': [save],
+                },
+                children: [
+                  const UidlNode(
+                    id: 'title',
+                    type: 'TextField',
+                    props: {
+                      'value': {r'$bind': 'state.form.title'},
+                    },
+                    events: {
+                      'onChange': [
+                        {
+                          'setState': {'path': 'state.form.title', 'value': null},
+                        },
+                      ],
+                    },
+                  ),
+                  UidlNode(id: 'buttons', type: 'Row', children: buttons),
+                ],
+              ),
+              ...outside,
+            ],
+          ),
+        );
+
+    Future<void> show(
+      WidgetTester tester,
+      UidlDocument document,
+      CommandHandler onCommand, {
+      ComponentRegistry? registry,
+    }) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(document: document, onCommand: onCommand, registry: registry, onSnackbar: (_) {}),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('is sent by a submit button in it, with what was typed', (tester) async {
+      final sent = <Object>[];
+      const button = UidlNode(id: 'save', type: 'Button', props: {'label': 'Save', 'type': 'submit'});
+      await show(tester, formOf([button]), (name, payload) async => sent.add([name, payload]));
+
+      await tester.enterText(find.byType(TextField), 'Buy milk');
+      await tester.tap(find.byKey(const ValueKey('save')));
+      await tester.pump();
+
+      expect(sent, [
+        [
+          'task.save',
+          {
+            'form': {'title': 'Buy milk'},
+          },
+        ],
+      ]);
+    });
+
+    testWidgets('is not sent by another button, or by one outside of it', (tester) async {
+      final sent = <String>[];
+      await show(
+        tester,
+        formOf(
+          const [UidlNode(id: 'plain', type: 'Button', props: {'label': 'Plain'})],
+          outside: const [
+            UidlNode(id: 'outside', type: 'Button', props: {'label': 'Outside', 'type': 'submit'}),
+          ],
+        ),
+        (name, _) async => sent.add(name),
+      );
+
+      await tester.tap(find.text('Plain'));
+      await tester.tap(find.text('Outside'));
+      await tester.pump();
+
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('is sent after the onClick of its submit button', (tester) async {
+      final sent = <String>[];
+      const button = UidlNode(
+        id: 'save',
+        type: 'Button',
+        props: {'label': 'Save', 'type': 'submit'},
+        events: {
+          'onClick': [
+            {
+              'command': {'name': 'click'},
+            },
+          ],
+        },
+      );
+      await show(tester, formOf([button]), (name, _) async => sent.add(name));
+
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+
+      expect(sent, ['click', 'task.save']);
+    });
+
+    testWidgets('is not sent again while its button is disabled', (tester) async {
+      final answers = <Completer<void>>[];
+      const button = UidlNode(
+        id: 'save',
+        type: 'Button',
+        props: {'label': 'Save', 'type': 'submit', 'disabled': whileSaving},
+      );
+      await show(tester, formOf([button]), (_, _) {
+        answers.add(Completer<void>());
+        return answers.last.future;
+      });
+
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(answers, hasLength(1));
+
+      answers.single.completeError(const ActionException('The title is taken'));
+      await tester.pump();
+      await tester.tap(find.text('Save'));
+      await tester.pump();
+      expect(answers, hasLength(2));
+    });
+
+    testWidgets('is sent by a button that the host registers itself', (tester) async {
+      final sent = <String>[];
+      final registry = ComponentRegistry()
+        ..register(
+          'Button',
+          (_, node, props, _, _) => Builder(
+            builder: (context) => IconButton(
+              key: ValueKey(node.id),
+              icon: const Icon(Icons.save),
+              onPressed: () => UidlFormScope.maybeOf(context)?.submit(),
+            ),
+          ),
+        );
+      await show(
+        tester,
+        formOf(const [UidlNode(id: 'save', type: 'Button')]),
+        (name, _) async => sent.add(name),
+        registry: registry,
+      );
+
+      await tester.tap(find.byIcon(Icons.save));
+      await tester.pump();
+
+      expect(sent, ['task.save']);
+    });
+  });
+
+  testWidgets('a Checkbox and a Switch show checked, or value, and can be turned off again', (tester) async {
+    for (final type in ['Checkbox', 'Switch']) {
+      for (final name in ['checked', 'value']) {
+        final changes = <Object?>[];
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UidlRenderer(
+                document: UidlDocument(
+                  version: '1.0.0',
+                  id: '$type-$name',
+                  name: 'Toggle',
+                  initialState: const {'done': false},
+                  root: UidlNode(
+                    id: 'toggle',
+                    type: type,
+                    props: {
+                      name: const {r'$bind': 'state.done'},
+                    },
+                    events: const {
+                      'onChange': [
+                        {
+                          'setState': {'path': 'state.done', 'value': null},
+                        },
+                        {
+                          'command': {
+                            'name': 'changed',
+                            'payload': {
+                              'done': {r'$bind': 'event'},
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  ),
+                ),
+                onCommand: (_, payload) async => changes.add(payload['done']),
+              ),
+            ),
+          ),
+        );
+
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(find.byKey(const ValueKey('toggle')));
+          await tester.pumpAndSettle();
+        }
+
+        expect(changes, [true, false, true], reason: '$type with $name');
+      }
+    }
+  });
+
+  testWidgets('a Button that is not enabled does nothing', (tester) async {
+    final sent = <String>[];
+    const click = {
+      'onClick': [
+        {
+          'command': {'name': 'click'},
+        },
+      ],
+    };
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: UidlRenderer(
+            document: const UidlDocument(
+              version: '1.0.0',
+              id: 'buttons',
+              name: 'Buttons',
+              root: UidlNode(
+                id: 'root',
+                type: 'Column',
+                children: [
+                  UidlNode(id: 'a', type: 'Button', props: {'label': 'A', 'disabled': true}, events: click),
+                  UidlNode(id: 'b', type: 'Button', props: {'label': 'B', 'enabled': false}, events: click),
+                  UidlNode(id: 'c', type: 'Button', props: {'label': 'C', 'disabled': false}, events: click),
+                ],
+              ),
+            ),
+            onCommand: (name, _) async => sent.add(name),
+          ),
+        ),
+      ),
+    );
+
+    for (final label in ['A', 'B', 'C']) {
+      await tester.tap(find.text(label));
+    }
+    await tester.pump();
+
+    expect(sent, ['click']);
   });
 
   group('what a document shows', () {
