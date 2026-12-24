@@ -22,7 +22,7 @@ Add `uidl_flutter` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  uidl_flutter: ^0.4.0
+  uidl_flutter: ^0.4.1
 ```
 
 ## Usage
