@@ -1,4 +1,16 @@
-## Unreleased
+## 0.4.0
+
+The runtime now follows the specification as the React, Android and Rust runtimes do. Code written for
+0.3.0 compiles as it is. A document or a host may have to change for these:
+
+* An item of a repeat has another id, and with it another `ValueKey`: `<id>-repeat-<index>`.
+* An action whose handler is missing now fails, where it did nothing. A failure is reported through the document or `onSnackbar`, and thrown when neither can report it.
+* An empty list or object counts as true in a condition.
+* A `Button` obeys `disabled` and `enabled`.
+* `UidlErrorCodes.invalidDocument` is `DOCUMENT_VALIDATION`, and `unknownComponent` is `UNSUPPORTED_COMPONENT`.
+* A document that shows more than 100,000 nodes is refused, unless the host sets a higher `maxRenderedNodes`.
+
+### All changes
 
 * **The nodes a document shows** follow the specification (`spec/semantics/rendering.md`), as on the other runtimes: `definitions` with `componentId`, `slots`, `repeat.itemName` with the row under `local`, the document's `state`, and the rows of a node's `dataSource`. The earlier names (`initialState`, `components`, `repeat.as`, `repeat.index`, the row outside of `local`) are still read.
 * **Changed ids**: an item of a repeat has the id `<id>-repeat-<index>`. It was `<id>_<index>`. A test that finds an item by its `ValueKey` needs the new one.
@@ -28,11 +40,14 @@
 * **Panel**: `elevation`, `color` or `backgroundColor`, `margin` and `padding`.
 * **Command Action**: reads the spec's `{"command": {"name": ..., "payload": ...}}` and resolves `$bind` and `$expr` in both against the event. The `command` and `params` keys it read before still work.
 * **Mutate Action**: a `mutate` with `operation` and `collection`, as the spec writes it, goes to the new `onMutationRequest` handler as a `MutationRequest`. The `mutation` and `payload` shape still goes to `onMutate`.
-* **Deprecated**: `onMutate`, on `UidlRenderer`, `UidlDocumentState`, `UidlRenderContext` and `ActionDispatcher`. It receives only the `mutation` and `payload` shape, which the schema does not allow; a `mutate` as the spec writes it goes to `onMutationRequest`. `onMutate` still works, and goes in the first release that may break the API (ADR-0024).
+* **Deprecated**: `onMutate`, on `UidlRenderer`, `UidlDocumentState`, `UidlRenderContext` and `ActionDispatcher`. It receives only the `mutation` and `payload` shape, which the schema does not allow; a `mutate` as the spec writes it goes to `onMutationRequest`. `onMutate` still works in this release, and goes in a later one (ADR-0024).
 * **Results and failures**: `mutate`, `command` and `download` write `statusPath`, `errorPath` and `resultPath` (`mutate` also `fieldErrorsPath`) and run `onSuccess` or `onError`. A host throws `ActionException` to give a failure a code and messages for fields.
 * **Query Action**: runs the `$query` source the document declares for its `target`, and writes its lifetime into `state.$data.<target>` and its rows into `data.<target>`. A `query` with `params` or `resultPath` still runs without a declared source.
 * **Other actions**: `api` writes `dataSource`; `download` and `api` resolve their address against the event; `navigate` takes `{"name": ..., "params": ...}` and a bound route; `showDialog` shows `content`; `setState` with a `null` value takes the event's value.
 * **Changed behaviour**: an action refused for a missing handler, or failed by the host, is now reported through its paths, `onError` and `onSnackbar`, and thrown (`RUNTIME` for a refusal) only when none of them can report it. A state path that is empty, writes `state.$data`, or names `__proto__`, `constructor` or `prototype` throws `INVALID_STATE` before anything is written. A `query` for an undeclared target is refused, and `navigate` ignores an empty route.
+* **Data adapters**: `InMemoryDataAdapter`, and `HttpDataAdapter`, which throws a `ProblemDetailsException` for an RFC 9457 answer.
+* **SseStreamAdapter**: reads server-sent events as a stream of maps.
+* **Themes**: `UidlPresets` holds the four presets of the specification as `UidlThemePreset`. `ThemeTokens` and `ThemeTokenResolver` read theme tokens as the other runtimes do.
 * **Spacer**: keeps a height or width given in `style` (`h-14`, a number of pixels) or in `props`, as a fixed box. It ignored both, so the two example documents did not lay out.
 * **Icons**: `place`, `storefront`, `radar`, `sensors`, `qr_code`, `directions`, `navigation`, `discount`.
 * **Current Flutter APIs**: the tests read colour channels through `Color.r`, `g`, `b` and `a`. `RadioListTile` keeps `groupValue` and `onChanged`, which Flutter deprecates, until the runtime moves to `RadioGroup`.

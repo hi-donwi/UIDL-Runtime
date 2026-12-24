@@ -7,8 +7,8 @@ Native Flutter runtime implementation for UIDL (Universal Interface Definition L
 - **Document Parsing & Version Guard**: Parses raw JSON maps or strings into strongly typed `UidlDocument` and `UidlNode` trees, strictly enforcing UIDL spec versioning (`major.minor`).
 - **Bounded Expression Language**: Canonical expression evaluator supporting arithmetic, comparison, logic, strings, arrays, and ternaries with a bounded recursion depth of 64 levels.
 - **Scope & Binding Resolution**: Full support for `$bind` across `state.*`, `route.*`, `session.*`, and `data.*` scopes without platform leaks.
-- **Native Widget Mapping**: Translates declarative UIDL node types into idiomatic Flutter widgets (37 types: DataTable, Chart, Dialog, Kanban, TreeView, QRCode, Barcode, etc.).
-- **Action Dispatcher**: Native action execution for `sequence`, `if`, `setState`, `navigate`, `api`, `mutate`, `command`, `download`, `query`, `showSnackbar`, `showDialog`, `validate`.
+- **Native Widget Mapping**: Translates declarative UIDL node types into idiomatic Flutter widgets (51 types: DataTable, Chart, Dialog, Kanban, TreeView, QRCode, Barcode, etc.).
+- **Action Dispatcher**: Native action execution for `sequence`, `if`, `setState`, `navigate`, `api`, `mutate`, `command`, `download`, `query`, `subscribe`, `unsubscribe`, `upload`, `confirm`, `copyToClipboard`, `showSnackbar`, `showDialog`. `validate` is accepted and does nothing yet.
 - **API & Query Actions**: Built-in HTTP client and database query execution with result/error state management.
 - **Theme Integration**: Convert UIDL themes to Flutter `ThemeData` and vice versa.
 - **State Management**: `ChangeNotifier`-based state management with reactive UI updates.
@@ -22,7 +22,7 @@ Add `uidl_flutter` to your `pubspec.yaml`:
 
 ```yaml
 dependencies:
-  uidl_flutter: ^0.1.5
+  uidl_flutter: ^0.4.0
 ```
 
 ## Usage
@@ -251,16 +251,17 @@ the form.
 {'type': 'Icon', 'props': {'name': 'home', 'size': 24, 'color': '#FF0000'}}
 ```
 
-## Widget Catalog (37 types)
+## Widget Catalog (51 types)
 
-**Layout**: Column, Row, Container, Stack, Spacer, Divider, Form
-**Display**: Text, Icon, Image, Badge, Button
-**Input**: TextField, Checkbox, Switch, Slider, Select, Textarea, RadioGroup
-**List**: ListView, GridView, DataTable
-**Data**: Chart, KanbanBoard, TreeView
-**Navigation**: Sidebar, Navbar, Toolbar, PageBar
-**Overlay**: Drawer, Panel, Popover, Dialog, Snackbar
-**Code**: QRCode, Barcode, DataMatrix
+- **Layout**: Column, Row, Container, Stack, Wrap, Positioned, Expanded, Flexible, AspectRatio, SafeArea, Spacer, Divider, Card, Form
+- **Display**: Text, Icon, Image, Badge, Button, Chip
+- **Input**: TextField, Checkbox, Switch, Slider, Select, Textarea, RadioGroup, ImagePicker
+- **List**: ListView, GridView, DataTable, RefreshIndicator
+- **Data**: Chart, KanbanBoard, TreeView
+- **Navigation**: Sidebar, Navbar, Toolbar, PageBar
+- **Overlay**: Drawer, Panel, Popover, Dialog, Snackbar
+- **Media and gestures**: VideoPlayer, Transform, DraggableLayer, InteractiveCanvas
+- **Code**: QRCode, Barcode, DataMatrix
 
 ## Running Tests
 
