@@ -1,4 +1,7 @@
-## Unreleased
+## 0.4.1
+
+Forms look and work more as they do in the React runtime. Code written for 0.4.0 compiles as it is. A
+screen may look different, because a `Column` and a `Container` no longer centre their children.
 
 * **Labels**: a `Checkbox`, a `Select` and a `RadioGroup` show their `label`, as in the React runtime. They showed none. A press on the label of a `Checkbox` turns it on or off, and a screen reader reads the label with the field.
 * **TextField and Textarea** with a `label` and a `placeholder` show both. They showed only the `placeholder`.
