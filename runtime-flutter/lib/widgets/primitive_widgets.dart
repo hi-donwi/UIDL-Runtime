@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 class UidlTextField extends StatefulWidget {
   final String nodeId;
   final String value;
+  final String? label;
   final String? placeholder;
   final bool obscureText;
   final bool readOnly;
@@ -16,6 +17,7 @@ class UidlTextField extends StatefulWidget {
     super.key,
     required this.nodeId,
     required this.value,
+    this.label,
     this.placeholder,
     this.obscureText = false,
     this.readOnly = false,
@@ -62,13 +64,62 @@ class _UidlTextFieldState extends State<UidlTextField> {
     return TextField(
       controller: _controller,
       decoration: InputDecoration(
-        labelText: widget.placeholder,
+        labelText: widget.label ?? widget.placeholder,
+        hintText: widget.label == null ? null : widget.placeholder,
       ),
       maxLines: widget.obscureText ? 1 : widget.maxLines,
       obscureText: widget.obscureText,
       readOnly: widget.readOnly,
       enabled: widget.enabled,
       onChanged: widget.onChanged,
+    );
+  }
+}
+
+/// A field below its label, for a widget that shows none itself.
+class UidlLabelled extends StatelessWidget {
+  final String? label;
+  final Widget child;
+
+  const UidlLabelled({super.key, required this.label, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = this.label;
+    if (label == null) return child;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+        child,
+      ],
+    );
+  }
+}
+
+/// A checkbox with its label behind it, which can be pressed too.
+class UidlCheckbox extends StatelessWidget {
+  final String? label;
+  final Checkbox checkbox;
+
+  const UidlCheckbox({super.key, required this.label, required this.checkbox});
+
+  @override
+  Widget build(BuildContext context) {
+    final label = this.label;
+    if (label == null) return checkbox;
+    return MergeSemantics(
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: () => checkbox.onChanged?.call(checkbox.value != true),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [checkbox, Flexible(child: Text(label))],
+        ),
+      ),
     );
   }
 }

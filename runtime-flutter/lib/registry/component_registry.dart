@@ -50,6 +50,12 @@ class ComponentRegistry {
   /// `checked` is the name in the recipes and in the React runtime. Earlier versions read only `value`.
   bool _isChecked(Map<String, dynamic> props) => (props['checked'] ?? props['value']) == true;
 
+  /// The text above or beside a field, or `null` for none.
+  String? _labelOf(Map<String, dynamic> props) {
+    final label = props['label']?.toString();
+    return label == null || label.isEmpty ? null : label;
+  }
+
   Widget _childColumn(List<Widget> children, {Key? key}) {
     if (children.isEmpty) return const SizedBox.shrink();
     if (children.length == 1) return children.first;
@@ -173,7 +179,6 @@ class ComponentRegistry {
 
     register('TextField', (context, node, props, children, onEvent) {
       final value = props['value']?.toString() ?? '';
-      final placeholder = props['placeholder']?.toString() ?? props['label']?.toString();
       final obscureText = props['obscureText'] == true;
       final readOnly = props['readOnly'] == true;
       final enabled = props['enabled'] != false;
@@ -181,7 +186,8 @@ class ComponentRegistry {
         key: ValueKey(node.id),
         nodeId: node.id,
         value: value,
-        placeholder: placeholder,
+        label: _labelOf(props),
+        placeholder: props['placeholder']?.toString(),
         obscureText: obscureText,
         readOnly: readOnly,
         enabled: enabled,
@@ -294,10 +300,13 @@ class ComponentRegistry {
     });
 
     register('Checkbox', (context, node, props, children, onEvent) {
-      return Checkbox(
-        key: ValueKey(node.id),
-        value: _isChecked(props),
-        onChanged: (value) => onEvent('onChange', value),
+      return UidlCheckbox(
+        label: _labelOf(props),
+        checkbox: Checkbox(
+          key: ValueKey(node.id),
+          value: _isChecked(props),
+          onChanged: (value) => onEvent('onChange', value),
+        ),
       );
     });
 
@@ -325,31 +334,41 @@ class ComponentRegistry {
 
     register('Select', (context, node, props, children, onEvent) {
       final options = (props['options'] as List?) ?? const [];
+      // A lookup lists the rows of a query, which have the keys of their collection.
+      final valueKey = props['optionValueKey']?.toString() ?? 'value';
+      final labelKey = props['optionLabelKey']?.toString() ?? 'label';
+      final placeholder = props['placeholder']?.toString();
       final items = options.whereType<Map>().map((option) {
-        final value = option['value']?.toString() ?? '';
-        final label = option['label']?.toString() ?? value;
+        final value = (option[valueKey] ?? option['value'])?.toString() ?? '';
+        final label = (option[labelKey] ?? option['label'])?.toString() ?? value;
         return DropdownMenuItem<String>(value: value, child: Text(label));
       }).toList();
       final selected = props['value']?.toString();
       final hasSelected = items.any((item) => item.value == selected);
-      return DropdownButton<String>(
-        key: ValueKey(node.id),
-        value: hasSelected ? selected : null,
-        items: items.isEmpty ? null : items,
-        onChanged: (value) => onEvent('onChange', value),
+      return MergeSemantics(
+        child: UidlLabelled(
+          label: _labelOf(props),
+          child: DropdownButton<String>(
+            key: ValueKey(node.id),
+            value: hasSelected ? selected : null,
+            hint: placeholder == null ? null : Text(placeholder),
+            items: items.isEmpty ? null : items,
+            onChanged: (value) => onEvent('onChange', value),
+          ),
+        ),
       );
     });
 
     register('Textarea', (context, node, props, children, onEvent) {
       final value = props['value']?.toString() ?? '';
-      final placeholder = props['placeholder']?.toString() ?? props['label']?.toString();
       final readOnly = props['readOnly'] == true;
       final enabled = props['enabled'] != false;
       return UidlTextField(
         key: ValueKey(node.id),
         nodeId: node.id,
         value: value,
-        placeholder: placeholder,
+        label: _labelOf(props),
+        placeholder: props['placeholder']?.toString(),
         readOnly: readOnly,
         enabled: enabled,
         maxLines: 4,
@@ -360,19 +379,22 @@ class ComponentRegistry {
     register('RadioGroup', (context, node, props, children, onEvent) {
       final groupValue = props['value']?.toString();
       final options = (props['options'] as List?) ?? const [];
-      return Column(
-        key: ValueKey(node.id),
-        children: options.whereType<Map>().map((option) {
-          final value = option['value']?.toString() ?? '';
-          return RadioListTile<String>(
-            title: Text(option['label']?.toString() ?? value),
-            value: value,
-            // ignore: deprecated_member_use
-            groupValue: groupValue,
-            // ignore: deprecated_member_use
-            onChanged: (v) => onEvent('onChange', v),
-          );
-        }).toList(),
+      return UidlLabelled(
+        label: _labelOf(props),
+        child: Column(
+          key: ValueKey(node.id),
+          children: options.whereType<Map>().map((option) {
+            final value = option['value']?.toString() ?? '';
+            return RadioListTile<String>(
+              title: Text(option['label']?.toString() ?? value),
+              value: value,
+              // ignore: deprecated_member_use
+              groupValue: groupValue,
+              // ignore: deprecated_member_use
+              onChanged: (v) => onEvent('onChange', v),
+            );
+          }).toList(),
+        ),
       );
     });
 

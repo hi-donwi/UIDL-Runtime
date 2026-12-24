@@ -739,6 +739,196 @@ void main() {
     });
   });
 
+  group('the label of a field', () {
+    Future<void> show(
+      WidgetTester tester,
+      List<UidlNode> fields, {
+      String layout = 'Column',
+      Map<String, dynamic> state = const {},
+      ThemeData? theme,
+    }) {
+      return tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: UidlRenderer(
+              document: UidlDocument(
+                version: '1.0.0',
+                id: 'fields',
+                name: 'Fields',
+                initialState: state,
+                root: UidlNode(id: 'root', type: layout, children: fields),
+              ),
+              theme: theme,
+            ),
+          ),
+        ),
+      );
+    }
+
+    const options = [
+      {'value': 'low', 'label': 'Low'},
+      {'value': 'high', 'label': 'High'},
+    ];
+
+    testWidgets('is shown by a Checkbox, a Select, a RadioGroup and the text fields', (tester) async {
+      await show(tester, const [
+        UidlNode(id: 'a', type: 'Checkbox', props: {'label': 'Completed'}),
+        UidlNode(id: 'b', type: 'Select', props: {'label': 'Priority', 'options': options}),
+        UidlNode(id: 'c', type: 'RadioGroup', props: {'label': 'Size', 'options': options}),
+        UidlNode(id: 'd', type: 'TextField', props: {'label': 'Title', 'placeholder': 'Buy milk'}),
+        UidlNode(id: 'e', type: 'Textarea', props: {'label': 'Notes', 'placeholder': 'Anything else'}),
+      ]);
+
+      for (final label in ['Completed', 'Priority', 'Size', 'Title', 'Notes']) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      final fields = tester.widgetList<TextField>(find.byType(TextField)).map((field) => field.decoration!.hintText);
+      expect(fields, ['Buy milk', 'Anything else']);
+    });
+
+    testWidgets('leaves no room when there is none', (tester) async {
+      await show(tester, const [
+        UidlNode(id: 'a', type: 'Checkbox', props: {'label': ''}),
+        UidlNode(id: 'b', type: 'Select', props: {'options': options}),
+        UidlNode(id: 'c', type: 'TextField', props: {'placeholder': 'Search'}),
+      ]);
+
+      expect(find.descendant(of: find.byType(UidlRenderer), matching: find.byType(Row)), findsOneWidget);
+      expect(tester.getSize(find.byType(Checkbox)).width, 48);
+      expect(tester.widget<TextField>(find.byType(TextField)).decoration!.labelText, 'Search');
+    });
+
+    testWidgets('turns its Checkbox on and off, once for each press', (tester) async {
+      await show(
+        tester,
+        const [
+          UidlNode(
+            id: 'done',
+            type: 'Checkbox',
+            props: {
+              'label': 'Completed',
+              'checked': {r'$bind': 'state.done'},
+            },
+            events: {
+              'onChange': [
+                {
+                  'setState': {'path': 'state.done', 'value': null},
+                },
+              ],
+            },
+          ),
+        ],
+        state: {'done': false},
+      );
+      bool? shown() => tester.widget<Checkbox>(find.byKey(const ValueKey('done'))).value;
+
+      await tester.tap(find.text('Completed'));
+      await tester.pumpAndSettle();
+      expect(shown(), isTrue);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      expect(shown(), isFalse);
+    });
+
+    testWidgets('is read out with its field', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await show(tester, const [
+        UidlNode(id: 'a', type: 'Checkbox', props: {'label': 'Completed', 'checked': true}),
+        UidlNode(id: 'b', type: 'Select', props: {'label': 'Priority', 'value': 'high', 'options': options}),
+      ]);
+
+      expect(
+        tester.getSemantics(find.text('Completed')),
+        matchesSemantics(
+          label: 'Completed',
+          hasCheckedState: true,
+          isChecked: true,
+          hasEnabledState: true,
+          isEnabled: true,
+          isFocusable: true,
+          hasTapAction: true,
+          hasFocusAction: true,
+        ),
+      );
+      expect(tester.getSemantics(find.text('Priority')).label, 'Priority\nHigh');
+      semantics.dispose();
+    });
+
+    testWidgets('fits in a row and wraps when it is long', (tester) async {
+      await show(tester, layout: 'Row', const [
+        UidlNode(id: 'a', type: 'Checkbox', props: {'label': 'Completed'}),
+        UidlNode(id: 'b', type: 'Select', props: {'label': 'Priority', 'options': options}),
+      ]);
+      expect(tester.takeException(), isNull);
+
+      final long = 'I have read the terms and agree to them. ' * 8;
+      await show(tester, [
+        UidlNode(id: 'a', type: 'Checkbox', props: {'label': long}),
+      ]);
+      expect(tester.takeException(), isNull);
+      expect(find.text(long), findsOneWidget);
+    });
+
+    testWidgets('has the colour of the theme the host gives', (tester) async {
+      final theme = ThemeData.dark();
+      await show(
+        tester,
+        const [
+          UidlNode(id: 'b', type: 'Select', props: {'label': 'Priority', 'options': options}),
+        ],
+        theme: theme,
+      );
+
+      expect(tester.widget<Text>(find.text('Priority')).style!.color, theme.colorScheme.onSurfaceVariant);
+    });
+  });
+
+  testWidgets('a Select shows its placeholder, and the rows of a lookup by their own keys', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: UidlRenderer(
+            document: UidlDocument(
+              version: '1.0.0',
+              id: 'lookup',
+              name: 'Lookup',
+              initialState: {'customer': null},
+              root: UidlNode(
+                id: 'customer',
+                type: 'Select',
+                props: {
+                  'placeholder': 'Choose a customer',
+                  'optionValueKey': 'id',
+                  'optionLabelKey': 'name',
+                  'options': [
+                    {'id': 'c-1', 'name': 'Ada'},
+                    {'id': 'c-2', 'name': 'Grace'},
+                  ],
+                  'value': {r'$bind': 'state.customer'},
+                },
+                events: {
+                  'onChange': [
+                    {
+                      'setState': {'path': 'state.customer', 'value': null},
+                    },
+                  ],
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Choose a customer'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('customer')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grace').last);
+    await tester.pumpAndSettle();
+
+    expect(tester.widget<DropdownButton<String>>(find.byKey(const ValueKey('customer'))).value, 'c-2');
+  });
+
   testWidgets('a Checkbox and a Switch show checked, or value, and can be turned off again', (tester) async {
     for (final type in ['Checkbox', 'Switch']) {
       for (final name in ['checked', 'value']) {
