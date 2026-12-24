@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'form_scope.dart';
+
 /// A stable, controlled text field that maintains its [TextEditingController]
 /// across builds without dropping keyboard focus or resetting cursor position.
 class UidlTextField extends StatefulWidget {
@@ -61,17 +63,20 @@ class _UidlTextFieldState extends State<UidlTextField> {
 
   @override
   Widget build(BuildContext context) {
+    final maxLines = widget.obscureText ? 1 : widget.maxLines;
     return TextField(
       controller: _controller,
       decoration: InputDecoration(
         labelText: widget.label ?? widget.placeholder,
         hintText: widget.label == null ? null : widget.placeholder,
       ),
-      maxLines: widget.obscureText ? 1 : widget.maxLines,
+      maxLines: maxLines,
       obscureText: widget.obscureText,
       readOnly: widget.readOnly,
       enabled: widget.enabled,
       onChanged: widget.onChanged,
+      // In a field of more lines, Enter starts a new line.
+      onSubmitted: maxLines == 1 ? (_) => UidlFormScope.pressEnter(context) : null,
     );
   }
 }

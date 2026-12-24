@@ -64,7 +64,10 @@ class ComponentRegistry {
 
   void _registerDefaults() {
     register('Column', (context, node, props, children, onEvent) {
-      final crossAxisAlignment = _parseCrossAxisAlignment(props['crossAxisAlignment']);
+      // From the left edge, as in the React runtime. That one stretches the children too, which in
+      // Flutter would ignore the width a child gives itself, and fails where the width has no limit.
+      final crossAxisAlignment =
+          _parseCrossAxisAlignment(props['crossAxisAlignment'], orElse: CrossAxisAlignment.start);
       final mainAxisAlignment = _parseMainAxisAlignment(props['mainAxisAlignment']);
       return Column(
         key: ValueKey(node.id),
@@ -116,9 +119,7 @@ class ComponentRegistry {
         decoration: decoration,
         padding: padding,
         margin: margin,
-        child: children.isNotEmpty
-            ? (children.length == 1 ? children.first : Column(children: children))
-            : null,
+        child: children.isEmpty ? null : _childColumn(children),
       );
 
       if (props.containsKey('onClick') || (node.events?.containsKey('onClick') ?? false)) {
@@ -164,17 +165,7 @@ class ComponentRegistry {
 
       final disabled = props['disabled'] == true || props['enabled'] == false;
       if (props['type'] != 'submit') return button(disabled ? null : click);
-      // The context given here is that of the renderer, which is above the form.
-      return Builder(
-        builder: (context) => button(
-          disabled
-              ? null
-              : () {
-                  click();
-                  UidlFormScope.maybeOf(context)?.submit();
-                },
-        ),
-      );
+      return UidlSubmitButton(onClick: disabled ? null : click, builder: button);
     });
 
     register('TextField', (context, node, props, children, onEvent) {
@@ -776,7 +767,10 @@ class ComponentRegistry {
     }
   }
 
-  static CrossAxisAlignment _parseCrossAxisAlignment(dynamic val) {
+  static CrossAxisAlignment _parseCrossAxisAlignment(
+    dynamic val, {
+    CrossAxisAlignment orElse = CrossAxisAlignment.center,
+  }) {
     switch (val?.toString().toLowerCase()) {
       case 'start':
       case 'left':
@@ -784,10 +778,12 @@ class ComponentRegistry {
       case 'end':
       case 'right':
         return CrossAxisAlignment.end;
+      case 'center':
+        return CrossAxisAlignment.center;
       case 'stretch':
         return CrossAxisAlignment.stretch;
       default:
-        return CrossAxisAlignment.center;
+        return orElse;
     }
   }
 

@@ -3,6 +3,8 @@
 * **Labels**: a `Checkbox`, a `Select` and a `RadioGroup` show their `label`, as in the React runtime. They showed none. A press on the label of a `Checkbox` turns it on or off, and a screen reader reads the label with the field.
 * **TextField and Textarea** with a `label` and a `placeholder` show both. They showed only the `placeholder`.
 * **Select** shows its `placeholder` while nothing is chosen, and reads `optionValueKey` and `optionLabelKey`, so the rows of a lookup have their text.
+* **Column and Container** place their children from the left edge, as the React runtime does. They centred them, so a `Select` or a `Checkbox` of a form stood in the middle below text fields of the full width. A `Column` that has to stay centred gets `crossAxisAlignment: "center"`.
+* **Enter** in a text field sends its form: it presses the first submit button, and does nothing while that is disabled. On Android and iOS only the last text field of a form does this. `UidlSubmitButton` gives the same to a button that a host registers itself.
 
 ## 0.4.0
 
