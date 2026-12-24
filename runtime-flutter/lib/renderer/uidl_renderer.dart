@@ -5,6 +5,7 @@ import '../model/document.dart';
 import '../model/node.dart';
 import '../registry/component_registry.dart';
 import '../spec/constants.dart';
+import '../theme/theme_resolver.dart';
 import 'render_context.dart';
 import 'rendered_node.dart';
 
@@ -155,7 +156,7 @@ class _UidlRendererState extends State<UidlRenderer> {
       _context.scope,
       maxNodes: widget.maxRenderedNodes,
     );
-    final shown = _widgetsOf(nodes, 'Container');
+    final shown = _widgetsOf(nodes, null);
     Widget child = shown.isEmpty ? const SizedBox.shrink() : shown.single;
 
     if (widget.theme != null) {
@@ -168,10 +169,10 @@ class _UidlRendererState extends State<UidlRenderer> {
   /// The widgets that lay out what is inside them one by one.
   static const _layouts = {'Row', 'Column', 'Wrap', 'Stack', 'ListView', 'GridView'};
 
-  /// The widgets of [nodes], for a parent of type [parentType]. A parent that is no layout takes
-  /// the items of a repeat as one column.
-  List<Widget> _widgetsOf(List<RenderedNode> nodes, String parentType) {
-    if (_layouts.contains(parentType)) return _keyed(nodes);
+  /// The widgets of [nodes], which are inside [parent]. A parent that is no layout takes the items
+  /// of a repeat as one column, with its own gap between them.
+  List<Widget> _widgetsOf(List<RenderedNode> nodes, UidlNode? parent) {
+    if (_layouts.contains(parent?.type)) return _keyed(nodes);
 
     final widgets = <Widget>[];
     for (var start = 0, end = 0; start < nodes.length; start = end) {
@@ -189,6 +190,7 @@ class _UidlRendererState extends State<UidlRenderer> {
         key: _NodeKey(repeatId),
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
+        spacing: ThemeResolver.parseGap(parent?.style?['gap']),
         children: run,
       ));
     }
@@ -222,7 +224,7 @@ class _UidlRendererState extends State<UidlRenderer> {
       context,
       node,
       resolvedProps,
-      _widgetsOf(rendered.children, node.type),
+      _widgetsOf(rendered.children, node),
       (event, [payload]) {
         if (node.events != null && node.events!.containsKey(event)) {
           final action = node.events![event];
