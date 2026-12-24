@@ -58,7 +58,8 @@ void main() {
         for (final id in ['a', 'b', 'c'])
           {
             'id': id,
-            'type': 'Container',
+            'type': 'Text',
+            'props': {'value': id},
           },
       ];
       await show(tester, grid);

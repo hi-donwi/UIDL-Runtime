@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'flex.dart';
 import 'form_scope.dart';
-import 'row.dart';
 
 /// A stable, controlled text field that maintains its [TextEditingController]
 /// across builds without dropping keyboard focus or resetting cursor position.

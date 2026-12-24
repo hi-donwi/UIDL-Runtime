@@ -6,9 +6,10 @@ import '../model/node.dart';
 import '../theme/theme_resolver.dart';
 import '../widgets/data_widgets.dart';
 import '../widgets/form_scope.dart';
+import '../widgets/flex.dart';
+import '../widgets/grid.dart';
 import '../widgets/interactive_widgets.dart';
 import '../widgets/primitive_widgets.dart';
-import '../widgets/row.dart';
 
 typedef WidgetBuilderFn = Widget Function(
   BuildContext context,
@@ -60,7 +61,7 @@ class ComponentRegistry {
   Widget _childColumn(List<Widget> children, {Key? key, double spacing = 0}) {
     if (children.isEmpty) return const SizedBox.shrink();
     if (children.length == 1) return children.first;
-    return Column(key: key, crossAxisAlignment: CrossAxisAlignment.start, spacing: spacing, children: children);
+    return UidlColumn(key: key, crossAxisAlignment: CrossAxisAlignment.start, spacing: spacing, children: children);
   }
 
   /// The width of a field, and of a list, a chart or a video, in a row that leaves it open.
@@ -93,7 +94,7 @@ class ComponentRegistry {
       return _padded(
         node,
         props,
-        Column(
+        UidlColumn(
           key: ValueKey(node.id),
           crossAxisAlignment: crossAxisAlignment,
           mainAxisAlignment: mainAxisAlignment,
@@ -299,7 +300,11 @@ class ComponentRegistry {
     });
 
     register('Stack', (context, node, props, children, onEvent) {
-      return Stack(key: ValueKey(node.id), children: children);
+      final stack = Stack(key: ValueKey(node.id), children: children);
+      // With nothing in it but children at a place, a stack is as large as it may be. A column sets no
+      // end to that.
+      if (children.isEmpty || children.any((child) => child is! UidlPositioned)) return stack;
+      return LimitedBox(maxWidth: _contentWidth, maxHeight: _contentWidth, child: stack);
     });
 
     register('Icon', (context, node, props, children, onEvent) {
@@ -451,13 +456,10 @@ class ComponentRegistry {
     register('GridView', (context, node, props, children, onEvent) {
       return UidlOwnWidth(
         maxWidth: _contentWidth,
-        child: GridView.count(
+        child: UidlGrid(
           key: ValueKey(node.id),
-          crossAxisCount: 2,
-          shrinkWrap: true,
+          spacing: _gapOf(node),
           padding: _paddingOf(node, props),
-          mainAxisSpacing: _gapOf(node),
-          crossAxisSpacing: _gapOf(node),
           children: children,
         ),
       );
@@ -696,7 +698,7 @@ class ComponentRegistry {
       } else {
         childWidget = SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          child: Column(children: children),
+          child: UidlColumn(children: children),
         );
       }
       return RefreshIndicator(
