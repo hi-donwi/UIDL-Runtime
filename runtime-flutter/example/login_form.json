@@ -14,13 +14,14 @@
     "props": {
       "mainAxisAlignment": "start"
     },
+    "style": {
+      "padding": 20,
+      "gap": 24
+    },
     "children": [
       {
         "id": "header",
         "type": "Container",
-        "props": {
-          "padding": [20, 20, 20, 0]
-        },
         "children": [
           {
             "id": "title",
@@ -49,9 +50,6 @@
       {
         "id": "form",
         "type": "Form",
-        "props": {
-          "padding": [20, 24, 20, 0]
-        },
         "children": [
           {
             "id": "email_field",
@@ -94,15 +92,10 @@
         ]
       },
       {
-        "id": "spacer2",
-        "type": "Spacer",
-        "props": {"height": 24}
-      },
-      {
         "id": "submit_btn",
         "type": "Button",
         "props": {
-          "label": {"$bind": "state.isLoading"},
+          "label": "Sign in",
           "enabled": {"$not": {"$bind": "state.isLoading"}}
         },
         "events": {

@@ -56,10 +56,26 @@ class ComponentRegistry {
     return label == null || label.isEmpty ? null : label;
   }
 
-  Widget _childColumn(List<Widget> children, {Key? key}) {
+  Widget _childColumn(List<Widget> children, {Key? key, double spacing = 0}) {
     if (children.isEmpty) return const SizedBox.shrink();
     if (children.length == 1) return children.first;
-    return Column(key: key, crossAxisAlignment: CrossAxisAlignment.start, children: children);
+    return Column(key: key, crossAxisAlignment: CrossAxisAlignment.start, spacing: spacing, children: children);
+  }
+
+  /// The space the style of [node] asks for between its children.
+  double _gapOf(UidlNode node) => ThemeResolver.parseGap(node.style?['gap']);
+
+  /// The space [node] asks for around what is in it, in its props or its style. One below zero is
+  /// none.
+  EdgeInsets? _paddingOf(UidlNode node, Map<String, dynamic> props) {
+    final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']);
+    return padding == null || padding.isNonNegative ? padding : null;
+  }
+
+  /// [child] with the space around it that [node] asks for.
+  Widget _padded(UidlNode node, Map<String, dynamic> props, Widget child) {
+    final padding = _paddingOf(node, props);
+    return padding == null ? child : Padding(padding: padding, child: child);
   }
 
   void _registerDefaults() {
@@ -69,29 +85,39 @@ class ComponentRegistry {
       final crossAxisAlignment =
           _parseCrossAxisAlignment(props['crossAxisAlignment'], orElse: CrossAxisAlignment.start);
       final mainAxisAlignment = _parseMainAxisAlignment(props['mainAxisAlignment']);
-      return Column(
-        key: ValueKey(node.id),
-        crossAxisAlignment: crossAxisAlignment,
-        mainAxisAlignment: mainAxisAlignment,
-        children: children,
+      return _padded(
+        node,
+        props,
+        Column(
+          key: ValueKey(node.id),
+          crossAxisAlignment: crossAxisAlignment,
+          mainAxisAlignment: mainAxisAlignment,
+          spacing: _gapOf(node),
+          children: children,
+        ),
       );
     });
 
     register('Row', (context, node, props, children, onEvent) {
       final crossAxisAlignment = _parseCrossAxisAlignment(props['crossAxisAlignment']);
       final mainAxisAlignment = _parseMainAxisAlignment(props['mainAxisAlignment']);
-      return Row(
-        key: ValueKey(node.id),
-        crossAxisAlignment: crossAxisAlignment,
-        mainAxisAlignment: mainAxisAlignment,
-        children: children,
+      return _padded(
+        node,
+        props,
+        Row(
+          key: ValueKey(node.id),
+          crossAxisAlignment: crossAxisAlignment,
+          mainAxisAlignment: mainAxisAlignment,
+          spacing: _gapOf(node),
+          children: children,
+        ),
       );
     });
 
     register('Container', (context, node, props, children, onEvent) {
       final color = ThemeResolver.parseColor(props['backgroundColor'] ?? node.style?['backgroundColor']);
-      final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']);
-      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin']);
+      final padding = _paddingOf(node, props);
+      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin'], prefix: 'm');
       final width = (props['width'] is num) ? (props['width'] as num).toDouble() : null;
       final height = (props['height'] is num) ? (props['height'] as num).toDouble() : null;
       final borderRadiusVal = (props['borderRadius'] is num)
@@ -119,7 +145,7 @@ class ComponentRegistry {
         decoration: decoration,
         padding: padding,
         margin: margin,
-        child: children.isEmpty ? null : _childColumn(children),
+        child: children.isEmpty ? null : _childColumn(children, spacing: _gapOf(node)),
       );
 
       if (props.containsKey('onClick') || (node.events?.containsKey('onClick') ?? false)) {
@@ -136,12 +162,8 @@ class ComponentRegistry {
 
     register('Text', (context, node, props, children, onEvent) {
       final value = props['value']?.toString() ?? props['text']?.toString() ?? '';
-      final style = ThemeResolver.resolveTextStyle(node.style, context);
-      return Text(
-        value,
-        key: ValueKey(node.id),
-        style: style,
-      );
+      final style = ThemeResolver.resolveTextStyle(node.style, context, heading: props['heading']);
+      return _padded(node, props, Text(value, key: ValueKey(node.id), style: style));
     });
 
     register('Button', (context, node, props, children, onEvent) {
@@ -246,6 +268,7 @@ class ComponentRegistry {
         key: ValueKey(node.id),
         shrinkWrap: shrinkWrap,
         physics: scrollable ? null : const NeverScrollableScrollPhysics(),
+        padding: _paddingOf(node, props),
         children: children,
       );
     });
@@ -392,7 +415,10 @@ class ComponentRegistry {
     register('Form', (context, node, props, children, onEvent) {
       return Form(
         key: ValueKey(node.id),
-        child: UidlFormScope(submit: () => onEvent('onSubmit'), child: _childColumn(children)),
+        child: UidlFormScope(
+          submit: () => onEvent('onSubmit'),
+          child: _padded(node, props, _childColumn(children, spacing: _gapOf(node))),
+        ),
       );
     });
 
@@ -401,6 +427,9 @@ class ComponentRegistry {
         key: ValueKey(node.id),
         crossAxisCount: 2,
         shrinkWrap: true,
+        padding: _paddingOf(node, props),
+        mainAxisSpacing: _gapOf(node),
+        crossAxisSpacing: _gapOf(node),
         children: children,
       );
     });
@@ -426,15 +455,15 @@ class ComponentRegistry {
     });
 
     register('Sidebar', (context, node, props, children, onEvent) {
-      return _childColumn(children, key: ValueKey(node.id));
+      return _padded(node, props, _childColumn(children, key: ValueKey(node.id), spacing: _gapOf(node)));
     });
 
     register('Navbar', (context, node, props, children, onEvent) {
-      return Row(key: ValueKey(node.id), children: children);
+      return _padded(node, props, Row(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
     });
 
     register('Toolbar', (context, node, props, children, onEvent) {
-      return Row(key: ValueKey(node.id), children: children);
+      return _padded(node, props, Row(key: ValueKey(node.id), spacing: _gapOf(node), children: children));
     });
 
     register('Drawer', (context, node, props, children, onEvent) {
@@ -444,10 +473,10 @@ class ComponentRegistry {
     register('Panel', (context, node, props, children, onEvent) {
       final elevation = (props['elevation'] is num) ? (props['elevation'] as num).toDouble() : null;
       final color = ThemeResolver.parseColor(props['backgroundColor'] ?? props['color'] ?? node.style?['backgroundColor']);
-      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin']);
-      final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']);
+      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin'], prefix: 'm');
+      final padding = _paddingOf(node, props);
 
-      Widget content = _childColumn(children);
+      Widget content = _childColumn(children, spacing: _gapOf(node));
       if (padding != null) {
         content = Padding(padding: padding, child: content);
       }
@@ -464,15 +493,15 @@ class ComponentRegistry {
     register('Card', (context, node, props, children, onEvent) {
       final elevation = (props['elevation'] is num) ? (props['elevation'] as num).toDouble() : null;
       final color = ThemeResolver.parseColor(props['backgroundColor'] ?? props['color'] ?? node.style?['backgroundColor']);
-      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin']);
-      final padding = ThemeResolver.parsePadding(props['padding'] ?? node.style?['padding']) ?? const EdgeInsets.all(12);
+      final margin = ThemeResolver.parsePadding(props['margin'] ?? node.style?['margin'], prefix: 'm');
+      final padding = _paddingOf(node, props) ?? const EdgeInsets.all(12);
       final borderRadiusVal = (props['borderRadius'] is num)
           ? (props['borderRadius'] as num).toDouble()
           : (node.style?['borderRadius'] is num ? (node.style!['borderRadius'] as num).toDouble() : 12.0);
 
       Widget content = Padding(
         padding: padding,
-        child: _childColumn(children),
+        child: _childColumn(children, spacing: _gapOf(node)),
       );
 
       if (props.containsKey('onClick') || (node.events?.containsKey('onClick') ?? false)) {

@@ -223,6 +223,24 @@ registry.register('Button', (context, node, props, children, onEvent) {
 });
 ```
 
+### Spacing and text sizes
+
+`style.gap` puts space between children, and `style.padding` around them. Both take a number of pixels
+or the spacing classes of the React runtime. `style.fontSize` and `style.fontWeight` do the same for a
+`Text`, and `heading` gives it the size of a title of the theme.
+
+```dart
+{
+  'id': 'page',
+  'type': 'Column',
+  'style': {'gap': 'gap-4', 'padding': 'px-6 py-4'},
+  'children': [
+    {'id': 'title', 'type': 'Text', 'props': {'value': 'Tasks', 'heading': 1}},
+    {'id': 'count', 'type': 'Text', 'props': {'value': '3 open'}, 'style': {'fontSize': 'text-sm'}},
+  ],
+}
+```
+
 ### Accessibility
 
 ```dart

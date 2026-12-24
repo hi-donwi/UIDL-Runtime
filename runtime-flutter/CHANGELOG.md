@@ -1,3 +1,11 @@
+## Unreleased
+
+* **Spacing**: `style.gap` puts space between the children of a `Column`, `Row`, `Container`, `Card`, `Panel`, `Form`, `GridView`, `Sidebar`, `Navbar` and `Toolbar`. `style.padding`, or `padding` in the props, puts space around the children of these and of a `ListView`, and around a `Text`. Both take a number of pixels or the classes that documents use, such as `gap-4`, `p-4` or `px-3 py-1`, and so does a `margin` where it was read. These were ignored, except a padding in numbers on a `Container`, `Card` or `Panel`.
+* **Text sizes**: a `Text` with a `heading` from 1 to 6 has the size of a title of the theme. `style.fontSize` takes classes such as `text-2xl`, and `style.fontWeight` takes 100 to 900, a name, or a class such as `font-semibold`.
+* A responsive value of these, such as `{"base": "p-2", "md": "p-6"}`, is read at its `base`.
+* A page that names these takes more room than before. Check a `Row`, `Navbar` or `Toolbar` that only just fitted a narrow screen; a `Wrap` puts what does not fit on the next line.
+* The login example has equal space on both sides, and its button reads "Sign in".
+
 ## 0.4.1
 
 Forms look and work more as they do in the React runtime. Code written for 0.4.0 compiles as it is. A
