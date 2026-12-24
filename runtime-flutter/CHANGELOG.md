@@ -1,3 +1,12 @@
+## Unreleased
+
+Rows fit narrow screens. A test that looks for a row of a document with `find.byType(Row)` needs
+`find.bySubtype<Row>()`, because it is now a subclass of `Row`.
+
+* **Rows** (`Row`, `Navbar`, `Toolbar` and `PageBar`) keep their children inside them. Where these do not fit beside each other, the widest get less room, so a long text goes on below instead of past the edge of the screen. A text gives way before the label of a button. A row whose children fit looks as before.
+* **In a row**, a `TextField`, `Textarea`, `ListView`, `GridView`, `Chart`, `KanbanBoard`, `AspectRatio` and `VideoPlayer` are shown. They failed there, which could leave the whole page empty. A field is 240 pixels wide and the others are 320, or less where the row has less room.
+* **Expanded and Flexible** share the room that the other children of a row leave. They were only as wide as their child. In a `Column` they still are only as high as their child.
+
 ## 0.5.0
 
 The spaces and text sizes that a document names are applied. Code written for 0.4.1 compiles as it is,
