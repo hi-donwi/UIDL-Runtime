@@ -11,6 +11,7 @@
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
 import type { CellFormat } from "../utils/listCell";
+import { FIGURE_COLUMNS } from "./figures.js";
 import {
   semanticListNodeIds,
   validateHostCapabilities,
@@ -340,7 +341,7 @@ export function compileListPage(
       props: {
         style: {
           display: "grid",
-          gridTemplateColumns: `repeat(${summaries.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: FIGURE_COLUMNS,
         },
       },
       style: { borderWidth: "border-b", borderColor: BORDER_COLOR },

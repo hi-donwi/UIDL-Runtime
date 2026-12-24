@@ -44,7 +44,7 @@ describe("Report recipe — metrics/filter/summary/chart states", () => {
     const imports = content.split("\n").filter((l) => l.trim().startsWith("import ")).join("\n");
     for (const needle of ["@host-app", "templates", "ShoeCompany"]) expect(imports).not.toContain(needle);
     const specs = Array.from(imports.matchAll(/from\s+["']([^"']+)["']/g)).map((m) => m[1]);
-    for (const s of specs) expect(s).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\/types(\.js)?)$/);
+    for (const s of specs) expect(s).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\/(figures|types)(\.js)?)$/);
   });
 
   it("produces schema-valid document", () => {
@@ -64,8 +64,8 @@ describe("Report recipe — metrics/filter/summary/chart states", () => {
 
   it("summary strip renders metric cards per summaries", () => {
     const doc = compileReportPage(sampleMeta(), { hostCapabilities: caps() });
-    const strip = collectNodes(doc.root, (n) => n.id === "report-summary-strip")[0];
-    expect(strip).toBeDefined();
+    const strip = collectNodes(doc.root, (n) => n.id === "report-summary-strip")[0] as { props: Record<string, unknown> };
+    expect(strip.props.style).toEqual({ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" });
     const values = collectNodes(doc.root, (n) => (n.id?.startsWith("summary-") ?? false) && (n.id?.endsWith("-value") ?? false));
     expect(values).toHaveLength(2);
   });

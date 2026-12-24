@@ -107,6 +107,23 @@ function gapsWithoutLayout(document: UIDLDocument): string[] {
   return found;
 }
 
+/**
+ * What keeps its place or its width on every screen, and so leaves no room on a phone: a grid with
+ * a fixed number of columns, and a side menu that has one width whatever the screen.
+ */
+function sameOnEveryScreen(document: UIDLDocument): string[] {
+  const found: string[] = [];
+  const visit = (node: UIDLNode) => {
+    const columns = (node.props?.style as Record<string, unknown> | undefined)?.gridTemplateColumns;
+    if (node.type === "GridView" && /^repeat\(\s*\d/.test(String(columns))) found.push(`${node.id}: ${columns}`);
+    if (node.type === "Sidebar" && typeof node.style?.width === "string") found.push(`${node.id}: ${node.style.width}`);
+    node.children?.forEach(visit);
+    for (const slotNodes of Object.values(node.slots ?? {})) slotNodes.forEach(visit);
+  };
+  rootsOf(document).forEach(visit);
+  return found;
+}
+
 let work = "";
 let shippedClasses = new Set<string>();
 
@@ -137,6 +154,12 @@ describe.each([...shipped])("%s", (_name, path) => {
 
   it("lays out each Row and Column that sets a gap as flex or grid", () => {
     expect(gapsWithoutLayout(document)).toEqual([]);
+  });
+
+  it("fits its columns and its side menu to the screen", () => {
+    // A slide is 960 pixels wide on every screen, so its two columns always have their room.
+    const slide = document.id === "slide-deck" ? ["agenda-grid: repeat(2, minmax(0, 1fr))"] : [];
+    expect(sameOnEveryScreen(document)).toEqual(slide);
   });
 
   it("renders every node and reports nothing to onError", () => {

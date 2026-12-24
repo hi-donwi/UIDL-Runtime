@@ -24,7 +24,7 @@
       ] } },
       { "id": "deck", "type": "Container", "componentId": "panel", "slots": { "content": [
         { "id": "deck-title", "type": "Text", "props": { "value": "Workshop Deck" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
-        { "id": "deck-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(3, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
+        { "id": "deck-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
           { "id": "slide-a", "type": "Text", "props": { "value": "Slide 1: Why this matters" } },
           { "id": "slide-b", "type": "Text", "props": { "value": "Slide 2: Framework" } },
           { "id": "slide-c", "type": "Text", "props": { "value": "Slide 3: Practice" } }

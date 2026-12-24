@@ -15,6 +15,7 @@
  *   form shell    FormContainer   w-form (600px) card, `border rounded-lg shadow-lg mx-4`
  */
 
+import { FIGURE_COLUMNS } from "~/compiler/figures";
 import type { UIDLNode } from "~/types";
 import { resolveActionIcon } from "./iconRules";
 
@@ -191,7 +192,7 @@ export function meridianKpiRow(id: string, kpis: Array<[string, string]>): UIDLN
     props: {
       style: {
         display: "grid",
-        gridTemplateColumns: `repeat(${kpis.length}, minmax(0, 1fr))`,
+        gridTemplateColumns: FIGURE_COLUMNS,
       },
     },
     style: { borderWidth: "border-b", borderColor: BORDER },

@@ -15,6 +15,7 @@
  *   - URL query parameter synchronization helpers (`parseListQueryParams` & `serializeListQueryParams`)
  */
 
+import { FIGURE_COLUMNS } from "~/compiler/figures";
 import { parseListQueryParams as parseListUrl } from "~/compiler/list";
 import type { UIDLDocument, UIDLNode } from "~/types";
 import type { Language } from "~/utils/i18n";
@@ -278,7 +279,7 @@ export function buildListPage(metaInput: DoctypeMeta, options: BuildListPageOpti
       props: {
         style: {
           display: "grid",
-          gridTemplateColumns: `repeat(${meta.listView.summaries.length}, minmax(0, 1fr))`,
+          gridTemplateColumns: FIGURE_COLUMNS,
         },
       },
       style: { borderWidth: "border-b", borderColor: BORDER_COLOR },

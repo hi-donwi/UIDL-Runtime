@@ -27,7 +27,7 @@
       ] } },
       { "id": "dashboard", "type": "Container", "componentId": "suiteSection", "slots": { "content": [
         { "id": "dashboard-title", "type": "Text", "props": { "value": "Growth Dashboard" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
-        { "id": "dashboard-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(2, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
+        { "id": "dashboard-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
           { "id": "pipeline-chart", "type": "Chart", "props": { "title": "Qualified Pipeline", "dataSource": "pipeline", "xKey": "week", "yKey": "value", "chartType": "bar" } },
           { "id": "channel-table", "type": "DataTable", "props": { "title": "Channel Performance", "dataSource": "channels", "columns": [{ "key": "channel", "label": "Channel" }, { "key": "leads", "label": "Leads", "align": "right" }, { "key": "cac", "label": "CAC", "align": "right" }] } }
         ] }
@@ -39,7 +39,7 @@
       ] } },
       { "id": "board-slide", "type": "Container", "componentId": "suiteSection", "slots": { "content": [
         { "id": "slide-title", "type": "Text", "props": { "value": "Board Slide" }, "style": { "fontSize": "text-2xl", "fontWeight": "font-semibold" } },
-        { "id": "slide-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(3, minmax(0, 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
+        { "id": "slide-grid", "type": "GridView", "props": { "style": { "gridTemplateColumns": "repeat(auto-fit, minmax(min(100%, 180px), 1fr))" } }, "style": { "display": "grid", "gap": "gap-4" }, "children": [
           { "id": "slide-1", "type": "Text", "props": { "value": "Launch ARR target: $1.2M" } },
           { "id": "slide-2", "type": "Text", "props": { "value": "Primary risk: paid CAC drift" } },
           { "id": "slide-3", "type": "Text", "props": { "value": "Ask: approve partner budget" } }
