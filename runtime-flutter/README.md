@@ -170,6 +170,48 @@ state.setState('counter', 42);
 await state.executeAction({'setState': {'path': 'counter', 'value': 100}});
 ```
 
+### Forms
+
+A `Button` with `type: "submit"` runs the `onSubmit` of the form it is in. Any other button runs only
+its own `onClick`.
+
+```dart
+{
+  'id': 'task',
+  'type': 'Form',
+  'events': {
+    'onSubmit': [
+      {
+        'command': {
+          'name': 'task.save',
+          'payload': {r'$bind': 'state.form'},
+          'statusPath': 'saving',
+        },
+      },
+    ],
+  },
+  'children': [
+    {
+      'id': 'save',
+      'type': 'Button',
+      'props': {
+        'label': 'Save',
+        'type': 'submit',
+        'disabled': {
+          r'$expr': {
+            '==': [{'path': 'state.saving'}, {'literal': 'loading'}],
+          },
+        },
+      },
+    },
+  ],
+}
+```
+
+A button that you register yourself submits the form with `UidlFormScope.maybeOf(context)?.submit()`.
+Take the context from a `Builder` inside your button, because the one a builder function gets is above
+the form.
+
 ### Accessibility
 
 ```dart
