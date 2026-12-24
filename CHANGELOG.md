@@ -6,15 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-24
+
+The message of an action that failed looks like a failure. Nothing has to change in a host.
+
+### Added
+
+- `tone="error"` on `Snackbar`, for a host that shows one itself.
+
 ### Fixed
 
 - The snackbar of an action that failed looks like a failure: an exclamation mark in red, where it had the green check of
   a confirmation. A screen reader says it at once, because it is an `alert` now. A test that looks for this message by
   the role `status` needs `alert`. The snackbar of a `showSnackbar` action is as before.
-
-### Added
-
-- `tone="error"` on `Snackbar`, for a host that shows one itself.
 
 ## [0.4.1] - 2026-12-24
 
@@ -977,7 +981,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.1...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.2...HEAD
+[0.4.2]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.1...uidl-runtime-v0.4.2
 [0.4.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.0...uidl-runtime-v0.4.1
 [0.4.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.3.0...uidl-runtime-v0.4.0
 [0.3.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.2.1...uidl-runtime-v0.3.0
