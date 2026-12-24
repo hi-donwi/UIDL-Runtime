@@ -1,3 +1,9 @@
+## Unreleased
+
+* **Labels**: a `Checkbox`, a `Select` and a `RadioGroup` show their `label`, as in the React runtime. They showed none. A press on the label of a `Checkbox` turns it on or off, and a screen reader reads the label with the field.
+* **TextField and Textarea** with a `label` and a `placeholder` show both. They showed only the `placeholder`.
+* **Select** shows its `placeholder` while nothing is chosen, and reads `optionValueKey` and `optionLabelKey`, so the rows of a lookup have their text.
+
 ## 0.4.0
 
 The runtime now follows the specification as the React, Android and Rust runtimes do. Code written for
