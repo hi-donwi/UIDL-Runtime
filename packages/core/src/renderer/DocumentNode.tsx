@@ -1,23 +1,27 @@
 import React, { createContext, memo, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
-import type { ComponentRegistry, Theme, UIDLNode } from "../types";
+import type { ComponentRegistry, Theme, UIDLDefinition, UIDLNode } from "../types";
 import type { ActionInterpreter } from "../actions/interpreter";
 import type { DocumentStateStore } from "../state/createDocumentState";
 import { ERROR_CODES } from "../errors/errors";
 import { hasOwn } from "../utils/hasOwn";
 import { normalizeNodeResponsive } from "../utils/responsive";
+import { isResolvable, sameArguments, type Arguments } from "./componentParams";
+import type { CopyBudget } from "./copyBudget";
 import type { DocumentErrorReport } from "./documentErrors";
+import { repeatItemLocal, repeatItemNode } from "./repeatItems";
 import { withRootTheming, type DataScopeOf, type RootTheming } from "./renderDocument";
 import {
   expandInstance,
+  instanceArguments,
   leaveOut,
   placeBelow,
   planNode,
+  readsRow,
   renderView,
-  repeatItemLocal,
-  repeatItemNode,
   resolveEvents,
   viewOf,
   type DefinitionPlace,
+  type InstanceExpansion,
   type NodePlan,
   type NodeView,
   type RenderScope,
@@ -44,12 +48,14 @@ export interface LiveDocument {
   session: Record<string, unknown> | undefined;
   interpreter: ActionInterpreter;
   registry: ComponentRegistry | undefined;
-  definitions: Record<string, UIDLNode> | undefined;
+  definitions: Record<string, UIDLDefinition> | undefined;
   customComponents: Record<string, React.ComponentType<Record<string, unknown>>> | undefined;
   /** Takes note of a node that cannot be rendered (see `RenderFindings.note`). */
   noteFailure: ((report: DocumentErrorReport) => void) | undefined;
   /** Tells the host what was noted, after a node commits (see `RenderFindings.flush`). */
   flushFindings: () => void;
+  /** What the actions of this pass may still be copied to. The document begins it with each pass. */
+  budget: CopyBudget;
 }
 
 const LiveDocumentContext = createContext<LiveDocument | null>(null);
@@ -81,6 +87,12 @@ interface NodeProps {
   rootTheming?: RootTheming;
 }
 
+/** An instance that repeats and gives arguments: the node that names the component, and its place. */
+interface RepeatedInstance {
+  node: UIDLNode;
+  place: DefinitionPlace | undefined;
+}
+
 function liveNode(
   node: UIDLNode,
   local: Record<string, unknown> | undefined,
@@ -97,18 +109,44 @@ function liveNode(
 /** A node that names a component: renders the instance of its definition in its place. */
 const InstanceNode = memo(function InstanceNode({ node, local, place, rootTheming }: NodeProps) {
   const live = useLiveDocument();
-  const expansion = useMemo(
-    () => expandInstance(node, node.componentId ?? "", live.definitions, place),
-    [node, live.definitions, place],
-  );
+  const expansion = useExpansion(live, node, local, place);
+  const repeated = useMemo(() => (readsRow(node, live.definitions) ? { node, place } : undefined), [node, live.definitions, place]);
   useEffect(() => live.flushFindings());
 
   if ("failure" in expansion) return leaveOut(node, live, expansion.failure.code, expansion.failure.message);
-  return liveNode(expansion.instance, local, expansion.place, rootTheming);
+  return <ElementNode node={expansion.instance} local={local} place={expansion.place} rootTheming={rootTheming} repeated={repeated} />;
 });
 
+/**
+ * The instance that `node` expands to for its arguments now. It is made again when one of them
+ * changes, and then the nodes of the definition render again; what the instance was given does not.
+ */
+function useExpansion(
+  live: LiveDocument,
+  node: UIDLNode,
+  local: Record<string, unknown> | undefined,
+  place: DefinitionPlace | undefined,
+): InstanceExpansion {
+  const listens = Object.values(node.args ?? {}).some(isWorkedOut);
+  const getArguments = useMemo(
+    () =>
+      storeReader<Arguments | undefined>(
+        live,
+        listens,
+        (state) => instanceArguments(node, live.definitions, { local, state, session: live.session, data: live.dataOf(state) }),
+        sameArguments,
+      ),
+    [live, node, local, listens],
+  );
+  const args = useSyncExternalStore(listens ? live.subscribe : listenToNothing, getArguments, getArguments);
+  return useMemo(
+    () => expandInstance(node, node.componentId ?? "", live.definitions, place, args, live.budget),
+    [node, live.definitions, place, args, live.budget],
+  );
+}
+
 /** A node of the registry, or a custom node: its widget, and its children as nodes of their own. */
-const ElementNode = memo(function ElementNode({ node, local, place, rootTheming }: NodeProps) {
+const ElementNode = memo(function ElementNode({ node, local, place, rootTheming, repeated }: NodeProps & { repeated?: RepeatedInstance }) {
   const live = useLiveDocument();
   const normalized = useMemo(() => normalizeNodeResponsive(node), [node]);
   const scope = useMemo<RenderScope>(
@@ -139,26 +177,25 @@ const ElementNode = memo(function ElementNode({ node, local, place, rootTheming 
 
   const element = renderView(normalized, plan, view, scope, handlers, {
     child: (child) => liveNode(child, local, placeBelow(child, place)),
-    item: (item, index, itemName) => (
-      <RepeatItem
-        template={normalized}
-        item={item}
-        index={index}
-        itemName={itemName}
-        local={local}
-        place={place}
-      />
-    ),
+    item: (item, index, itemName) =>
+      repeated ? (
+        <InstanceItem instance={repeated} item={item} index={index} itemName={itemName} local={local} />
+      ) : (
+        <RepeatItem template={normalized} item={item} index={index} itemName={itemName} local={local} place={place} />
+      ),
   });
   return rootTheming ? withRootTheming(element, rootTheming) : element;
 });
 
-interface RepeatItemProps {
-  template: UIDLNode;
+interface RowProps {
   item: unknown;
   index: number;
   itemName: string;
   local: Record<string, unknown> | undefined;
+}
+
+interface RepeatItemProps extends RowProps {
+  template: UIDLNode;
   place: DefinitionPlace | undefined;
 }
 
@@ -167,6 +204,19 @@ const RepeatItem = memo(function RepeatItem({ template, item, index, itemName, l
   const node = useMemo(() => repeatItemNode(template, itemName, item, index), [template, itemName, item, index]);
   const itemLocal = useMemo(() => repeatItemLocal(local, itemName, item, index), [local, itemName, item, index]);
   return liveNode(node, itemLocal, place);
+});
+
+/** An item of an instance that repeats and gives arguments: an instance of its own, which reads its row. */
+const InstanceItem = memo(function InstanceItem({ instance, item, index, itemName, local }: RowProps & { instance: RepeatedInstance }) {
+  const live = useLiveDocument();
+  const itemLocal = useMemo(() => repeatItemLocal(local, itemName, item, index), [local, itemName, item, index]);
+  const expansion = useExpansion(live, instance.node, itemLocal, instance.place);
+  const node = useMemo(
+    () => ("failure" in expansion ? undefined : repeatItemNode(expansion.instance, itemName, item, index)),
+    [expansion, itemName, item, index],
+  );
+  if (node === undefined || "failure" in expansion) return null;
+  return <ElementNode node={node} local={itemLocal} place={expansion.place} />;
 });
 
 const NO_VIEW: NodeView = { kind: "hidden" };
@@ -180,30 +230,38 @@ const listenToNothing = () => () => {};
  */
 function useNodeView(live: LiveDocument, node: UIDLNode, plan: NodePlan | undefined, scope: RenderScope): NodeView {
   const listens = plan !== undefined && readsScope(node, plan);
-  const getView = useMemo(() => viewReader(live, node, plan, scope, listens), [live, node, plan, scope, listens]);
+  const getView = useMemo(
+    () =>
+      storeReader<NodeView>(
+        live,
+        listens,
+        (state) => (plan === undefined ? NO_VIEW : viewOf(node, plan, { ...scope, state, data: live.dataOf(state) })),
+        sameView,
+      ),
+    [live, node, plan, scope, listens],
+  );
   return useSyncExternalStore(listens ? live.subscribe : listenToNothing, getView, getView);
 }
 
 /**
- * Reads the view of `node` for the state of the store now. It keeps the view it read last and
- * returns that same object for as long as the view shows the same, which is what
+ * Reads something of a node for the state of the store now. It keeps what it read last and
+ * returns that same object for as long as the next one is the same, which is what
  * `useSyncExternalStore` compares. A node that does not listen is read once.
  */
-function viewReader(
+function storeReader<T>(
   live: LiveDocument,
-  node: UIDLNode,
-  plan: NodePlan | undefined,
-  scope: RenderScope,
   listens: boolean,
-): () => NodeView {
-  let last: { state: Record<string, unknown>; view: NodeView } | undefined;
+  read: (state: Record<string, unknown>) => T,
+  isSame: (a: T, b: T) => boolean,
+): () => T {
+  let last: { state: Record<string, unknown>; value: T } | undefined;
   return () => {
     const state = live.store.getValue() as Record<string, unknown>;
-    if (last !== undefined && (last.state === state || !listens)) return last.view;
-    const next = plan === undefined ? NO_VIEW : viewOf(node, plan, { ...scope, state, data: live.dataOf(state) });
-    const view = last !== undefined && sameView(last.view, next) ? last.view : next;
-    last = { state, view };
-    return view;
+    if (last !== undefined && (last.state === state || !listens)) return last.value;
+    const next = read(state);
+    const value = last !== undefined && isSame(last.value, next) ? last.value : next;
+    last = { state, value };
+    return value;
   };
 }
 
@@ -217,9 +275,14 @@ function readsScope(node: UIDLNode, plan: NodePlan): boolean {
   if (node.visibility?.condition) return true;
   if (plan.kind === "widget" && node.repeat !== undefined && !Array.isArray(node.repeat.dataSource)) return true;
   if (typeof plan.props.dataSource === "string") return true;
-  return Object.values(plan.props).some(
-    (value) => value !== null && typeof value === "object" && (hasOwn(value, "$bind") || hasOwn(value, "$expr")),
-  );
+  return Object.values(plan.props).some(isWorkedOut);
+}
+
+/** Whether a prop or an argument gets its value from the scope. A value that was written in for a parameter is there already. */
+function isWorkedOut(value: unknown): boolean {
+  if (!isResolvable(value)) return false;
+  const { $expr } = value;
+  return hasOwn(value, "$bind") || typeof $expr !== "object" || $expr === null || !hasOwn($expr, "literal");
 }
 
 /** Whether two views of a node show the same: the same values, each compared by identity. */

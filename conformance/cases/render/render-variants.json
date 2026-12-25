@@ -1,0 +1,335 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-variants",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "render-variants",
+    "name": "What a choice changes",
+    "state": {
+      "tone": "loud"
+    },
+    "definitions": {
+      "badge": {
+        "id": "badge",
+        "type": "Column",
+        "params": {
+          "tone": {
+            "type": "string",
+            "enum": [
+              "calm",
+              "loud"
+            ],
+            "default": "calm"
+          },
+          "busy": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "props": {
+          "size": "s"
+        },
+        "children": [
+          {
+            "id": "text",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "param.text"
+              }
+            }
+          },
+          {
+            "id": "spin",
+            "type": "Text",
+            "props": {
+              "value": "..."
+            },
+            "visibility": {
+              "condition": {
+                "literal": false
+              }
+            }
+          },
+          {
+            "id": "in",
+            "type": "Text",
+            "componentId": "name",
+            "args": {
+              "text": "in"
+            }
+          }
+        ],
+        "variants": {
+          "tone": {
+            "loud": {
+              "badge": {
+                "props": {
+                  "size": "l",
+                  "wide": true
+                }
+              },
+              "text": {
+                "props": {
+                  "weight": "bold",
+                  "label": {
+                    "$bind": "param.text"
+                  }
+                }
+              },
+              "in": {
+                "args": {
+                  "text": {
+                    "$bind": "param.tone"
+                  }
+                }
+              }
+            }
+          },
+          "busy": {
+            "true": {
+              "badge": {
+                "props": {
+                  "size": "busy"
+                }
+              },
+              "spin": {
+                "visibility": {
+                  "condition": {
+                    "literal": true
+                  }
+                }
+              },
+              "text": {
+                "visibility": {
+                  "condition": {
+                    "literal": false
+                  }
+                }
+              }
+            },
+            "false": {
+              "badge": {
+                "props": {
+                  "idle": true
+                }
+              }
+            }
+          }
+        }
+      },
+      "name": {
+        "id": "nm",
+        "type": "Text",
+        "props": {
+          "value": {
+            "$bind": "param.text"
+          }
+        },
+        "params": {
+          "text": {
+            "type": "string",
+            "default": "-"
+          }
+        }
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "componentId": "badge",
+          "args": {
+            "text": "A"
+          }
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "componentId": "badge",
+          "args": {
+            "text": "B",
+            "tone": {
+              "$bind": "state.tone"
+            }
+          }
+        },
+        {
+          "id": "c",
+          "type": "Column",
+          "componentId": "badge",
+          "args": {
+            "text": "C",
+            "tone": "loud",
+            "busy": true
+          }
+        },
+        {
+          "id": "d",
+          "type": "Column",
+          "componentId": "badge",
+          "args": {
+            "text": "D",
+            "tone": "other",
+            "busy": false
+          }
+        },
+        {
+          "id": "e",
+          "type": "Column",
+          "componentId": "badge",
+          "args": {
+            "text": "E",
+            "tone": "loud"
+          },
+          "props": {
+            "size": "mine"
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "props": {
+            "size": "s",
+            "wide": null,
+            "idle": null
+          },
+          "children": [
+            {
+              "id": "a__text",
+              "type": "Text",
+              "props": {
+                "value": "A",
+                "weight": null
+              }
+            },
+            {
+              "id": "a__in",
+              "type": "Text",
+              "props": {
+                "value": "in"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "props": {
+            "size": "l",
+            "wide": true
+          },
+          "children": [
+            {
+              "id": "b__text",
+              "type": "Text",
+              "props": {
+                "value": "B",
+                "weight": "bold",
+                "label": "B"
+              }
+            },
+            {
+              "id": "b__in",
+              "type": "Text",
+              "props": {
+                "value": "loud"
+              }
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "type": "Column",
+          "props": {
+            "size": "busy",
+            "wide": true
+          },
+          "children": [
+            {
+              "id": "c__spin",
+              "type": "Text",
+              "props": {
+                "value": "..."
+              }
+            },
+            {
+              "id": "c__in",
+              "type": "Text",
+              "props": {
+                "value": "loud"
+              }
+            }
+          ]
+        },
+        {
+          "id": "d",
+          "type": "Column",
+          "props": {
+            "size": "s",
+            "wide": null,
+            "idle": true
+          },
+          "children": [
+            {
+              "id": "d__text",
+              "type": "Text",
+              "props": {
+                "value": "D"
+              }
+            },
+            {
+              "id": "d__in",
+              "type": "Text",
+              "props": {
+                "value": "in"
+              }
+            }
+          ]
+        },
+        {
+          "id": "e",
+          "type": "Column",
+          "props": {
+            "size": "mine",
+            "wide": true
+          },
+          "children": [
+            {
+              "id": "e__text",
+              "type": "Text",
+              "props": {
+                "value": "E",
+                "weight": "bold"
+              }
+            },
+            {
+              "id": "e__in",
+              "type": "Text",
+              "props": {
+                "value": "loud"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

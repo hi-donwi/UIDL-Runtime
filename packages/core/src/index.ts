@@ -9,7 +9,7 @@ export { reportDocumentVersion, assertSupportedDocumentVersion, DocumentVersionE
 export type { DocumentVersionReport, DocumentVersionStatus } from "./version";
 export { resolvePath, isBindPath, RENDER_SCOPE_PREFIXES } from "./state/bindings";
 export type { BindingScope, RenderScopePrefix } from "./state/bindings";
-export type { UIDLDocument, UIDLNode, LayoutConfig, PresentationPresetReference, DesignTokens, WidgetManifest, ComponentRegistry, ComponentPropDescriptor, ComponentPropType, ComponentEventDescriptor, Theme, ThemePreset, PrimitiveTokens, SemanticTokens, TypographyToken, ComponentVariant, StyleIntent, ResponsiveValue } from "./types";
+export type { UIDLDocument, UIDLNode, UIDLDefinition, ComponentParam, ComponentParamType, ComponentPatch, LayoutConfig, PresentationPresetReference, DesignTokens, WidgetManifest, ComponentRegistry, ComponentPropDescriptor, ComponentPropType, ComponentEventDescriptor, Theme, ThemePreset, PrimitiveTokens, SemanticTokens, TypographyToken, ComponentVariant, StyleIntent, ResponsiveValue } from "./types";
 export type {
   Action,
   SetStateAction,

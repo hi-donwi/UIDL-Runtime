@@ -19,6 +19,7 @@ conformance/
     error/        ← input that must fail, mapped to an error code (document validation and the
                     version guard are active; unknown-action is active via ActionInterpreter.run)
     render/       ← the nodes a document shows: ids, types, order and props (rendering.md)
+    event/        ← events of a shown document happen; expected is the state after them
     data/         ← createRenderContext() resolves the dataSource entry (inline array → as-is;
                     unstarted $query → [])
     theme/        ← the theme engine resolves a token reference (braced ref → CSS custom
@@ -40,7 +41,7 @@ conformance/
   every conformance case against the case schema, checks every expression against
   `expression.schema.json` (each visibility condition and `$expr` of those documents,
   and the input of each expression and condition case) and the document of each render
-  case, and validates every theme under
+  and event case, and validates every theme under
   `themes/` against `theme.schema.json`.
 - `npx vitest run packages/core/src/theme`: guards that `themes/*.json` still mirrors
   the TypeScript presets; regenerate deliberately with `pnpm export:themes` after
@@ -81,14 +82,19 @@ conformance/
   not name is not compared, and `null` stands for a prop without a value) and `children`, which are
   the children and then the content of the slots, left out when there are none. `true` asks only
   that the document renders.
+- `event`-class active cases take a full UIDLDocument as `input` and `context: {fire: [...]}`, the
+  events that happen, in order. Each names a node by the id it is shown with, and the event, which
+  is `onClick` and carries no value. A case fires an event again on what is shown after the ones
+  before it. `expected: {state}` is the whole state of the document after the last one, without
+  what the runtime keeps under `$data`. An event of a node that has no actions does nothing.
 - A planned case is committed to the `cases/` tree with `"status": "planned"` so its
   expected shape is visible before the harness covers it. The harness skips planned
   cases.
 - A case `id` is a short lowercase-kebab string and should be unique across all
   classes.
 - `input` is an expression tree (for `expression`/`condition`), a `{"$bind": "<path>"}`
-  leaf (for `binding`), an action (for `action`), a full UIDLDocument (for `render`),
-  or a `{key, config}` dataSource entry (for `data`).
+  leaf (for `binding`), an action (for `action`), a full UIDLDocument (for `render`
+  and `event`), or a `{key, config}` dataSource entry (for `data`).
 - The input of an `expression` or `condition` case validates against
   `expression.schema.json`. A case whose input is deliberately outside the grammar of
   `expressions.md`, to show that the runtime still evaluates it as `expected` says, carries

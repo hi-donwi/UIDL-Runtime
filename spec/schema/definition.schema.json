@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://uidl.dev/schema/v1/definition.schema.json",
+  "title": "UIDL Definition",
+  "description": "A component of a document: the root node of its content, with the parameters it takes and the variants it has (semantics/rendering.md). A node with `componentId` is an instance of it and gives `args`.",
+  "type": "object",
+  "allOf": [{ "$ref": "node.schema.json" }],
+  "properties": {
+    "description": {
+      "description": "What the component is for, to who uses it.",
+      "type": "string"
+    },
+    "params": {
+      "description": "What an instance can give. The content reads a parameter as `param.<name>`.",
+      "type": "object",
+      "propertyNames": { "pattern": "^(?!(__proto__|constructor|prototype)$)[A-Za-z_][A-Za-z0-9_-]*$" },
+      "additionalProperties": { "$ref": "#/$defs/param" }
+    },
+    "variants": {
+      "description": "What a parameter changes besides the values that read it: by the name of a parameter with an `enum` or of the type boolean, by its choice, by the id of a node.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": { "$ref": "#/$defs/patch" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "param": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": { "enum": ["string", "number", "boolean", "array", "object", "action"] },
+        "description": { "type": "string" },
+        "enum": {
+          "description": "The values a parameter of the type string may have.",
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" }
+        },
+        "default": {
+          "description": "What the parameter holds when an instance gives nothing. It is taken as it is written."
+        },
+        "required": {
+          "description": "An instance must give an argument.",
+          "type": "boolean"
+        }
+      }
+    },
+    "patch": {
+      "description": "What changes on a node. props, style and args are merged key by key.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "props": { "type": "object", "additionalProperties": true },
+        "style": { "type": "object", "additionalProperties": true },
+        "args": { "type": "object", "additionalProperties": true },
+        "visibility": { "type": "object", "additionalProperties": true },
+        "themeRef": { "type": "string" }
+      }
+    }
+  }
+}

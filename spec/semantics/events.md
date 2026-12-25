@@ -1,7 +1,7 @@
 # Events — turning user input into actions
 
 *Status: **Approved** for spec 1.x. ADR: `docs/adr/0006-events-approved.md`. Rule 6 added by
-ADR-0014.
+ADR-0014, rule 7 by ADR-0029.
 Model: `packages/core/src/renderer/RenderNode.tsx` event routing, and the component
 registry's per-node-kind `events` declarations
 (`packages/core/src/registry/defaults.ts`).*
@@ -39,6 +39,9 @@ An **event** is an occurrence a node can react to. A document wires an event nam
    that resolves to a function of the host does not become one. What else a renderer
    holds back from `props` is specific to its platform (`spec/components/README.md`
    for the web renderer).
+7. **A component takes actions as a parameter.** In the content of a definition, the list
+   or an item of it may be `{"$bind": "param.<name>"}`, which stands for the actions the
+   instance gives (`rendering.md`). Nowhere else does a binding stand for an action.
 
 ## Vocabulary (spec 1.x)
 

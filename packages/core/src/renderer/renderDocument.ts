@@ -2,6 +2,7 @@ import React from "react";
 import type { ComponentRegistry, UIDLDocument, Theme, LayoutConfig } from "../types";
 import { renderNode } from "./RenderNode";
 import { assertRenderedNodeCount } from "./renderedNodes";
+import { CopyBudget } from "./copyBudget";
 import { getTheme } from "../theme/registry";
 import { themeToCssVariablesMap } from "../theme/tailwind";
 import { getByPath, type DocumentStateStore } from "../state/createDocumentState";
@@ -262,7 +263,7 @@ export function renderUIDocument(
 ): React.ReactNode {
   warnIfUnresolvedQuery(document);
   const { theme, data, stateSnapshot, session, customComponents, interpreter } = createRenderContext(document, options);
-  assertRenderedNodeCount(document.root, { definitions: document.definitions, data }, options.maxRenderedNodeCount);
+  assertRenderedNodeCount(document.root, { definitions: document.definitions, data, state: stateSnapshot, session }, options.maxRenderedNodeCount);
 
   const rendered = renderNode(document.root, {
     theme,
@@ -273,6 +274,7 @@ export function renderUIDocument(
     registry: options.registry,
     definitions: document.definitions,
     customComponents,
+    budget: new CopyBudget(),
   });
 
   const themed = withThemeCssVariables(rendered, theme);

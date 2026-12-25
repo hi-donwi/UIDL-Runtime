@@ -14,7 +14,7 @@ any renderer that follows `spec/semantics/` and validates documents against
 | Area | Documents the reader should model | Files |
 |---|---|---|
 | Document & nodes | The top-level document, its node tree, styles, props | `schema/document.schema.json`, `schema/node.schema.json`, `semantics/style.md` |
-| Rendering | Which nodes a document shows, in which order and with which props | `semantics/rendering.md` |
+| Rendering | Which nodes a document shows, in which order and with which props; components with parameters and variants | `semantics/rendering.md`, `schema/definition.schema.json` |
 | Expressions | How bindings and computed values evaluate | `semantics/expressions.md`, `semantics/bindings.md` |
 | Data | Reading data into scope, and mutating it | `semantics/queries.md`, `semantics/mutations.md` |
 | Behaviour | Events, navigation, state transitions, actions | `semantics/events.md`, `semantics/actions.md`, `semantics/navigation.md`, `semantics/lifecycle.md` |

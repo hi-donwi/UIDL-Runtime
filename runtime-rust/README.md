@@ -5,7 +5,7 @@ document describes a screen as JSON: its widgets, state, data sources and action
 what the document says and leaves two things to you: drawing the widgets and reaching the outside
 world.
 
-It passes the same 129 conformance cases as the TypeScript, Android and Flutter runtimes.
+It passes the same 139 conformance cases as the TypeScript, Android and Flutter runtimes.
 
 - **Any user interface.** `render` gives a plain tree of widgets with their props resolved. Draw it
   with egui, iced, Slint, Dioxus, Leptos or GTK, or send it to a client as JSON.
@@ -86,6 +86,13 @@ A document names the rows it needs with `$query`. Call `load_sources` when the d
 after each change of the state. It returns a request for each source whose query changed, and none
 otherwise. Answer with `{"rows": [...], "total": 12}`. When answers arrive in another order than they
 were asked for, only the latest one counts.
+
+### Components
+
+An instance of a definition gives its `args`, and the nodes of the definition read them as
+`param.<name>`. The rendered tree has the values, the variants and the actions of each instance in
+place. `RenderedNode::event` gives the actions to run. A document whose actions grow too large, by
+giving them on twice from component to component, is refused with `ErrorCode::Render`.
 
 ### What is left to you
 

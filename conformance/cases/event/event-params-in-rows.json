@@ -1,0 +1,157 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "event-params-in-rows",
+  "class": "event",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "event-params-in-rows",
+    "name": "The row and the place that an action reads",
+    "state": {
+      "id": "P"
+    },
+    "definitions": {
+      "pick": {
+        "id": "pick",
+        "type": "Button",
+        "events": {
+          "onClick": [
+            {
+              "setState": {
+                "path": "picked",
+                "value": {
+                  "$bind": "param.value"
+                }
+              }
+            },
+            {
+              "setState": {
+                "path": "at",
+                "value": {
+                  "$bind": "param.at"
+                }
+              }
+            }
+          ]
+        },
+        "params": {
+          "value": {
+            "type": "object"
+          },
+          "at": {
+            "type": "number"
+          }
+        }
+      },
+      "box": {
+        "id": "box",
+        "type": "Column",
+        "params": {
+          "id": {
+            "type": "string",
+            "default": "box"
+          }
+        }
+      },
+      "panel": {
+        "id": "panel",
+        "type": "Column",
+        "params": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "children": [
+          {
+            "id": "box",
+            "type": "Column",
+            "componentId": "box",
+            "children": [
+              {
+                "id": "inner",
+                "type": "Button",
+                "events": {
+                  "onClick": [
+                    {
+                      "setState": {
+                        "path": "inner",
+                        "value": {
+                          "$bind": "param.id"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "row",
+          "type": "Button",
+          "componentId": "pick",
+          "args": {
+            "value": {
+              "$bind": "local.item"
+            },
+            "at": {
+              "$bind": "local.index"
+            }
+          },
+          "repeat": {
+            "dataSource": [
+              {
+                "n": 10
+              },
+              {
+                "n": 20
+              },
+              {
+                "n": 30
+              }
+            ]
+          }
+        },
+        {
+          "id": "p",
+          "type": "Column",
+          "componentId": "panel",
+          "args": {
+            "id": {
+              "$bind": "state.id"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {
+    "fire": [
+      {
+        "node": "row-repeat-1",
+        "event": "onClick"
+      },
+      {
+        "node": "p__inner",
+        "event": "onClick"
+      }
+    ]
+  },
+  "expected": {
+    "state": {
+      "id": "P",
+      "picked": {
+        "n": 20
+      },
+      "at": 1,
+      "inner": "P"
+    }
+  }
+}

@@ -1,0 +1,304 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-params-in-expressions",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "render-params-in-expressions",
+    "name": "Parameters in conditions and expressions",
+    "state": {
+      "extra": 5,
+      "lines": [
+        {
+          "n": 7
+        },
+        {
+          "n": 8
+        }
+      ]
+    },
+    "definitions": {
+      "line": {
+        "id": "line",
+        "type": "Column",
+        "params": {
+          "row": {
+            "type": "object"
+          },
+          "lines": {
+            "type": "array"
+          },
+          "limit": {
+            "type": "number",
+            "default": 10
+          }
+        },
+        "children": [
+          {
+            "id": "open",
+            "type": "Text",
+            "props": {
+              "value": "open"
+            },
+            "visibility": {
+              "condition": {
+                "op": "eq",
+                "left": {
+                  "path": "param.row.open"
+                },
+                "right": {
+                  "literal": true
+                }
+              }
+            }
+          },
+          {
+            "id": "bound",
+            "type": "Text",
+            "props": {
+              "value": "bound"
+            },
+            "visibility": {
+              "condition": {
+                "and": [
+                  {
+                    "$bind": "param.row.open"
+                  },
+                  {
+                    "op": "gt",
+                    "left": {
+                      "agg": "count",
+                      "over": "param.lines"
+                    },
+                    "right": {
+                      "literal": 1
+                    }
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "total",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$expr": {
+                  "agg": "sum",
+                  "over": "param.lines",
+                  "field": "n"
+                }
+              }
+            }
+          },
+          {
+            "id": "over",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$expr": {
+                  "op": "gt",
+                  "left": {
+                    "agg": "sum",
+                    "over": "param.lines",
+                    "field": "n"
+                  },
+                  "right": {
+                    "path": "param.limit"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "mixed",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$expr": {
+                  "op": "add",
+                  "left": {
+                    "path": "param.limit"
+                  },
+                  "right": {
+                    "path": "state.extra"
+                  }
+                }
+              }
+            }
+          },
+          {
+            "id": "literal",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$expr": {
+                  "literal": {
+                    "path": "param.limit"
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "componentId": "line",
+          "args": {
+            "row": {
+              "open": true
+            },
+            "lines": {
+              "$bind": "state.lines"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "componentId": "line",
+          "args": {
+            "row": {
+              "open": false
+            },
+            "lines": [
+              {
+                "n": 1
+              }
+            ],
+            "limit": 0
+          }
+        },
+        {
+          "id": "c",
+          "type": "Column",
+          "componentId": "line"
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "children": [
+            {
+              "id": "a__open",
+              "type": "Text"
+            },
+            {
+              "id": "a__bound",
+              "type": "Text"
+            },
+            {
+              "id": "a__total",
+              "type": "Text",
+              "props": {
+                "value": 15
+              }
+            },
+            {
+              "id": "a__over",
+              "type": "Text",
+              "props": {
+                "value": true
+              }
+            },
+            {
+              "id": "a__mixed",
+              "type": "Text",
+              "props": {
+                "value": 15
+              }
+            },
+            {
+              "id": "a__literal",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "path": "param.limit"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "children": [
+            {
+              "id": "b__total",
+              "type": "Text",
+              "props": {
+                "value": 1
+              }
+            },
+            {
+              "id": "b__over",
+              "type": "Text",
+              "props": {
+                "value": true
+              }
+            },
+            {
+              "id": "b__mixed",
+              "type": "Text",
+              "props": {
+                "value": 5
+              }
+            },
+            {
+              "id": "b__literal",
+              "type": "Text"
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "type": "Column",
+          "children": [
+            {
+              "id": "c__total",
+              "type": "Text",
+              "props": {
+                "value": 0
+              }
+            },
+            {
+              "id": "c__over",
+              "type": "Text",
+              "props": {
+                "value": false
+              }
+            },
+            {
+              "id": "c__mixed",
+              "type": "Text",
+              "props": {
+                "value": 15
+              }
+            },
+            {
+              "id": "c__literal",
+              "type": "Text"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -38,7 +38,7 @@ class UidlDocument {
       if (rawComponents is! Map<String, dynamic>) continue;
       for (final entry in rawComponents.entries) {
         if (entry.value is Map<String, dynamic>) {
-          parsedComponents[entry.key] = UidlNode.fromJson(entry.value as Map<String, dynamic>);
+          parsedComponents[entry.key] = UidlDefinition.fromJson(entry.value as Map<String, dynamic>);
         }
       }
     }

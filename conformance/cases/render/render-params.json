@@ -1,0 +1,250 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-params",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "render-params",
+    "name": "The arguments of an instance",
+    "state": {
+      "name": "Ayu",
+      "none": null
+    },
+    "definitions": {
+      "field": {
+        "id": "field",
+        "type": "Column",
+        "params": {
+          "label": {
+            "type": "string"
+          },
+          "value": {
+            "type": "string",
+            "default": "None"
+          }
+        },
+        "children": [
+          {
+            "id": "label",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "param.label"
+              }
+            }
+          },
+          {
+            "id": "value",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "param.value"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "written",
+          "type": "Column",
+          "componentId": "field",
+          "args": {
+            "label": "Name",
+            "value": "Budi"
+          }
+        },
+        {
+          "id": "bound",
+          "type": "Column",
+          "componentId": "field",
+          "args": {
+            "label": "Name",
+            "value": {
+              "$bind": "state.name"
+            }
+          }
+        },
+        {
+          "id": "computed",
+          "type": "Column",
+          "componentId": "field",
+          "args": {
+            "label": "Name",
+            "value": {
+              "$expr": {
+                "op": "coalesce",
+                "left": {
+                  "path": "state.none"
+                },
+                "right": {
+                  "path": "state.name"
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "empty",
+          "type": "Column",
+          "componentId": "field",
+          "args": {
+            "label": "Name",
+            "value": {
+              "$bind": "state.none"
+            }
+          }
+        },
+        {
+          "id": "null",
+          "type": "Column",
+          "componentId": "field",
+          "args": {
+            "label": null,
+            "value": null
+          }
+        },
+        {
+          "id": "without",
+          "type": "Column",
+          "componentId": "field"
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "written",
+          "type": "Column",
+          "children": [
+            {
+              "id": "written__label",
+              "type": "Text",
+              "props": {
+                "value": "Name"
+              }
+            },
+            {
+              "id": "written__value",
+              "type": "Text",
+              "props": {
+                "value": "Budi"
+              }
+            }
+          ]
+        },
+        {
+          "id": "bound",
+          "type": "Column",
+          "children": [
+            {
+              "id": "bound__label",
+              "type": "Text",
+              "props": {
+                "value": "Name"
+              }
+            },
+            {
+              "id": "bound__value",
+              "type": "Text",
+              "props": {
+                "value": "Ayu"
+              }
+            }
+          ]
+        },
+        {
+          "id": "computed",
+          "type": "Column",
+          "children": [
+            {
+              "id": "computed__label",
+              "type": "Text",
+              "props": {
+                "value": "Name"
+              }
+            },
+            {
+              "id": "computed__value",
+              "type": "Text",
+              "props": {
+                "value": "Ayu"
+              }
+            }
+          ]
+        },
+        {
+          "id": "empty",
+          "type": "Column",
+          "children": [
+            {
+              "id": "empty__label",
+              "type": "Text",
+              "props": {
+                "value": "Name"
+              }
+            },
+            {
+              "id": "empty__value",
+              "type": "Text",
+              "props": {
+                "value": "None"
+              }
+            }
+          ]
+        },
+        {
+          "id": "null",
+          "type": "Column",
+          "children": [
+            {
+              "id": "null__label",
+              "type": "Text",
+              "props": {
+                "value": null
+              }
+            },
+            {
+              "id": "null__value",
+              "type": "Text",
+              "props": {
+                "value": "None"
+              }
+            }
+          ]
+        },
+        {
+          "id": "without",
+          "type": "Column",
+          "children": [
+            {
+              "id": "without__label",
+              "type": "Text",
+              "props": {
+                "value": null
+              }
+            },
+            {
+              "id": "without__value",
+              "type": "Text",
+              "props": {
+                "value": "None"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

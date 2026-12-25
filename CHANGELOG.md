@@ -6,6 +6,33 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **A component takes parameters** (ADR-0029). A definition declares `params`, an instance gives `args`, and the content
+  reads `{"$bind": "param.<name>"}` in props, expressions, conditions, repeats and actions. A parameter of the type
+  `action` holds what a button inside the component does. Data that is given as an argument stays data: it never becomes
+  a binding, an action or the path that an action writes.
+- **`variants`** say what a choice changes on the nodes of a component: props, style, arguments, the condition and the
+  theme variant, for a boolean parameter or one with an `enum`.
+- A document whose components are given actions of more than 1,000,000 JSON values in one pass, or nested deeper than
+  512 levels, fails as a whole with the code `RENDER`. A component can hand on twice what it was given, so a small
+  document could describe millions of actions. `validateUidlSemantic` reports it as
+  `COMPONENT_ACTIONS_EXCEEDED`, for the state and the lists the document holds.
+- `validateUidlSemantic` reports a parameter that is not declared (`UNKNOWN_PARAM`), one that is declared or read
+  wrongly (`INVALID_PARAM`), an argument that is missing or of the wrong type (`INVALID_ARGUMENT`), and a variant for a
+  choice or a node that does not exist (`INVALID_VARIANT`).
+- The types `UIDLDefinition`, `ComponentParam`, `ComponentParamType` and `ComponentPatch`.
+- The shared suite has the class `event`: it fires events of a shown document and compares the state after them. There
+  are 139 shared cases now.
+
+### Fixed
+
+- An `api` action whose `url` is not a string is refused. It asked for the text the value turns into.
+- `validateUidlSemantic` reports a child that is `null`, or anything else that is not an object, as `INVALID_NODE`. It
+  threw a `TypeError` for `null`, and said of a number or a text that its id is missing.
+- `validateUidlSemantic` reports a `root` or a definition that is not an object as `INVALID_NODE`, and a document without
+  a `root`. It called such a document valid.
+
 ## [0.4.2] - 2026-12-24
 
 The message of an action that failed looks like a failure. Nothing has to change in a host.

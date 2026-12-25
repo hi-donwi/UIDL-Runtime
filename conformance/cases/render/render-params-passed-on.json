@@ -1,0 +1,268 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-params-passed-on",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "render-params-passed-on",
+    "name": "A component that gives its parameters to others",
+    "state": {
+      "title": "Tea",
+      "row": {
+        "name": "Green"
+      }
+    },
+    "definitions": {
+      "inner": {
+        "id": "inner",
+        "type": "Column",
+        "params": {
+          "text": {
+            "type": "string"
+          },
+          "row": {
+            "type": "object"
+          }
+        },
+        "children": [
+          {
+            "id": "text",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "param.text"
+              }
+            }
+          },
+          {
+            "id": "name",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "param.row.name"
+              }
+            }
+          }
+        ]
+      },
+      "outer": {
+        "id": "outer",
+        "type": "Column",
+        "params": {
+          "title": {
+            "type": "string"
+          },
+          "row": {
+            "type": "object"
+          }
+        },
+        "children": [
+          {
+            "id": "same",
+            "type": "Column",
+            "componentId": "inner",
+            "args": {
+              "text": {
+                "$bind": "param.title"
+              },
+              "row": {
+                "$bind": "param.row"
+              }
+            }
+          },
+          {
+            "id": "other",
+            "type": "Column",
+            "componentId": "inner",
+            "args": {
+              "text": {
+                "$bind": "param.row.name"
+              },
+              "row": {
+                "name": "Fixed"
+              }
+            }
+          },
+          {
+            "id": "holds",
+            "type": "Column",
+            "componentId": "inner",
+            "args": {
+              "text": "unused"
+            },
+            "children": [
+              {
+                "id": "given",
+                "type": "Text",
+                "props": {
+                  "value": {
+                    "$bind": "param.title"
+                  }
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "componentId": "outer",
+          "args": {
+            "title": "Coffee",
+            "row": {
+              "name": "Black"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "componentId": "outer",
+          "args": {
+            "title": {
+              "$bind": "state.title"
+            },
+            "row": {
+              "$bind": "state.row"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "children": [
+            {
+              "id": "a__same",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "a__same__text",
+                  "type": "Text",
+                  "props": {
+                    "value": "Coffee"
+                  }
+                },
+                {
+                  "id": "a__same__name",
+                  "type": "Text",
+                  "props": {
+                    "value": "Black"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "a__other",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "a__other__text",
+                  "type": "Text",
+                  "props": {
+                    "value": "Black"
+                  }
+                },
+                {
+                  "id": "a__other__name",
+                  "type": "Text",
+                  "props": {
+                    "value": "Fixed"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "a__holds",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "a__given",
+                  "type": "Text",
+                  "props": {
+                    "value": "Coffee"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "children": [
+            {
+              "id": "b__same",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "b__same__text",
+                  "type": "Text",
+                  "props": {
+                    "value": "Tea"
+                  }
+                },
+                {
+                  "id": "b__same__name",
+                  "type": "Text",
+                  "props": {
+                    "value": "Green"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "b__other",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "b__other__text",
+                  "type": "Text",
+                  "props": {
+                    "value": "Green"
+                  }
+                },
+                {
+                  "id": "b__other__name",
+                  "type": "Text",
+                  "props": {
+                    "value": "Fixed"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "b__holds",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "b__given",
+                  "type": "Text",
+                  "props": {
+                    "value": "Tea"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

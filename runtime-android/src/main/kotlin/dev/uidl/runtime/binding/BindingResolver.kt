@@ -5,8 +5,12 @@ import dev.uidl.runtime.spec.UidlErrorCodes
 import dev.uidl.runtime.spec.UidlException
 
 object BindingResolver {
-    val renderScopePrefixes: List<String> = listOf("local", "state", "session", "route", "data", "event")
-    private val bindPrefixPattern: Regex = Regex("^(local|state|session|route|data|event)(\\..+)?$")
+    /**
+     * `param` leads to a value only in the content of a definition, which an instance gets with its
+     * arguments in place (ADR-0029).
+     */
+    val renderScopePrefixes: List<String> = listOf("local", "state", "session", "route", "data", "event", "param")
+    private val bindPrefixPattern: Regex = Regex("^(local|state|session|route|data|event|param)(\\..+)?$")
     private val templatePattern: Regex = Regex("\\$\\{([^}]+)\\}")
 
     fun isBindPath(path: String): Boolean {

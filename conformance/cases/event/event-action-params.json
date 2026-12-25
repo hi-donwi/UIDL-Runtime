@@ -1,0 +1,298 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "event-action-params",
+  "class": "event",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "event-action-params",
+    "name": "Actions that an instance gives",
+    "state": {
+      "one": 0,
+      "own": 0,
+      "rest": 0,
+      "outer": 0,
+      "done": 0
+    },
+    "definitions": {
+      "press": {
+        "id": "press",
+        "type": "Button",
+        "events": {
+          "onClick": [
+            {
+              "$bind": "param.onPress"
+            },
+            {
+              "setState": {
+                "path": "own",
+                "value": {
+                  "$expr": {
+                    "op": "add",
+                    "left": {
+                      "path": "state.own"
+                    },
+                    "right": {
+                      "literal": 1
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "condition": {
+                  "path": "param.again"
+                },
+                "then": {
+                  "$bind": "param.onPress"
+                },
+                "else": {
+                  "$bind": "param.onRest"
+                }
+              }
+            }
+          ]
+        },
+        "params": {
+          "onPress": {
+            "type": "action"
+          },
+          "onRest": {
+            "type": "action",
+            "default": {
+              "setState": {
+                "path": "rest",
+                "value": {
+                  "$expr": {
+                    "op": "add",
+                    "left": {
+                      "path": "state.rest"
+                    },
+                    "right": {
+                      "literal": 1
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "again": {
+            "type": "boolean"
+          }
+        }
+      },
+      "form": {
+        "id": "form",
+        "type": "Column",
+        "params": {
+          "onDone": {
+            "type": "action"
+          }
+        },
+        "children": [
+          {
+            "id": "save",
+            "type": "Button",
+            "componentId": "press",
+            "args": {
+              "onPress": [
+                {
+                  "setState": {
+                    "path": "outer",
+                    "value": {
+                      "$expr": {
+                        "op": "add",
+                        "left": {
+                          "path": "state.outer"
+                        },
+                        "right": {
+                          "literal": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "$bind": "param.onDone"
+                }
+              ],
+              "onRest": []
+            }
+          },
+          {
+            "id": "only",
+            "type": "Button",
+            "events": {
+              "onClick": {
+                "$bind": "param.onDone"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Button",
+          "componentId": "press",
+          "args": {
+            "onPress": [
+              {
+                "setState": {
+                  "path": "one",
+                  "value": {
+                    "$expr": {
+                      "op": "add",
+                      "left": {
+                        "path": "state.one"
+                      },
+                      "right": {
+                        "literal": 1
+                      }
+                    }
+                  }
+                }
+              },
+              {
+                "setState": {
+                  "path": "one",
+                  "value": {
+                    "$expr": {
+                      "op": "add",
+                      "left": {
+                        "path": "state.one"
+                      },
+                      "right": {
+                        "literal": 1
+                      }
+                    }
+                  }
+                }
+              }
+            ],
+            "again": true
+          }
+        },
+        {
+          "id": "b",
+          "type": "Button",
+          "componentId": "press",
+          "args": {
+            "onPress": {
+              "setState": {
+                "path": "one",
+                "value": {
+                  "$expr": {
+                    "op": "add",
+                    "left": {
+                      "path": "state.one"
+                    },
+                    "right": {
+                      "literal": 1
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "c",
+          "type": "Button",
+          "componentId": "press"
+        },
+        {
+          "id": "f",
+          "type": "Column",
+          "componentId": "form",
+          "args": {
+            "onDone": {
+              "sequence": [
+                {
+                  "setState": {
+                    "path": "done",
+                    "value": {
+                      "$expr": {
+                        "op": "add",
+                        "left": {
+                          "path": "state.done"
+                        },
+                        "right": {
+                          "literal": 1
+                        }
+                      }
+                    }
+                  }
+                },
+                {
+                  "setState": {
+                    "path": "done",
+                    "value": {
+                      "$expr": {
+                        "op": "add",
+                        "left": {
+                          "path": "state.done"
+                        },
+                        "right": {
+                          "literal": 1
+                        }
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "g",
+          "type": "Column",
+          "componentId": "form"
+        }
+      ]
+    }
+  },
+  "context": {
+    "fire": [
+      {
+        "node": "a",
+        "event": "onClick"
+      },
+      {
+        "node": "b",
+        "event": "onClick"
+      },
+      {
+        "node": "c",
+        "event": "onClick"
+      },
+      {
+        "node": "f__save",
+        "event": "onClick"
+      },
+      {
+        "node": "f__only",
+        "event": "onClick"
+      },
+      {
+        "node": "g__only",
+        "event": "onClick"
+      }
+    ]
+  },
+  "expected": {
+    "state": {
+      "one": 5,
+      "own": 4,
+      "rest": 2,
+      "outer": 1,
+      "done": 4
+    }
+  }
+}

@@ -2,14 +2,15 @@
 
 *Status: **Approved** for spec 1.x. Implemented by `packages/core/src/state/bindings.ts`
 (`resolvePath`, `isBindPath`) and used by the reference renderer and evaluator.
-Segment grammar amended by ADR-0007 (reserved `$data` namespace under `state`) and
-ADR-0013 (reserved segments).*
+Segment grammar amended by ADR-0007 (reserved `$data` namespace under `state`),
+ADR-0013 (reserved segments) and ADR-0029 (`param` in a definition).*
 
 A binding is a reference to a value in the render scope, written as a string:
 
 ```
 binding        := scope "." dotted-name
 scope          := "local" | "state" | "session" | "route" | "data"
+                | "param"                              -- only in the content of a definition
 dotted-name    := segment ( "." segment )*
 segment        := [^.]+                                -- one or more non-dot chars
 ```
@@ -30,7 +31,10 @@ Examples: `state.user.name`, `local.index`, `data.rows`, `route.orderId`,
 ## Rules
 
 1. **Five render scopes only.** `local`, `state`, `session`, `route`, `data`. Any
-   other leading segment is not a binding.
+   other leading segment is not a binding. The one exception is `param`, which reads the
+   parameters of a component in the content of its definition, in the places that
+   `rendering.md` lists. It is not a render scope: an instance replaces it before the content
+   is rendered. Outside of a definition it is an unknown prefix and resolves to `undefined`.
 2. **`event` is not a render scope.** An `event.<path>` reference exists only at
    action time as a **captured value**, bound by whatever fired the action. Inside a
    render expression it is an unknown prefix and resolves to `undefined`.

@@ -1,0 +1,297 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-params-repeat",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "render-params-repeat",
+    "name": "Repeats that take a parameter",
+    "state": {
+      "rows": [
+        {
+          "name": "x"
+        },
+        {
+          "name": "y"
+        }
+      ]
+    },
+    "dataSources": {
+      "products": [
+        {
+          "name": "Tea"
+        }
+      ]
+    },
+    "definitions": {
+      "list": {
+        "id": "list",
+        "type": "Column",
+        "params": {
+          "rows": {
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "children": [
+          {
+            "id": "row",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "local.item.name"
+              }
+            },
+            "repeat": {
+              "dataSource": {
+                "$bind": "param.rows"
+              }
+            }
+          }
+        ]
+      },
+      "named": {
+        "id": "named",
+        "type": "Column",
+        "params": {
+          "from": {
+            "type": "string"
+          }
+        },
+        "children": [
+          {
+            "id": "row",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "local.item.name"
+              }
+            },
+            "repeat": {
+              "dataSource": {
+                "$bind": "param.from"
+              }
+            }
+          }
+        ]
+      },
+      "name": {
+        "id": "nm",
+        "type": "Text",
+        "props": {
+          "value": {
+            "$bind": "param.text"
+          }
+        },
+        "params": {
+          "text": {
+            "type": "string",
+            "default": "-"
+          }
+        }
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "componentId": "list",
+          "args": {
+            "rows": {
+              "$bind": "state.rows"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "componentId": "named",
+          "args": {
+            "from": "products"
+          }
+        },
+        {
+          "id": "c",
+          "type": "Column",
+          "componentId": "list",
+          "args": {
+            "rows": []
+          }
+        },
+        {
+          "id": "d",
+          "type": "Column",
+          "componentId": "list"
+        },
+        {
+          "id": "e",
+          "type": "Text",
+          "componentId": "name",
+          "args": {
+            "text": {
+              "$bind": "local.item.name"
+            }
+          },
+          "repeat": {
+            "dataSource": [
+              {
+                "name": "p"
+              },
+              {
+                "name": "q"
+              },
+              {}
+            ]
+          }
+        },
+        {
+          "id": "g",
+          "type": "Column",
+          "repeat": {
+            "dataSource": [
+              {
+                "lines": [
+                  {
+                    "name": "r"
+                  }
+                ]
+              },
+              {
+                "lines": []
+              }
+            ],
+            "itemName": "group"
+          },
+          "children": [
+            {
+              "id": "f",
+              "type": "Column",
+              "componentId": "list",
+              "args": {
+                "rows": {
+                  "$bind": "local.group.lines"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "children": [
+            {
+              "id": "a__row-repeat-0",
+              "type": "Text",
+              "props": {
+                "value": "x"
+              }
+            },
+            {
+              "id": "a__row-repeat-1",
+              "type": "Text",
+              "props": {
+                "value": "y"
+              }
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "children": [
+            {
+              "id": "b__row-repeat-0",
+              "type": "Text",
+              "props": {
+                "value": "Tea"
+              }
+            }
+          ]
+        },
+        {
+          "id": "c",
+          "type": "Column"
+        },
+        {
+          "id": "d",
+          "type": "Column",
+          "children": [
+            {
+              "id": "d__row",
+              "type": "Text",
+              "props": {
+                "value": null
+              }
+            }
+          ]
+        },
+        {
+          "id": "e-repeat-0",
+          "type": "Text",
+          "props": {
+            "value": "p"
+          }
+        },
+        {
+          "id": "e-repeat-1",
+          "type": "Text",
+          "props": {
+            "value": "q"
+          }
+        },
+        {
+          "id": "e-repeat-2",
+          "type": "Text",
+          "props": {
+            "value": "-"
+          }
+        },
+        {
+          "id": "g-repeat-0",
+          "type": "Column",
+          "children": [
+            {
+              "id": "f",
+              "type": "Column",
+              "children": [
+                {
+                  "id": "f__row-repeat-0",
+                  "type": "Text",
+                  "props": {
+                    "value": "r"
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g-repeat-1",
+          "type": "Column",
+          "children": [
+            {
+              "id": "f",
+              "type": "Column"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

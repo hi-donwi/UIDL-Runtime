@@ -45,6 +45,9 @@ class UidlNode {
   final String id;
   final String type;
   final String? componentId;
+
+  /// What an instance gives for the parameters of its definition (ADR-0029).
+  final Map<String, dynamic>? args;
   final Map<String, dynamic> props;
   final Map<String, dynamic>? style;
   final Map<String, dynamic>? events;
@@ -62,6 +65,7 @@ class UidlNode {
     required this.id,
     required this.type,
     this.componentId,
+    this.args,
     this.props = const {},
     this.style,
     this.events,
@@ -114,6 +118,9 @@ class UidlNode {
       id: id,
       type: type ?? 'Container',
       componentId: componentId,
+      args: json['args'] is Map<String, dynamic>
+          ? Map<String, dynamic>.from(json['args'] as Map)
+          : null,
       props: json['props'] is Map<String, dynamic>
           ? Map<String, dynamic>.from(json['props'] as Map)
           : const {},
@@ -134,6 +141,60 @@ class UidlNode {
           : null,
       themeRef: json['themeRef'] as String?,
       testId: json['testId'] as String?,
+    );
+  }
+}
+
+/// A node that instances name with their `componentId`, with the parameters it declares and what
+/// its variants change (ADR-0029).
+@immutable
+class UidlDefinition extends UidlNode {
+  /// Each parameter by its name, or `null` for a definition that takes none.
+  final Map<String, dynamic>? params;
+
+  /// By the name of a parameter, a value of it and the id of a node: what that node has instead.
+  final Map<String, dynamic>? variants;
+
+  const UidlDefinition({
+    required super.id,
+    required super.type,
+    super.componentId,
+    super.args,
+    super.props,
+    super.style,
+    super.events,
+    super.children,
+    super.emptiesChildren,
+    super.slots,
+    super.visibility,
+    super.repeat,
+    super.themeRef,
+    super.testId,
+    this.params,
+    this.variants,
+  });
+
+  factory UidlDefinition.fromJson(Map<String, dynamic> json) {
+    final node = UidlNode.fromJson(json);
+    final params = json['params'];
+    final variants = json['variants'];
+    return UidlDefinition(
+      id: node.id,
+      type: node.type,
+      componentId: node.componentId,
+      args: node.args,
+      props: node.props,
+      style: node.style,
+      events: node.events,
+      children: node.children,
+      emptiesChildren: node.emptiesChildren,
+      slots: node.slots,
+      visibility: node.visibility,
+      repeat: node.repeat,
+      themeRef: node.themeRef,
+      testId: node.testId,
+      params: params is Map<String, dynamic> ? params : null,
+      variants: variants is Map<String, dynamic> ? variants : null,
     );
   }
 }

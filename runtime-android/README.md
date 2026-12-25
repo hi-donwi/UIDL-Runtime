@@ -11,7 +11,7 @@ The runtime provides a layered architecture:
 - **`binding/`**: Scope-chain dot-notation path resolver, string template interpolator, and state mutation engine (`BindingResolver`).
 - **`actions/`**: Runs every action of `spec/semantics/actions.md` (`ActionDispatcher`), and hands what only the host can do to its `HostRequestHandler`.
 - **`data/`**: The rows of the document's data sources, and their envelopes in `state.$data` (`DataSources`).
-- **`compose/`**: Clean abstraction interface for Android Jetpack Compose component registration and rendering. `NodeRules` decides which nodes a document shows, as [`spec/semantics/rendering.md`](../spec/semantics/rendering.md) says.
+- **`compose/`**: Clean abstraction interface for Android Jetpack Compose component registration and rendering. `NodeRules` decides which nodes a document shows, as [`spec/semantics/rendering.md`](../spec/semantics/rendering.md) says, and `ComponentParams` gives each instance of a definition its arguments and variants.
 
 ## Rendering a Document
 
@@ -80,4 +80,4 @@ Run the full unit and cross-platform conformance suite:
 
 This runs:
 - Unit tests for AST parser, expression evaluator, binding resolver, and actions with their host requests.
-- Full cross-platform conformance test suite (129 active test fixtures across 9 domains: expression, condition, binding, action, action-exec, error, render, data, theme).
+- Full cross-platform conformance test suite (139 active test fixtures across 10 domains: expression, condition, binding, action, action-exec, error, render, event, data, theme).

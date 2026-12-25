@@ -47,7 +47,7 @@ const CASES = [
   { name: "a recipe, from the root entry", imports: ["compileFormPage"], budget: 18 * KB, without: [ZOD, REACT] },
   { name: "a recipe, from uidl-runtime/recipes", from: "uidl-runtime/recipes", imports: ["compileFormPage"], budget: 18 * KB, without: [ZOD, REACT] },
   { name: "the document schema", imports: ["DocumentSchema"], budget: 104 * KB, without: [REACT, ZOD_COPY] },
-  { name: "the semantic validator", imports: ["validateUidlSemantic"], budget: 114 * KB, without: [REACT, ZOD_COPY] },
+  { name: "the semantic validator", imports: ["validateUidlSemantic"], budget: 128 * KB, without: [REACT, ZOD_COPY] },
   { name: "the renderer", imports: ["UIDocumentRenderer"], budget: 212 * KB, without: [ZOD] },
   { name: "the editor", imports: ["Editor"], budget: 396 * KB, without: [ZOD_COPY] },
 ];

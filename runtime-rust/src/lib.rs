@@ -6,6 +6,7 @@ mod document;
 mod error;
 mod expr;
 mod json;
+mod params;
 mod render;
 mod runtime;
 mod scope;

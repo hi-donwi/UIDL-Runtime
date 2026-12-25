@@ -1,0 +1,179 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "event-params",
+  "class": "event",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "event-params",
+    "name": "Parameters in the actions of a component",
+    "state": {
+      "n": 2,
+      "form": {
+        "a": 0
+      }
+    },
+    "definitions": {
+      "set": {
+        "id": "set",
+        "type": "Button",
+        "events": {
+          "onClick": [
+            {
+              "setState": {
+                "path": {
+                  "$bind": "param.path"
+                },
+                "value": {
+                  "$bind": "param.value"
+                }
+              }
+            },
+            {
+              "setState": {
+                "path": "seen.value",
+                "value": {
+                  "$bind": "param.value"
+                }
+              }
+            },
+            {
+              "setState": {
+                "path": "seen.twice",
+                "value": {
+                  "$expr": {
+                    "op": "multiply",
+                    "left": {
+                      "path": "param.value"
+                    },
+                    "right": {
+                      "path": "state.n"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "setState": {
+                "path": "seen.none",
+                "value": {
+                  "$bind": "param.none"
+                }
+              }
+            },
+            {
+              "setState": {
+                "path": "data",
+                "value": {
+                  "inside": {
+                    "$expr": {
+                      "literal": 1
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "if": {
+                "condition": {
+                  "op": "gt",
+                  "left": {
+                    "path": "param.value"
+                  },
+                  "right": {
+                    "literal": 5
+                  }
+                },
+                "then": {
+                  "setState": {
+                    "path": "large",
+                    "value": true
+                  }
+                },
+                "else": {
+                  "setState": {
+                    "path": "large",
+                    "value": false
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "params": {
+          "path": {
+            "type": "string"
+          },
+          "value": {
+            "type": "number",
+            "default": 1
+          },
+          "none": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Button",
+          "componentId": "set",
+          "args": {
+            "path": "state.form.a",
+            "value": 7
+          }
+        },
+        {
+          "id": "b",
+          "type": "Button",
+          "componentId": "set",
+          "args": {
+            "path": "form.b",
+            "value": {
+              "$bind": "state.n"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {
+    "fire": [
+      {
+        "node": "a",
+        "event": "onClick"
+      },
+      {
+        "node": "b",
+        "event": "onClick"
+      }
+    ]
+  },
+  "expected": {
+    "state": {
+      "n": 2,
+      "form": {
+        "a": 7,
+        "b": 2
+      },
+      "seen": {
+        "value": 2,
+        "twice": 4,
+        "none": null
+      },
+      "data": {
+        "inside": {
+          "$expr": {
+            "literal": 1
+          }
+        }
+      },
+      "large": false
+    }
+  }
+}

@@ -192,6 +192,13 @@ impl Checker {
         }
     }
 
+    /// No other field than the `known` ones.
+    pub(crate) fn only(&mut self, fields: &Map<String, Value>, known: &[&str], at: &At<'_>) {
+        for key in fields.keys().filter(|key| !known.contains(&key.as_str())) {
+            self.report(&at.key(key), "This field is not known here.");
+        }
+    }
+
     pub(crate) fn one_of(&mut self, value: &Value, choices: &[&str], at: &At<'_>) {
         if !value.as_str().is_some_and(|text| choices.contains(&text)) {
             self.report(at, format!("This must be one of: {}.", choices.join(", ")));
