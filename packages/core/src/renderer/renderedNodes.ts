@@ -2,6 +2,7 @@ import type { UIDLDefinition, UIDLNode } from "../types";
 import { ERROR_CODES } from "../errors/errors";
 import { hasOwn } from "../utils/hasOwn";
 import { argumentsOf, paramPathOf, withArguments } from "./componentParams";
+import { CopyBudget } from "./copyBudget";
 import { repeatItemLocal } from "./repeatItems";
 
 /**
@@ -72,12 +73,14 @@ export function repeatsOverParam(definitions: Record<string, unknown> | undefine
  * answer does not change with the state. It reads a document that has not been validated.
  *
  * The rows of a repeat hold the same nodes, so they are counted at once. Only in a document that
- * repeats over a parameter they can differ, and are counted one by one.
+ * repeats over a parameter they can differ, and are counted one by one. That makes the instances,
+ * so it throws a `CopiedActionsLimitError` where rendering them would.
  */
 export function countRenderedNodes(root: unknown, { definitions, data, state, session }: RenderedNodesInput, limit: number): number {
   let count = 0;
   const waiting: Waiting[] = [{ node: root, times: 1, stack: OUTSIDE_DEFINITIONS, local: undefined }];
   const rowsDiffer = repeatsOverParam(definitions);
+  const budget = new CopyBudget();
 
   while (count <= limit) {
     const next = waiting.pop();
@@ -102,7 +105,7 @@ export function countRenderedNodes(root: unknown, { definitions, data, state, se
       if (!rowsDiffer || definition === undefined) return definition;
       const component = definition as unknown as UIDLDefinition;
       const args = argumentsOf(component, node as unknown as UIDLNode, { local: rowLocal, state, session, data });
-      return args ? { ...withArguments(component, args, definitions as Record<string, UIDLDefinition>) } : definition;
+      return args ? { ...withArguments(component, args, definitions as Record<string, UIDLDefinition>, budget) } : definition;
     };
 
     /** The nodes inside `node`, each rendered `below` times. */

@@ -168,3 +168,8 @@ A runtime shows at most 100,000 nodes, unless its host sets another number. A hi
 and so does each item of a repeat. A document over the limit fails as a whole with the code
 `RENDER`; no part of it is shown (ADR-0026). A runtime may also limit how deep the nodes are nested,
 to no less than 256.
+
+The actions that components are given are limited too, because a component can hand on twice what it
+was given. In one pass, the JSON values of each argument of actions count, and count again in every
+place that reads the parameter. A document over 1,000,000 of them, or with an action nested deeper
+than 512 levels among them, fails as a whole with the code `RENDER`.

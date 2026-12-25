@@ -6,6 +6,7 @@ import { ERROR_CODES } from "../errors/errors";
 import { hasOwn } from "../utils/hasOwn";
 import { normalizeNodeResponsive } from "../utils/responsive";
 import { isResolvable, sameArguments, type Arguments } from "./componentParams";
+import type { CopyBudget } from "./copyBudget";
 import type { DocumentErrorReport } from "./documentErrors";
 import { repeatItemLocal, repeatItemNode } from "./repeatItems";
 import { withRootTheming, type DataScopeOf, type RootTheming } from "./renderDocument";
@@ -53,6 +54,8 @@ export interface LiveDocument {
   noteFailure: ((report: DocumentErrorReport) => void) | undefined;
   /** Tells the host what was noted, after a node commits (see `RenderFindings.flush`). */
   flushFindings: () => void;
+  /** What the actions of this pass may still be copied to. The document begins it with each pass. */
+  budget: CopyBudget;
 }
 
 const LiveDocumentContext = createContext<LiveDocument | null>(null);
@@ -137,8 +140,8 @@ function useExpansion(
   );
   const args = useSyncExternalStore(listens ? live.subscribe : listenToNothing, getArguments, getArguments);
   return useMemo(
-    () => expandInstance(node, node.componentId ?? "", live.definitions, place, args),
-    [node, live.definitions, place, args],
+    () => expandInstance(node, node.componentId ?? "", live.definitions, place, args, live.budget),
+    [node, live.definitions, place, args, live.budget],
   );
 }
 

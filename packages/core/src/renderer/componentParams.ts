@@ -2,6 +2,7 @@ import type { ComponentPatch, UIDLDefinition, UIDLNode } from "../types";
 import { evaluate, type AggExpr, type RenderScope } from "../expr/evaluate";
 import { isParamPath, resolvePath } from "../state/bindings";
 import { hasOwn } from "../utils/hasOwn";
+import { CopyBudget } from "./copyBudget";
 
 /**
  * The parameters of a component (ADR-0029). A definition declares them, an instance gives their
@@ -126,14 +127,16 @@ function sameActions(one: Argument & { kind: "actions" }, other: Argument): bool
 
 /**
  * The content of `definition` for an instance with these arguments: the choices of its variants
- * merged into the nodes they name, and every parameter replaced by its argument.
+ * merged into the nodes they name, and every parameter replaced by its argument. Throws a
+ * `CopiedActionsLimitError` when the actions among them are more than `budget` has left.
  */
 export function withArguments(
   definition: UIDLDefinition,
   args: Arguments,
   definitions: Readonly<Record<string, UIDLDefinition>> | undefined,
+  budget: CopyBudget,
 ): UIDLNode {
-  return new Binder(args, patchesOf(definition.variants, args), definitions).node(definition);
+  return new Binder(args, patchesOf(definition.variants, args), definitions, budget).node(definition);
 }
 
 /**
@@ -141,7 +144,7 @@ export function withArguments(
  * runs. `definitions` is not needed: an action holds no instance.
  */
 export function actionWithArguments(action: unknown, args: Arguments): unknown {
-  return new Binder(args, new Map(), undefined).action(action);
+  return new Binder(args, new Map(), undefined, new CopyBudget()).action(action);
 }
 
 /** What the variants of a definition change for these arguments, by the id of the node. */
@@ -187,12 +190,18 @@ function mapEntries(record: Record<string, unknown>, map: (value: unknown, key: 
 /** Writes the arguments of one instance into the nodes of its definition. */
 class Binder {
   private readonly scope: { param: Record<string, unknown> };
+  /** How many JSON values each argument of actions is. */
+  private readonly sizes = new Map<string, number>();
 
   constructor(
     private readonly args: Arguments,
     private readonly patches: ReadonlyMap<string, readonly ComponentPatch[]>,
     private readonly definitions: Readonly<Record<string, UIDLDefinition>> | undefined,
+    private readonly budget: CopyBudget,
   ) {
+    for (const [name, argument] of args) {
+      if (argument.kind === "actions") this.sizes.set(name, budget.weigh(argument.actions));
+    }
     this.scope = {
       param: Object.fromEntries([...args].flatMap(([name, argument]) => (argument.kind === "actions" ? [] : [[name, argument.value]]))),
     };
@@ -228,7 +237,9 @@ class Binder {
   private actionsAt(value: unknown): readonly unknown[] | undefined {
     const name = paramPathOf(value)?.slice("param.".length);
     const argument = name === undefined ? undefined : this.args.get(name);
-    return argument?.kind === "actions" ? argument.actions : undefined;
+    if (name === undefined || argument?.kind !== "actions") return undefined;
+    this.budget.take(this.sizes.get(name) ?? 0);
+    return argument.actions;
   }
 
   /** The props of a node. One that reads a parameter without an argument is as if it was not written. */

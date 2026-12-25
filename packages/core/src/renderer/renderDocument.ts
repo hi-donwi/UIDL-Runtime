@@ -2,6 +2,7 @@ import React from "react";
 import type { ComponentRegistry, UIDLDocument, Theme, LayoutConfig } from "../types";
 import { renderNode } from "./RenderNode";
 import { assertRenderedNodeCount } from "./renderedNodes";
+import { CopyBudget } from "./copyBudget";
 import { getTheme } from "../theme/registry";
 import { themeToCssVariablesMap } from "../theme/tailwind";
 import { getByPath, type DocumentStateStore } from "../state/createDocumentState";
@@ -273,6 +274,7 @@ export function renderUIDocument(
     registry: options.registry,
     definitions: document.definitions,
     customComponents,
+    budget: new CopyBudget(),
   });
 
   const themed = withThemeCssVariables(rendered, theme);

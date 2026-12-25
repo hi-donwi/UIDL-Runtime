@@ -4,6 +4,7 @@ import { DEFAULT_WIDGET_TYPES } from "../registry/defaultWidgetTypes";
 import { actionWithArguments, isResolvable, paramPathOf, readsParamsInField, type Arguments } from "../renderer/componentParams";
 import { refusedPropReason, type PropOrigin, type PropReceiver } from "../renderer/documentProps";
 import { DEFAULT_MAX_RENDERED_NODE_COUNT, countRenderedNodes } from "../renderer/renderedNodes";
+import { CopiedActionsLimitError } from "../renderer/copyBudget";
 import { RENDER_SCOPE_PREFIXES, isBindPath, isParamPath } from "../state/bindings";
 import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
@@ -18,6 +19,7 @@ export interface SemanticIssue {
     | "EMPTY_NODE_ID"
     | "TREE_DEPTH_EXCEEDED"
     | "NODE_COUNT_EXCEEDED"
+    | "COMPONENT_ACTIONS_EXCEEDED"
     | "UNDECLARED_DATASOURCE"
     | "INVALID_BINDING_SCOPE"
     | "MALFORMED_BINDING"
@@ -775,12 +777,18 @@ export function validateUidlSemantic(
   const { tooDeep } = checkNested(walkDocument);
   if (tooDeep !== undefined) issues.push({ code: "TREE_DEPTH_EXCEEDED", message: tooDeep });
 
-  if (countRenderedNodes(doc.root, { definitions, data: doc.dataSources, state: doc.state }, maxRenderedNodes) > maxRenderedNodes) {
-    issues.push({
-      code: "NODE_COUNT_EXCEEDED",
-      message: `The document renders more nodes than the maximum allowed limit of ${maxRenderedNodes} (maxRenderedNodeCount)`,
-      path: "root",
-    });
+  try {
+    if (countRenderedNodes(doc.root, { definitions, data: doc.dataSources, state: doc.state }, maxRenderedNodes) > maxRenderedNodes) {
+      issues.push({
+        code: "NODE_COUNT_EXCEEDED",
+        message: `The document renders more nodes than the maximum allowed limit of ${maxRenderedNodes} (maxRenderedNodeCount)`,
+        path: "root",
+      });
+    }
+  } catch (error) {
+    // Counting makes the instances of some documents, and stops where rendering them would.
+    if (!(error instanceof CopiedActionsLimitError)) throw error;
+    issues.push({ code: "COMPONENT_ACTIONS_EXCEEDED", message: error.message, path: "root" });
   }
 
   return {

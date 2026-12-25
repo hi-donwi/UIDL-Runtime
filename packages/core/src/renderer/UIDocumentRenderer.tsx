@@ -18,6 +18,7 @@ import {
   type DialogRequest,
   type SnackbarRequest,
 } from "./useDocumentRuntime";
+import { CopyBudget } from "./copyBudget";
 import { DocumentErrorBoundary, DocumentErrorFallback } from "./DocumentErrorBoundary";
 import {
   RenderFindings,
@@ -129,6 +130,9 @@ function MountedDocument({
 }: UIDocumentRendererProps & { findings: RenderFindings }) {
   // A pass starts here. What it cannot render is noted from now on, and told after the commit.
   findings.begin(document.id, onError);
+  // Every write to the store renders this component too, before the nodes that make instances again.
+  const [budget] = useState(() => new CopyBudget());
+  budget.begin();
 
   const store = useDocumentStateStore(document, stateStore);
 
@@ -275,6 +279,7 @@ function MountedDocument({
       customComponents,
       noteFailure,
       flushFindings: findings.flush,
+      budget,
     }),
     [
       document.id,
@@ -288,6 +293,7 @@ function MountedDocument({
       customComponents,
       noteFailure,
       findings,
+      budget,
     ],
   );
   // The theme's tokens as CSS variables under the style of the root's element, and `dark` for a dark theme.

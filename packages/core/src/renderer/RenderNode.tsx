@@ -14,6 +14,7 @@ import type { Action } from "../types/actions";
 import { ERROR_CODES } from "../errors/errors";
 import { instantiateComponent } from "./instantiateComponent";
 import { argumentsOf, withArguments, type Arguments, type ArgumentScope } from "./componentParams";
+import { CopyBudget } from "./copyBudget";
 import { repeatItemLocal, repeatItemNode } from "./repeatItems";
 import { refusedPropReason, type PropOrigin } from "./documentProps";
 import type { DocumentErrorReport } from "./documentErrors";
@@ -35,6 +36,8 @@ export interface RenderScope extends ExprRenderScope {
    * the host, because React is rendering. Unset, only a development build names the node.
    */
   noteFailure?: (report: DocumentErrorReport) => void;
+  /** What the actions of this pass may still be copied to. `renderNode` starts one where there is none. */
+  budget?: CopyBudget;
 }
 
 /** Where a node was written: inside the content of which definitions. */
@@ -88,8 +91,9 @@ export function renderNode(
 ): React.ReactNode {
   if (node.componentId) {
     const { componentId } = node;
+    const budget = scope.budget ?? new CopyBudget();
     const expand = (local: Record<string, unknown> | undefined) =>
-      expandInstance(node, componentId, scope.definitions, scope.place, instanceArguments(node, scope.definitions, { ...scope, local }));
+      expandInstance(node, componentId, scope.definitions, scope.place, instanceArguments(node, scope.definitions, { ...scope, local }), budget);
     const expansion = expand(scope.local);
     if ("failure" in expansion) return leaveOut(node, scope, expansion.failure.code, expansion.failure.message);
 
@@ -97,7 +101,7 @@ export function renderNode(
       const ofRow = expand(local);
       return "failure" in ofRow ? expansion.instance : ofRow.instance;
     };
-    return renderNode(expansion.instance, { ...scope, place: expansion.place }, readsRow(node, scope.definitions) ? forRow : undefined);
+    return renderNode(expansion.instance, { ...scope, budget, place: expansion.place }, readsRow(node, scope.definitions) ? forRow : undefined);
   }
 
   const plan = planNode(node, scope);
@@ -140,6 +144,7 @@ export function readsRow(node: UIDLNode, definitions: Record<string, UIDLDefinit
  * What a node that names `componentId` expands to: the instance of the definition for these
  * arguments, and the place of the nodes below it. Or why it cannot be expanded where it is: it
  * was written in the content of that same definition, or the document has no such definition.
+ * Throws a `CopiedActionsLimitError` when the actions it is given are more than `budget` has left.
  */
 export function expandInstance(
   node: UIDLNode,
@@ -147,6 +152,7 @@ export function expandInstance(
   definitions: Record<string, UIDLDefinition> | undefined,
   place: DefinitionPlace | undefined,
   args: Arguments | undefined,
+  budget: CopyBudget,
 ): InstanceExpansion {
   const stack = [...(place?.stack ?? []), componentId];
   if (place?.stack.includes(componentId)) {
@@ -159,7 +165,7 @@ export function expandInstance(
   }
 
   const nodes = new Set([...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]);
-  const content = args ? withArguments(definition, args, definitions) : definition;
+  const content = args ? withArguments(definition, args, definitions, budget) : definition;
   return { instance: instantiateComponent(node, content), place: { stack, given: { nodes, place } } };
 }
 
