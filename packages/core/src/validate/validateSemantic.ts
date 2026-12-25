@@ -17,6 +17,7 @@ export interface SemanticIssue {
   code:
     | "DUPLICATE_NODE_ID"
     | "EMPTY_NODE_ID"
+    | "INVALID_NODE"
     | "TREE_DEPTH_EXCEEDED"
     | "NODE_COUNT_EXCEEDED"
     | "COMPONENT_ACTIONS_EXCEEDED"
@@ -629,7 +630,7 @@ export function validateUidlSemantic(
     }
   }
 
-  function walkNode(node: UIDLNode, currentDepth: number, nodePath: string) {
+  function walkNode(node: UIDLNode | null | undefined, currentDepth: number, nodePath: string) {
     totalNodeCount++;
     if (currentDepth > observedMaxDepth) {
       observedMaxDepth = currentDepth;
@@ -640,7 +641,7 @@ export function validateUidlSemantic(
         code: "TREE_DEPTH_EXCEEDED",
         message: `Tree depth of ${currentDepth} exceeds maximum allowed depth of ${maxAllowedDepth} (maxDepth)`,
         path: nodePath,
-        nodeId: node.id,
+        nodeId: node?.id,
       });
     }
 
@@ -651,10 +652,17 @@ export function validateUidlSemantic(
           code: "NODE_COUNT_EXCEEDED",
           message: `Total node count exceeds maximum allowed limit of ${maxAllowedNodes} (maxNodeCount)`,
           path: nodePath,
-          nodeId: node.id,
+          nodeId: node?.id,
         });
       }
       // Early return to prevent pathological recursion
+      return;
+    }
+
+    // A document comes from outside the host, so a list of nodes can hold anything.
+    if (!isRecord(node)) {
+      const received = node === null ? "null" : Array.isArray(node) ? "a list" : typeof node;
+      issues.push({ code: "INVALID_NODE", message: `Node at ${nodePath} must be an object, received ${received}`, path: nodePath });
       return;
     }
 
