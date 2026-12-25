@@ -318,6 +318,7 @@ object UidlTreeRenderer {
         }
 
         var shown = node
+        var perItem: UidlNode? = null
         val component = node.componentId
         if (!component.isNullOrEmpty()) {
             if (position.isInside(component)) {
@@ -325,7 +326,9 @@ object UidlTreeRenderer {
             }
             val definition = position.definition(component)
                 ?: return leaveOut(UidlErrorCodes.UNSUPPORTED_COMPONENT, "The document has no definition '$component'")
-            shown = NodeRules.instantiate(node, definition)
+            shown = position.instantiate(node, definition, context.scope)
+            // The arguments of an instance that is itself repeated can read the row it is shown for.
+            if (node.repeat != null && definition.params != null) perItem = definition
             position = position.within(component, node)
         }
 
@@ -349,11 +352,12 @@ object UidlTreeRenderer {
         return rows.mapIndexedNotNull { index, row ->
             if (index > 0) position.visit(context.maxRenderedNodes)
             val scope = NodeRules.scopeOf(repeat, row, index, context.scope)
-            if (!NodeRules.isVisible(shown, scope)) return@mapIndexedNotNull null
+            val template = perItem?.let { position.instantiate(node, it, scope) } ?: shown
+            if (!NodeRules.isVisible(template, scope)) return@mapIndexedNotNull null
             // A row is data: what looks like a binding in it is not resolved.
-            val item = shown.copy(
+            val item = template.copy(
                 id = "${node.id}-repeat-$index",
-                props = shown.props - repeat.asItem,
+                props = template.props - repeat.asItem,
                 repeat = null
             )
             draw(item, scope, mapOf(repeat.asItem to row))

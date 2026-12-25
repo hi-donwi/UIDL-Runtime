@@ -17,6 +17,7 @@ class UidlRenderPosition private constructor(
     private class Pass(val definitions: Map<String, UidlNode>) {
         var visited = 0
         val events = mutableMapOf<String, Map<String, Any?>>()
+        val budget = CopyBudget()
     }
 
     /**
@@ -32,6 +33,12 @@ class UidlRenderPosition private constructor(
     internal val events: Map<String, Map<String, Any?>> get() = pass.events
 
     internal fun definition(name: String): UidlNode? = pass.definitions[name]
+
+    /** What [instance] of [definition] shows, with the arguments it gives in [scope]. */
+    internal fun instantiate(instance: UidlNode, definition: UidlNode, scope: Map<String, Any?>): UidlNode {
+        val content = ComponentParams.contentFor(definition, instance, scope, ::definition, pass.budget)
+        return NodeRules.instantiate(instance, content)
+    }
 
     internal fun noteEvents(node: UidlNode) {
         node.events?.let { pass.events[node.id] = it }

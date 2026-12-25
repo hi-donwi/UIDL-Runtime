@@ -49,7 +49,13 @@ data class UidlNode(
     val themeRef: String? = null,
     val testId: String? = null,
     /** Whether an instance shows its own children, even none, in place of those of its definition. */
-    val replacesChildren: Boolean = children.isNotEmpty()
+    val replacesChildren: Boolean = children.isNotEmpty(),
+    /** What an instance gives for the parameters of its definition (ADR-0029). */
+    val args: Map<String, Any?>? = null,
+    /** On a definition: each parameter it takes, by its name. */
+    val params: Map<String, Any?>? = null,
+    /** On a definition: by the name of a parameter, a value of it and the id of a node, what that node has instead. */
+    val variants: Map<String, Any?>? = null
 ) {
     companion object {
         @Suppress("UNCHECKED_CAST")
@@ -88,7 +94,10 @@ data class UidlNode(
                 repeat = parsedRepeat,
                 themeRef = map["themeRef"] as? String,
                 testId = map["testId"] as? String,
-                replacesChildren = rawChildren != null
+                replacesChildren = rawChildren != null,
+                args = map["args"] as? Map<String, Any?>,
+                params = map["params"] as? Map<String, Any?>,
+                variants = map["variants"] as? Map<String, Any?>
             )
         }
     }

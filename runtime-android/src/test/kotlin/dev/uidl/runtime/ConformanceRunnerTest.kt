@@ -5,6 +5,7 @@ import com.fasterxml.jackson.module.kotlin.readValue
 import dev.uidl.runtime.actions.ActionDispatcher
 import dev.uidl.runtime.binding.BindingResolver
 import dev.uidl.runtime.compose.UidlComponentRegistry
+import dev.uidl.runtime.compose.UidlDocumentSession
 import dev.uidl.runtime.compose.UidlRenderedNode
 import dev.uidl.runtime.compose.UidlTreeRenderer
 import dev.uidl.runtime.evaluator.ExpressionEvaluator
@@ -152,6 +153,26 @@ class ConformanceRunnerTest {
                         }
                     }
 
+                    "event" -> {
+                        @Suppress("UNCHECKED_CAST")
+                        val session = UidlDocumentSession(UidlDocument.fromMap(input as Map<String, Any?>), registry = probes())
+                        for (fired in context["fire"] as List<*>) {
+                            val (node, event) = (fired as Map<*, *>).let { it["node"] as String to it["event"] }
+                            assertThat(event).isEqualTo("onClick")
+                            // The nodes are shown anew before each event, as a host does after a change.
+                            assertThat(idsOf(session.render())).contains(node)
+                            try {
+                                session.click(node)
+                            } catch (_: IllegalArgumentException) {
+                                // The node has no actions, so the event does nothing.
+                            } catch (_: UidlException) {
+                                // An action that is refused stops there, and the case compares the state.
+                            }
+                        }
+                        val state = session.actions.state - "\$data"
+                        assertThat(state).isEqualTo((expected as Map<*, *>)["state"])
+                    }
+
                     "data" -> {
                         @Suppress("UNCHECKED_CAST")
                         val inputMap = input as Map<String, Any?>
@@ -197,6 +218,8 @@ class ConformanceRunnerTest {
         }
         return registry
     }
+
+    private fun idsOf(node: UidlRenderedNode): List<String> = listOf(node.id) + node.children.flatMap(::idsOf)
 
     /** The nodes as a case writes them, with the props that [expected] names. */
     private fun shown(nodes: List<UidlRenderedNode>, expected: List<*>): List<Map<String, Any?>> {

@@ -17,6 +17,9 @@ internal object NodeRules {
         return definition.copy(
             id = instance.id,
             componentId = null,
+            args = null,
+            params = null,
+            variants = null,
             props = definition.props + instance.props,
             style = merged(definition.style, instance.style),
             events = merged(definition.events, instance.events),
@@ -71,16 +74,17 @@ internal object NodeRules {
         return scope + ("local" to local)
     }
 
+    /** The value of a prop or an argument: what its binding or expression gives, or itself. */
+    fun valueOf(value: Any?, scope: Map<String, Any?>): Any? = when {
+        value !is Map<*, *> -> value
+        value.containsKey("\$bind") -> BindingResolver.resolveBinding(value, scope)
+        value.containsKey("\$expr") -> ExpressionEvaluator.evaluate(value, scope)
+        else -> value
+    }
+
     /** The props of [node] with their bindings and expressions resolved, and nothing else in them. */
     fun propsOf(node: UidlNode, scope: Map<String, Any?>): Map<String, Any?> {
-        val props = node.props.mapValues { (_, value) ->
-            when {
-                value !is Map<*, *> -> value
-                value.containsKey("\$bind") -> BindingResolver.resolveBinding(value, scope)
-                value.containsKey("\$expr") -> ExpressionEvaluator.evaluate(value, scope)
-                else -> value
-            }
-        }
+        val props = node.props.mapValues { (_, value) -> valueOf(value, scope) }
         // A widget that names a data source receives its rows.
         val source = props["dataSource"] as? String
         val rows = if (source != null && props["rows"] == null) rowsNamed(source, scope) else null
