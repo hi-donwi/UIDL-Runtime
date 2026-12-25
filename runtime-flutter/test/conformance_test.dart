@@ -287,6 +287,30 @@ void main() {
       }
     });
 
+    group('event', () {
+      final eventCases = activeCases.where((c) => c['class'] == 'event');
+      for (final c in eventCases) {
+        test('runs ${c['id']}', () async {
+          final document = UidlDocumentState(
+            document: UidlDocument.fromJson(c['input'] as Map<String, dynamic>),
+          );
+          addTearDown(document.dispose);
+          for (final fired in (c['context'] as Map)['fire'] as List) {
+            final {'node': String id, 'event': String event} = fired as Map<String, dynamic>;
+            // The nodes are shown anew before each event, as a host does after a change.
+            final node = _allOf(renderNodes(document.document, document.scope)).lastWhere((it) => it.id == id);
+            try {
+              await document.dispatcher.execute(node.events?[event]);
+            } on UidlException {
+              // An action that is refused stops there, and the case compares the state.
+            }
+          }
+          final state = {...document.state}..remove(r'$data');
+          expect(state, (c['expected'] as Map)['state']);
+        });
+      }
+    });
+
     group('data', () {
       final dataCases = activeCases.where((c) => c['class'] == 'data');
       for (final c in dataCases) {
@@ -360,6 +384,10 @@ List<Map<String, dynamic>> _shown(List<RenderedNode> nodes, List<dynamic> expect
       }(),
   ];
 }
+
+Iterable<UidlNode> _allOf(List<RenderedNode> nodes) => [
+      for (final rendered in nodes) ...[rendered.node, ..._allOf(rendered.children)],
+    ];
 
 Set<String> _typesOf(List<RenderedNode> nodes) => {
       for (final rendered in nodes) ...{rendered.node.type, ..._typesOf(rendered.children)},

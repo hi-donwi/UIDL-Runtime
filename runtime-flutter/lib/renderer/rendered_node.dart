@@ -5,6 +5,7 @@ import '../model/document.dart';
 import '../model/node.dart';
 import '../spec/constants.dart';
 import '../spec/errors.dart';
+import 'component_params.dart';
 
 /// One node as a document shows it now: its definition is expanded, its bindings are resolved
 /// and what is hidden is gone. Every runtime shows the same nodes (ADR-0027 and
@@ -67,6 +68,7 @@ class _Place {
 class _Pass {
   final Map<String, UidlNode> definitions;
   final int maxNodes;
+  final _budget = CopyBudget();
   int _visited = 0;
 
   _Pass(this.definitions, this.maxNodes);
@@ -84,33 +86,49 @@ class _Pass {
     throw UidlException(code: UidlErrorCodes.render, message: problem);
   }
 
+  /// The node [instance] stands for, with the arguments it gives in [scope].
+  UidlNode _instantiate(UidlNode instance, UidlNode definition, Map<String, dynamic> scope) {
+    final content = definition is UidlDefinition
+        ? contentFor(definition, instance, scope, definitions, _budget)
+        : definition;
+    return _merge(instance, content);
+  }
+
   List<RenderedNode> render(UidlNode written, Map<String, dynamic> scope, _Place? below, int depth) {
     _visit(depth);
     var node = written;
     var place = below != null && below.given.contains(written) ? below.outer : below;
 
+    UidlNode? definition;
     final component = written.componentId;
     if (component != null && component.isNotEmpty) {
       if (place?.isInside(component) ?? false) {
         return [RenderedNode(node: written, problem: 'The definition "$component" contains itself')];
       }
-      final definition = definitions[component];
+      definition = definitions[component];
       if (definition == null) {
         return [RenderedNode(node: written, problem: 'Unknown definition: $component')];
       }
-      node = _instantiate(written, definition);
+      node = _instantiate(written, definition, scope);
       place = _Place(component, place, written);
     }
     if (!_isVisible(node, scope)) return const [];
 
     final repeat = node.repeat;
-    final rows = repeat == null ? null : DataSourceRunner.resolveDataSourceRows(repeat.dataSource, scope);
+    final source = repeat?.dataSource;
+    final rows = source is DataSourceName
+        ? source.rowsIn(scope)
+        : DataSourceRunner.resolveDataSourceRows(source, scope);
     if (repeat == null || rows is! List) return [_shown(node, scope, place, depth)];
+
+    // The arguments of an instance that is itself repeated can read the row it is shown for.
+    final perItem = written.repeat != null && definition is UidlDefinition && definition.params != null ? definition : null;
 
     final items = <RenderedNode>[];
     for (var index = 0; index < rows.length; index++) {
       if (index > 0) _visit(depth);
       final itemScope = _scopeOf(repeat, rows[index], index, scope);
+      if (perItem != null) node = _instantiate(written, perItem, itemScope);
       if (!_isVisible(node, itemScope)) continue;
       items.add(_shown(
         _with(node, id: '${node.id}-repeat-$index', isItem: true),
@@ -134,7 +152,7 @@ class _Pass {
   }) {
     final props = {
       for (final MapEntry(:key, :value) in node.props.entries)
-        if (key != row?.key) key: _resolve(value, scope),
+        if (key != row?.key) key: resolveValue(value, scope),
     };
     // A row is data: what looks like a binding in it is not resolved.
     if (row != null) props[row.key] = row.value;
@@ -155,13 +173,6 @@ class _Pass {
     }
     return RenderedNode(node: node, props: props, children: children, repeatId: repeatId);
   }
-}
-
-dynamic _resolve(dynamic value, Map<String, dynamic> scope) {
-  if (value is! Map) return value;
-  if (value.containsKey(r'$bind')) return resolveBinding(value, scope);
-  if (value.containsKey(r'$expr')) return ExpressionEvaluator.evaluate(value, scope);
-  return value;
 }
 
 bool _isVisible(UidlNode node, Map<String, dynamic> scope) {
@@ -188,7 +199,7 @@ Map<String, dynamic> _scopeOf(UidlRepeat repeat, dynamic row, int index, Map<Str
 /// The node an [instance] of [definition] stands for. What the instance says wins, and it
 /// replaces the children and each slot as a whole. The nodes that come from the definition take
 /// the id of the instance in front of their own, so two instances share no id.
-UidlNode _instantiate(UidlNode instance, UidlNode definition) {
+UidlNode _merge(UidlNode instance, UidlNode definition) {
   final own = instance.children.isNotEmpty || instance.emptiesChildren;
   final slots = {
     ...?_named(definition.slots, instance.id),
@@ -240,6 +251,7 @@ UidlNode _with(
     id: id,
     type: node.type,
     componentId: node.componentId,
+    args: node.args,
     props: node.props,
     style: node.style,
     events: node.events,

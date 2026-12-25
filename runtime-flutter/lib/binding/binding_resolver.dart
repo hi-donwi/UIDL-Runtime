@@ -1,9 +1,11 @@
 import '../evaluator/json_values.dart';
 import '../spec/errors.dart';
 
-const List<String> renderScopePrefixes = ['local', 'state', 'session', 'route', 'data', 'event'];
+/// `param` leads to a value only in the content of a definition, which an instance gets with its
+/// arguments in place (ADR-0029).
+const List<String> renderScopePrefixes = ['local', 'state', 'session', 'route', 'data', 'event', 'param'];
 
-final RegExp bindPrefixPattern = RegExp(r'^(local|state|session|route|data|event)(\..+)?$');
+final RegExp bindPrefixPattern = RegExp(r'^(local|state|session|route|data|event|param)(\..+)?$');
 
 bool isBindPath(String path) {
   return bindPrefixPattern.hasMatch(path);
