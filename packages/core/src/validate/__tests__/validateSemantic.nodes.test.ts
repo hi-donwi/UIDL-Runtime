@@ -3,7 +3,7 @@ import { validateUidlSemantic, type SemanticValidationOptions } from "../validat
 
 const column = (id: string, more: object = {}) => ({ id, type: "Column", ...more });
 
-function issuesOf(root: object, more: object = {}, options?: SemanticValidationOptions) {
+function issuesOf(root: unknown, more: object = {}, options?: SemanticValidationOptions) {
   const document = { version: "1.0", id: "nodes", name: "Nodes", root, ...more };
   return validateUidlSemantic(document as never, options).issues;
 }
@@ -49,5 +49,28 @@ describe("validateUidlSemantic · a node that is not an object", () => {
 
     expect(issuesOf(page, {}, { maxDepth: 1 }).filter(({ code }) => code === "TREE_DEPTH_EXCEEDED")).toHaveLength(3);
     expect(issuesOf(page, {}, { maxNodeCount: 2 }).map(({ code }) => code)).toEqual(["INVALID_NODE", "NODE_COUNT_EXCEEDED"]);
+  });
+
+  it.each([
+    [null, "null"],
+    [undefined, "undefined"],
+    ["text", "string"],
+    [[], "a list"],
+  ])("is reported as the root, and as a definition: %j", (node, received) => {
+    const invalid = (path: string) => ({ code: "INVALID_NODE", message: `Node at ${path} must be an object, received ${received}`, path });
+
+    expect(issuesOf(node)).toEqual([invalid("root")]);
+    expect(issuesOf(column("page"), { definitions: { card: node, other: column("other") } })).toEqual([invalid("definitions.card")]);
+  });
+
+  it("is reported for a document without a root, whose definitions are still checked", () => {
+    const document = { version: "1.0", id: "nodes", name: "Nodes", definitions: { card: { type: "Column" } } };
+    const { valid, issues } = validateUidlSemantic(document as never);
+
+    expect(valid).toBe(false);
+    expect(issues.map(({ code, path }) => [code, path])).toEqual([
+      ["INVALID_NODE", "root"],
+      ["EMPTY_NODE_ID", "definitions.card"],
+    ]);
   });
 });

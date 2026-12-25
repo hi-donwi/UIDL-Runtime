@@ -30,6 +30,8 @@ All notable changes to this project are documented here. The format follows
 - An `api` action whose `url` is not a string is refused. It asked for the text the value turns into.
 - `validateUidlSemantic` reports a child that is `null`, or anything else that is not an object, as `INVALID_NODE`. It
   threw a `TypeError` for `null`, and said of a number or a text that its id is missing.
+- `validateUidlSemantic` reports a `root` or a definition that is not an object as `INVALID_NODE`, and a document without
+  a `root`. It called such a document valid.
 
 ## [0.4.2] - 2026-12-24
 

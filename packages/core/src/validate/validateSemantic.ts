@@ -762,21 +762,17 @@ export function validateUidlSemantic(
   }
 
   function walkDocument() {
-    if (doc.root && typeof doc.root === "object") {
-      walkNode(doc.root, 1, "root");
-    }
+    walkNode(doc.root, 1, "root");
 
     // Definitions are templates of nodes that the tree reuses.
     if (doc.definitions && typeof doc.definitions === "object") {
       for (const [defKey, defNode] of Object.entries(doc.definitions)) {
-        if (defNode && typeof defNode === "object") {
-          const definitionPath = `definitions.${defKey}`;
-          component = components.get(defKey);
-          walkNode(defNode, 1, definitionPath);
-          if (component) checkVariants(component, defNode, definitionPath);
-          component = undefined;
-          checkDefaultActions(components.get(defKey)?.params ?? new Map(), defNode, definitionPath);
-        }
+        const definitionPath = `definitions.${defKey}`;
+        component = components.get(defKey);
+        walkNode(defNode, 1, definitionPath);
+        if (component) checkVariants(component, defNode, definitionPath);
+        component = undefined;
+        checkDefaultActions(components.get(defKey)?.params ?? new Map(), defNode, definitionPath);
       }
     }
   }
