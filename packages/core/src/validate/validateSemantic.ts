@@ -3,7 +3,7 @@ import { checkExpression } from "../expr/checkExpression";
 import { DEFAULT_WIDGET_TYPES } from "../registry/defaultWidgetTypes";
 import { actionWithArguments, isResolvable, paramPathOf, readsParamsInField, type Arguments } from "../renderer/componentParams";
 import { refusedPropReason, type PropOrigin, type PropReceiver } from "../renderer/documentProps";
-import { DEFAULT_MAX_RENDERED_NODE_COUNT, countRenderedNodes } from "../renderer/renderedNodes";
+import { DEFAULT_MAX_RENDERED_NODE_COUNT, countRenderedNodes, takesActions } from "../renderer/renderedNodes";
 import { CopiedActionsLimitError } from "../renderer/copyBudget";
 import { RENDER_SCOPE_PREFIXES, isBindPath, isParamPath } from "../state/bindings";
 import { findPrototypeKey } from "../state/createDocumentState";
@@ -777,8 +777,13 @@ export function validateUidlSemantic(
   const { tooDeep } = checkNested(walkDocument);
   if (tooDeep !== undefined) issues.push({ code: "TREE_DEPTH_EXCEEDED", message: tooDeep });
 
+  // The instances are made as rendering makes them, for the state the document starts with.
+  const input = { definitions, data: doc.dataSources, state: doc.state, makesInstances: takesActions(definitions) };
   try {
-    if (countRenderedNodes(doc.root, { definitions, data: doc.dataSources, state: doc.state }, maxRenderedNodes) > maxRenderedNodes) {
+    const counted = checkNested(() => countRenderedNodes(doc.root, input, maxRenderedNodes));
+    if (counted.tooDeep !== undefined) {
+      if (tooDeep === undefined) issues.push({ code: "TREE_DEPTH_EXCEEDED", message: counted.tooDeep });
+    } else if (counted.result > maxRenderedNodes) {
       issues.push({
         code: "NODE_COUNT_EXCEEDED",
         message: `The document renders more nodes than the maximum allowed limit of ${maxRenderedNodes} (maxRenderedNodeCount)`,
@@ -786,7 +791,6 @@ export function validateUidlSemantic(
       });
     }
   } catch (error) {
-    // Counting makes the instances of some documents, and stops where rendering them would.
     if (!(error instanceof CopiedActionsLimitError)) throw error;
     issues.push({ code: "COMPONENT_ACTIONS_EXCEEDED", message: error.message, path: "root" });
   }

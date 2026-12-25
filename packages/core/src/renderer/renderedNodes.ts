@@ -29,6 +29,11 @@ export interface RenderedNodesInput {
   /** What the arguments of components read besides the data. Only a document that repeats over one needs it. */
   state?: Record<string, unknown>;
   session?: Record<string, unknown>;
+  /**
+   * Makes every instance with its arguments, also where the count does not depend on them, and so
+   * finds the document whose components are given too many actions before it renders.
+   */
+  makesInstances?: boolean;
 }
 
 /** Throws a `RenderedNodeLimitError` for a tree that renders more than `limit` nodes. */
@@ -64,6 +69,16 @@ export function repeatsOverParam(definitions: Record<string, unknown> | undefine
   return false;
 }
 
+/** Whether a definition takes actions, which the components of the document can then hand on. */
+export function takesActions(definitions: Record<string, unknown> | undefined): boolean {
+  return Object.values(definitions ?? {}).some(
+    (definition) =>
+      isObject(definition) &&
+      isObject(definition.params) &&
+      Object.values(definition.params).some((param) => isObject(param) && param.type === "action"),
+  );
+}
+
 /**
  * How many nodes `root` renders once every instance is expanded and every `repeat` has its items.
  * It stops above `limit` and returns the count so far, so its cost is bounded by the limit and
@@ -73,13 +88,13 @@ export function repeatsOverParam(definitions: Record<string, unknown> | undefine
  * answer does not change with the state. It reads a document that has not been validated.
  *
  * The rows of a repeat hold the same nodes, so they are counted at once. Only in a document that
- * repeats over a parameter they can differ, and are counted one by one. That makes the instances,
- * so it throws a `CopiedActionsLimitError` where rendering them would.
+ * repeats over a parameter they can differ, and are counted one by one, as they are for
+ * `makesInstances`. That makes the instances, so it throws a `CopiedActionsLimitError` where rendering them would.
  */
-export function countRenderedNodes(root: unknown, { definitions, data, state, session }: RenderedNodesInput, limit: number): number {
+export function countRenderedNodes(root: unknown, { definitions, data, state, session, makesInstances = false }: RenderedNodesInput, limit: number): number {
   let count = 0;
   const waiting: Waiting[] = [{ node: root, times: 1, stack: OUTSIDE_DEFINITIONS, local: undefined }];
-  const rowsDiffer = repeatsOverParam(definitions);
+  const rowsDiffer = makesInstances || repeatsOverParam(definitions);
   const budget = new CopyBudget();
 
   while (count <= limit) {

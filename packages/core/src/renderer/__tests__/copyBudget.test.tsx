@@ -8,7 +8,6 @@ import { validateUidlSemantic } from "../../validate/validateSemantic";
 import type { UIDLDefinition, UIDLDocument, UIDLNode } from "../../types";
 
 const GIVEN = { $bind: "param.x" };
-const GIVEN_ROWS = { $bind: "param.rows" } as never;
 const WRITE = { setState: { path: "n", value: 1 } };
 const params: UIDLDefinition["params"] = { x: { type: "action" } };
 
@@ -119,15 +118,73 @@ describe("UIDocumentRenderer · the actions of one pass", () => {
 });
 
 describe("validateUidlSemantic · the actions that components are given", () => {
-  it("reports too many of them where it makes the instances to count the nodes", () => {
-    const document = passingOn(60, [GIVEN, GIVEN]);
-    document.definitions!.rows = {
-      id: "rows",
-      type: "Column",
-      params: { rows: { type: "array" } },
-      children: [{ id: "row", type: "Column", repeat: { dataSource: GIVEN_ROWS } }],
-    };
+  const codesOf = (document: UIDLDocument) => validateUidlSemantic(document).issues.map((issue) => issue.code);
+  const written = (id: string, x: unknown, more: Partial<UIDLNode> = {}): UIDLNode => ({ id, type: "Button", componentId: "button", args: { x }, ...more });
+  const nested = (depth: number) => {
+    let value: unknown = 0;
+    for (let level = 0; level < depth; level++) value = [value];
+    return { setState: { path: "n", value } };
+  };
 
-    expect(validateUidlSemantic(document).issues.map((issue) => issue.code)).toContain("COMPONENT_ACTIONS_EXCEEDED");
+  it.each([
+    ["that double with every component", passingOn(4, [GIVEN, GIVEN]), passingOn(60, [GIVEN, GIVEN])],
+    ["of many instances", documentOf([1, 2, 3, 4].map((n) => written(`b${n}`, large(100_000))), { button }), documentOf([1, 2, 3, 4, 5].map((n) => written(`b${n}`, large(100_000))), { button })],
+    [
+      "of a repeated instance",
+      documentOf([written("b", large(10_000), { repeat: { dataSource: Array.from({ length: 30 }, () => 0) } })], { button }),
+      documentOf([written("b", large(10_000), { repeat: { dataSource: Array.from({ length: 60 }, () => 0) } })], { button }),
+    ],
+    ["that are nested too deep", documentOf([written("b", nested(500))], { button }), documentOf([written("b", nested(600))], { button })],
+  ])("reports those %s, as rendering refuses them", (_name, allowed, refused) => {
+    expect(codesOf(allowed)).toEqual([]);
+    expect(() => renderUIDocument(allowed)).not.toThrow();
+    expect(codesOf(refused)).toEqual(["COMPONENT_ACTIONS_EXCEEDED"]);
+    expect(() => renderUIDocument(refused)).toThrow("The actions that components are given");
+  });
+
+  it("reports those that a variant gives for the state the document starts with", () => {
+    const wrapper: UIDLDefinition = {
+      id: "wrapper",
+      type: "Column",
+      params: { size: { type: "string", enum: ["small", "large"] } },
+      variants: { size: { large: { inner: { args: { x: large(600_000) } } } } },
+      children: [written("inner", WRITE)],
+    };
+    const document = (size: string) =>
+      documentOf([{ id: "w", type: "Column", componentId: "wrapper", args: { size: { $bind: "state.size" } } }], { wrapper, button }, { state: { size } });
+
+    expect(codesOf(document("small"))).toEqual([]);
+    expect(codesOf(document("large"))).toEqual(["COMPONENT_ACTIONS_EXCEEDED"]);
+  });
+
+  it("still reports too many nodes", () => {
+    const rows = { dataSource: Array.from({ length: 400 }, () => 0) };
+    const document = documentOf([{ id: "outer", type: "Column", repeat: rows, children: [{ id: "inner", type: "Column", repeat: rows, children: [written("b", WRITE)] }] }], { button });
+
+    expect(codesOf(document)).toEqual(["NODE_COUNT_EXCEEDED"]);
+  });
+
+  it("answers for a component that is nested deeper than the call stack", () => {
+    let content: UIDLNode = { id: "leaf", type: "Column" };
+    for (let depth = 0; depth < 50_000; depth++) content = { id: `n${depth}`, type: "Column", children: [content] };
+    const document = documentOf([written("b", WRITE)], { button: { ...button, children: [content] } });
+
+    const messages = validateUidlSemantic(document).issues.map((issue) => issue.message);
+    expect(messages.filter((message) => message.includes("too deeply to be checked"))).toHaveLength(1);
+  });
+
+  it.each<[string, unknown, unknown]>([
+    ["a path that is no text", { x: { $bind: 5 }, y: { $bind: null } }, {}],
+    ["an expression of no known form", { x: WRITE, y: { $expr: null } }, {}],
+    ["an operator that is not known", { x: WRITE, y: { $expr: { op: 7, args: 3 } } }, {}],
+    ["an aggregate over nothing", { x: WRITE, y: { $expr: { agg: "sum", over: 4 } } }, {}],
+    ["arguments that are a list", [1], { children: [], props: [], events: 4, slots: { a: 1 } }],
+    ["variants that are no record", { x: WRITE, y: true }, { variants: { y: { true: { button: { props: 3, args: "a", style: null } } } } }],
+    ["content that is wrong all over", { x: WRITE, y: "a" }, { repeat: { dataSource: { $bind: "param.y.z" } }, visibility: { condition: { agg: "sum", over: "param.y" } } }],
+  ])("answers for a document with %s", (_name, args, content) => {
+    const broken = { ...button, params: { ...params, y: { type: "string" } }, ...(content as object) } as UIDLDefinition;
+    const document = documentOf([{ id: "b", type: "Button", componentId: "button", args: args as never }], { button: broken });
+
+    expect(() => validateUidlSemantic(document)).not.toThrow();
   });
 });

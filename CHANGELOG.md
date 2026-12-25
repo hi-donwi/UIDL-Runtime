@@ -16,8 +16,8 @@ All notable changes to this project are documented here. The format follows
   theme variant, for a boolean parameter or one with an `enum`.
 - A document whose components are given actions of more than 1,000,000 JSON values in one pass, or nested deeper than
   512 levels, fails as a whole with the code `RENDER`. A component can hand on twice what it was given, so a small
-  document could describe millions of actions. `validateUidlSemantic` reports it as `COMPONENT_ACTIONS_EXCEEDED` in a
-  document that repeats a node over a parameter; it does not make the instances of any other document.
+  document could describe millions of actions. `validateUidlSemantic` reports it as
+  `COMPONENT_ACTIONS_EXCEEDED`, for the state and the lists the document holds.
 - `validateUidlSemantic` reports a parameter that is not declared (`UNKNOWN_PARAM`), one that is declared or read
   wrongly (`INVALID_PARAM`), an argument that is missing or of the wrong type (`INVALID_ARGUMENT`), and a variant for a
   choice or a node that does not exist (`INVALID_VARIANT`).
