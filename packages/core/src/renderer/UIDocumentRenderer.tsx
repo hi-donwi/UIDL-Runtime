@@ -10,7 +10,7 @@ import {
   withRuntimeMessages,
 } from "./renderDocument";
 import { DocumentTree, type LiveDocument } from "./DocumentNode";
-import { assertRenderedNodeCount } from "./renderedNodes";
+import { assertRenderedNodeCount, repeatsOverParam } from "./renderedNodes";
 import {
   useDocumentRuntime,
   useDocumentStateStore,
@@ -221,10 +221,19 @@ function MountedDocument({
     [document, theme, effectiveDataSources, storeState, dataOf],
   );
 
-  // Before any node renders, and again when the rows of a repeated node may have changed.
+  // Before any node renders, and again when the rows of a repeated node may have changed. Those
+  // of a parameter can come from the state.
+  const rowsFromArguments = useMemo(() => repeatsOverParam(document.definitions), [document.definitions]);
+  const countedState = rowsFromArguments ? view.stateSnapshot : undefined;
+  const countedSession = rowsFromArguments ? session : undefined;
   useMemo(
-    () => assertRenderedNodeCount(document.root, { definitions: document.definitions, data: view.data }, maxRenderedNodeCount),
-    [document.root, document.definitions, view.data, maxRenderedNodeCount],
+    () =>
+      assertRenderedNodeCount(
+        document.root,
+        { definitions: document.definitions, data: view.data, state: countedState, session: countedSession },
+        maxRenderedNodeCount,
+      ),
+    [document.root, document.definitions, view.data, countedState, countedSession, maxRenderedNodeCount],
   );
 
   const [dialog, setDialog] = useState<DialogRequest | null>(null);

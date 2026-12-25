@@ -1,14 +1,16 @@
 import { findRefusedStatePaths, isStateWritingActionKind } from "../actions/statePaths";
 import { checkExpression } from "../expr/checkExpression";
 import { DEFAULT_WIDGET_TYPES } from "../registry/defaultWidgetTypes";
+import { actionWithArguments, isResolvable, paramPathOf, readsParamsInField, type Arguments } from "../renderer/componentParams";
 import { refusedPropReason, type PropOrigin, type PropReceiver } from "../renderer/documentProps";
 import { DEFAULT_MAX_RENDERED_NODE_COUNT, countRenderedNodes } from "../renderer/renderedNodes";
-import { RENDER_SCOPE_PREFIXES, isBindPath } from "../state/bindings";
+import { RENDER_SCOPE_PREFIXES, isBindPath, isParamPath } from "../state/bindings";
 import { findPrototypeKey } from "../state/createDocumentState";
 import { ActionSchema } from "../schemas/actions";
 import { hasOwn } from "../utils/hasOwn";
+import { argumentMismatch, readParams, sampleArguments, variantChoices, type DeclaredParams } from "./componentRules";
 import { checkNested } from "./nesting";
-import type { UIDLDocument, UIDLNode } from "../types";
+import type { UIDLDefinition, UIDLDocument, UIDLNode } from "../types";
 
 export interface SemanticIssue {
   code:
@@ -25,7 +27,11 @@ export interface SemanticIssue {
     | "HELD_BACK_PROP"
     | "UNKNOWN_ACTION_TYPE"
     | "INVALID_ACTION"
-    | "UNKNOWN_COMPONENT_TYPE";
+    | "UNKNOWN_COMPONENT_TYPE"
+    | "UNKNOWN_PARAM"
+    | "INVALID_PARAM"
+    | "INVALID_ARGUMENT"
+    | "INVALID_VARIANT";
   message: string;
   path?: string;
   nodeId?: string;
@@ -81,8 +87,6 @@ const BUILT_IN_WIDGET_TYPES = new Set(DEFAULT_WIDGET_TYPES.filter((type) => !HOS
 /** The types the renderer finds a component for when the host has added none to the registry. */
 const DEFAULT_KNOWN_TYPES = new Set([...DEFAULT_WIDGET_TYPES, ...HOST_RENDERED_TYPES]);
 
-const ACTION_SCOPE_PREFIXES = [...RENDER_SCOPE_PREFIXES, "event"];
-
 /** What is wrong with `__proto__`, `constructor` and `prototype` as a segment of a path. */
 const ADDRESSES_A_PROTOTYPE = "which addresses an object's prototype, not a value in the model";
 
@@ -101,7 +105,20 @@ interface Place {
   nodeId: string;
   /** An action reads the value, so a `$bind` in it may name the event that started the action. */
   inAction: boolean;
+  /** An instance replaces a parameter that is read here. */
+  readsParams: boolean;
 }
+
+/** A definition of the document, with the parameters it declares. */
+interface Component {
+  name: string;
+  params: DeclaredParams;
+  /** What stands in for the parameters while the actions of the component are checked. */
+  samples: Arguments;
+}
+
+/** The keys of what a choice of a variant changes on a node. */
+const PATCH_KEYS = new Set(["props", "style", "args", "visibility", "themeRef"]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -140,6 +157,20 @@ export function validateUidlSemantic(
   const definitions: Record<string, unknown> = isRecord(doc.definitions) ? doc.definitions : {};
   const definitionRoots = new Set<unknown>(Object.values(definitions));
 
+  /** Every definition, with the parameters it declares as the rules ask. The others are reported. */
+  const components = new Map<string, Component>();
+  for (const [name, definition] of Object.entries(definitions)) {
+    if (!isRecord(definition)) continue;
+    const { declared, problems } = readParams(definition.params);
+    components.set(name, { name, params: declared, samples: sampleArguments(declared) });
+    for (const { at, message } of problems) {
+      issues.push({ code: "INVALID_PARAM", message: `${message} (component "${name}")`, path: `definitions.${name}.params${at}` });
+    }
+  }
+
+  /** The definition whose content is being checked: what is written there reads its parameters. */
+  let component: Component | undefined;
+
   const declaredDataSources = new Set<string>(
     doc.dataSources ? Object.keys(doc.dataSources) : []
   );
@@ -160,7 +191,8 @@ export function validateUidlSemantic(
   let totalNodeCount = 0;
   let observedMaxDepth = 0;
 
-  function reportScope(bindingPath: string, issuePath: string, place: Place, scopes: readonly string[]) {
+  function reportScope(bindingPath: string, issuePath: string, place: Place, canReadEvent: boolean) {
+    const scopes = [...RENDER_SCOPE_PREFIXES, ...(component && place.readsParams ? ["param"] : []), ...(canReadEvent ? ["event"] : [])];
     issues.push({
       code: "INVALID_BINDING_SCOPE",
       message: `Binding path "${bindingPath}" must start with a valid scope (${scopes.join(", ")})`,
@@ -179,6 +211,33 @@ export function validateUidlSemantic(
     });
   }
 
+  function report(code: SemanticIssue["code"], message: string, path: string, nodeId?: string) {
+    issues.push({ code, message, path, nodeId });
+  }
+
+  /** Checks a read of `param.<name>` in the content of `inside`. `holds` is what is read there: a value or actions. */
+  function checkParamRead(bindingPath: string, holds: "value" | "actions", issuePath: string, place: Place, inside: Component) {
+    const name = bindingPath.split(".")[1]!;
+    const param = inside.params.get(name);
+    const segment = findPrototypeKey(bindingPath);
+    if (segment !== undefined) {
+      reportReservedSegment(bindingPath, segment, issuePath, place);
+    } else if (!param) {
+      report("UNKNOWN_PARAM", `Component "${inside.name}" declares no parameter "${name}"`, issuePath, place.nodeId);
+    } else if (holds === "actions" && (param.type !== "action" || bindingPath !== `param.${name}`)) {
+      report("INVALID_PARAM", `"${bindingPath}" stands where an action is, and only a parameter of the type action holds one`, issuePath, place.nodeId);
+    } else if (holds === "value" && param.type === "action") {
+      report("INVALID_PARAM", `Parameter "${name}" holds actions, and is read only where an action is`, issuePath, place.nodeId);
+    } else if (holds === "value" && !place.readsParams) {
+      report(
+        "INVALID_PARAM",
+        `"${bindingPath}" is not read here. A parameter is read as a whole prop or argument, in an expression, as a field of an action and as the rows of a repeat; for a style, declare a variant`,
+        issuePath,
+        place.nodeId,
+      );
+    }
+  }
+
   function checkBindTarget(bindTarget: unknown, bindPath: string, place: Place) {
     if (typeof bindTarget !== "string" || bindTarget.trim() === "") {
       issues.push({
@@ -191,9 +250,13 @@ export function validateUidlSemantic(
     }
 
     const trimmed = bindTarget.trim();
+    if (component && isParamPath(trimmed)) {
+      checkParamRead(trimmed, "value", bindPath, place, component);
+      return;
+    }
     const hasValidActionPrefix = place.inAction && /^(event)(\..+)?$/.test(trimmed);
     if (!isBindPath(trimmed) && !hasValidActionPrefix) {
-      reportScope(trimmed, bindPath, place, place.inAction ? ACTION_SCOPE_PREFIXES : RENDER_SCOPE_PREFIXES);
+      reportScope(trimmed, bindPath, place, place.inAction);
       return;
     }
 
@@ -249,9 +312,11 @@ export function validateUidlSemantic(
   function checkExpressionAt(expr: unknown, exprPath: string, place: Place) {
     for (const problem of checkExpression(expr)) {
       const issuePath = `${exprPath}${problem.at}`;
-      if (problem.kind === "scope") {
+      if (problem.kind === "scope" && component && isParamPath(problem.bindingPath)) {
+        checkParamRead(problem.bindingPath, "value", issuePath, place, component);
+      } else if (problem.kind === "scope") {
         // A `path` is resolved against the render scope, in an action too.
-        reportScope(problem.bindingPath, issuePath, place, RENDER_SCOPE_PREFIXES);
+        reportScope(problem.bindingPath, issuePath, place, false);
       } else if (problem.kind === "reserved") {
         reportReservedSegment(problem.bindingPath, problem.segment, issuePath, place);
       } else {
@@ -272,11 +337,17 @@ export function validateUidlSemantic(
       checkBindings(action, actionPath, place);
       return;
     }
+    const paramPath = component && paramPathOf(action);
+    if (component && paramPath !== undefined) {
+      checkParamRead(paramPath, "actions", actionPath, place, component);
+      return;
+    }
+    const running = component ? (actionWithArguments(action, component.samples) as Record<string, unknown>) : action;
 
     walkEntries(action, actionPath, place, (kind, config, configPath) => {
       if (isStateWritingActionKind(kind) && isRecord(config)) {
         // What `ActionInterpreter` refuses with `INVALID_STATE` when the action runs.
-        for (const refused of findRefusedStatePaths(kind, config)) {
+        for (const refused of findRefusedStatePaths(kind, running[kind] as object)) {
           issues.push({
             code: "INVALID_STATE_PATH",
             message: refused.reason,
@@ -290,11 +361,11 @@ export function validateUidlSemantic(
 
       if (kind === "sequence" && Array.isArray(config)) {
         config.forEach((step, index) => checkAction(step, `${configPath}[${index}]`, place));
-      } else if (followUps && isRecord(config)) {
-        walkEntries(config, configPath, place, (key, entry, entryPath) => {
-          if (followUps.includes(key)) checkAction(entry, entryPath, place);
+      } else if (isRecord(config)) {
+        walkEntries(config, configPath, { ...place, readsParams: false }, (key, entry, entryPath) => {
+          if (followUps?.includes(key)) checkAction(entry, entryPath, place);
           else if (kind === "if" && key === "condition") checkExpressionAt(entry, entryPath, place);
-          else checkBindings(entry, entryPath, place);
+          else checkBindings(entry, entryPath, { ...place, readsParams: readsParamsInField(kind, entry) });
         });
       } else {
         checkBindings(config, configPath, place);
@@ -353,7 +424,7 @@ export function validateUidlSemantic(
       if (node.type === "DataTable" && name === "rowActions" && Array.isArray(value)) {
         value.forEach((rowAction, index) => checkRowAction(rowAction, `${valuePath}[${index}]`, place));
       } else {
-        checkBindings(value, valuePath, place);
+        checkBindings(value, valuePath, { ...place, readsParams: isResolvable(value) });
       }
     });
   }
@@ -370,6 +441,161 @@ export function validateUidlSemantic(
     });
   }
 
+  /**
+   * Checks what an instance gives to its component: that each argument is one the component
+   * declares, that a written one has the type of the parameter, and that none it needs is missing.
+   * With `isPatch` the arguments are what a variant adds to those of the instance.
+   */
+  function checkArguments(node: UIDLNode, argsPath: string, nodePath: string, isPatch: boolean) {
+    const args = isRecord(node.args) ? node.args : {};
+    const isInstance = Boolean(node.componentId) && !definitionRoots.has(node);
+    if (!isInstance) {
+      if (node.args !== undefined) report("INVALID_ARGUMENT", `Node "${node.id}" gives arguments and is no instance of a component`, argsPath, node.id);
+      return;
+    }
+    const target = components.get(node.componentId!);
+    if (!target) return;
+
+    for (const [name, value] of Object.entries(args)) {
+      const argPath = `${argsPath}.${name}`;
+      const param = target.params.get(name);
+      if (!param) {
+        report("UNKNOWN_PARAM", `Component "${target.name}" declares no parameter "${name}"`, argPath, node.id);
+      } else if (param.type === "action" && component && paramPathOf(value) !== undefined) {
+        checkParamRead(paramPathOf(value)!, "actions", argPath, { nodeId: node.id, inAction: true, readsParams: true }, component);
+      } else if (isResolvable(value) && param.type !== "action") {
+        checkBindings(value, argPath, { nodeId: node.id, inAction: false, readsParams: true });
+      } else if (value !== null && value !== undefined) {
+        const mismatch = isResolvable(value) ? "must hold actions that the document writes" : argumentMismatch(param, value);
+        if (mismatch !== undefined) {
+          report("INVALID_ARGUMENT", `Argument "${name}" for component "${target.name}" ${mismatch}`, argPath, node.id);
+        } else if (param.type === "action") {
+          checkActions(value, argPath, node.id);
+        } else {
+          // It stands where the component reads it, which can be in an action.
+          checkBindings(value, argPath, { nodeId: node.id, inAction: true, readsParams: false });
+        }
+      }
+    }
+
+    if (isPatch) return;
+    for (const [name, param] of target.params) {
+      if (!param.required || param.hasDefault) continue;
+      const given = hasOwn(args, name) ? args[name] : undefined;
+      if (given === undefined || given === null) {
+        report("INVALID_ARGUMENT", `Node "${node.id}" gives no argument for "${name}", which component "${target.name}" requires`, nodePath, node.id);
+      }
+    }
+  }
+
+  /**
+   * Checks the variants of a definition: that each is for a parameter with choices, and changes
+   * nodes of the definition. What it changes on a node is checked as that node is.
+   */
+  function checkVariants(inside: Component, definition: UIDLDefinition, definitionPath: string) {
+    if (definition.variants === undefined) return;
+    const variantsPath = `${definitionPath}.variants`;
+    if (!isRecord(definition.variants)) {
+      report("INVALID_VARIANT", `The variants of component "${inside.name}" must be an object`, variantsPath);
+      return;
+    }
+
+    const nodes = new Map<string, UIDLNode>();
+    const collect = (node: UIDLNode) => {
+      if (!isRecord(node)) return;
+      nodes.set(node.id, node);
+      for (const below of [node.children, ...Object.values(isRecord(node.slots) ? node.slots : {})]) {
+        if (Array.isArray(below)) below.forEach(collect);
+      }
+    };
+    collect(definition);
+
+    for (const [name, choices] of Object.entries(definition.variants)) {
+      const param = inside.params.get(name);
+      const known = param && variantChoices(param);
+      if (!known || !isRecord(choices)) {
+        const message = known
+          ? `The variants for "${name}" must be an object with an entry for each choice`
+          : `Component "${inside.name}" has variants for "${name}", which is not a boolean parameter or one with an "enum"`;
+        report("INVALID_VARIANT", message, `${variantsPath}.${name}`);
+        continue;
+      }
+      for (const [choice, changes] of Object.entries(choices)) {
+        const choicePath = `${variantsPath}.${name}.${choice}`;
+        if (!known.includes(choice)) {
+          report("INVALID_VARIANT", `Parameter "${name}" is never "${choice}". It is one of ${known.join(", ")}`, choicePath);
+        } else if (!isRecord(changes)) {
+          report("INVALID_VARIANT", `What "${choice}" changes must be an object with the ids of nodes`, choicePath);
+        } else {
+          for (const [nodeId, patch] of Object.entries(changes)) checkPatch(nodes.get(nodeId), nodeId, patch, `${choicePath}.${nodeId}`);
+        }
+      }
+    }
+  }
+
+  function checkPatch(node: UIDLNode | undefined, nodeId: string, patch: unknown, patchPath: string) {
+    if (!node) {
+      report("INVALID_VARIANT", `The component has no node "${nodeId}"`, patchPath);
+      return;
+    }
+    const unknownKey = isRecord(patch) ? Object.keys(patch).find((key) => !PATCH_KEYS.has(key)) : undefined;
+    if (!isRecord(patch) || unknownKey !== undefined) {
+      const found = unknownKey === undefined ? "" : `, and not ${JSON.stringify(unknownKey)}`;
+      report("INVALID_VARIANT", `A variant changes ${[...PATCH_KEYS].join(", ")} of a node${found}`, patchPath, nodeId);
+      return;
+    }
+    const isRoot = definitionRoots.has(node);
+    const changed = { ...patch, id: node.id, type: node.type, componentId: isRoot ? undefined : node.componentId } as UIDLNode;
+    checkValues(changed, patchPath, true);
+  }
+
+  /** The default of a parameter that holds actions runs as those of an instance do. It is written outside the content, so it reads no parameter. */
+  function checkDefaultActions(params: DeclaredParams, definition: UIDLDefinition, definitionPath: string) {
+    for (const [name, param] of params) {
+      const standIn = param.type === "action" && param.hasDefault ? definition.params![name]!.default : undefined;
+      if (standIn !== undefined && !isResolvable(standIn)) checkActions(standIn, `${definitionPath}.params.${name}.default`, definition.id);
+    }
+  }
+
+  function checkRepeat(node: UIDLNode, nodePath: string) {
+    const source = isRecord(node.repeat) ? node.repeat.dataSource : undefined;
+    if (!isRecord(source)) return;
+    const sourcePath = `${nodePath}.repeat.dataSource`;
+    const path = component && paramPathOf(source);
+    if (component && path !== undefined) {
+      checkParamRead(path, "value", sourcePath, { nodeId: node.id, inAction: false, readsParams: true }, component);
+    } else {
+      report("MALFORMED_BINDING", "A repeat takes a list, the name of a data source, or a parameter of the component it is in", sourcePath, node.id);
+    }
+  }
+
+  /** Checks the values of a node: its props, arguments, style, bindings and the condition it is shown on. */
+  function checkValues(node: UIDLNode, nodePath: string, isPatch = false) {
+    const place: Place = { nodeId: node.id, inAction: false, readsParams: false };
+    if (node.props) {
+      checkProps(node, `${nodePath}.props`, place);
+    }
+    checkArguments(node, `${nodePath}.args`, nodePath, isPatch);
+    if (node.style) {
+      checkBindings(node.style, `${nodePath}.style`, place);
+    }
+    if (node.bindings) {
+      checkBindings(node.bindings, `${nodePath}.bindings`, place);
+    }
+    if (isRecord(node.visibility) && hasOwn(node.visibility, "condition")) {
+      checkExpressionAt(node.visibility.condition, `${nodePath}.visibility.condition`, { ...place, readsParams: true });
+    }
+  }
+
+  /** Checks one action or a list of them, as an event holds them. */
+  function checkActions(actions: unknown, actionsPath: string, nodeId: string) {
+    if (Array.isArray(actions)) {
+      actions.forEach((action, index) => validateAction(action, `${actionsPath}[${index}]`, nodeId));
+    } else if (actions && typeof actions === "object") {
+      validateAction(actions, actionsPath, nodeId);
+    }
+  }
+
   function validateAction(action: unknown, actionPath: string, nodeId: string) {
     if (!action || typeof action !== "object") {
       issues.push({
@@ -381,8 +607,9 @@ export function validateUidlSemantic(
       return;
     }
 
-    const parsed = ActionSchema.safeParse(action);
-    if (!parsed.success) {
+    const isParam = component !== undefined && paramPathOf(action) !== undefined;
+    const parsed = ActionSchema.safeParse(component ? actionWithArguments(action, component.samples) : action);
+    if (!isParam && !parsed.success) {
       issues.push({
         code: "UNKNOWN_ACTION_TYPE",
         message: `Invalid or unknown action at ${actionPath}: ${parsed.error.issues.map((i) => i.message).join("; ")}`,
@@ -391,19 +618,12 @@ export function validateUidlSemantic(
       });
     }
 
-    checkAction(action, actionPath, { nodeId, inAction: true });
+    checkAction(action, actionPath, { nodeId, inAction: true, readsParams: true });
   }
 
   function checkEvents(events: Record<string, unknown>, basePath: string, nodeId: string) {
     for (const [eventName, eventPayload] of Object.entries(events)) {
-      const eventPath = `${basePath}.${eventName}`;
-      if (Array.isArray(eventPayload)) {
-        for (let i = 0; i < eventPayload.length; i++) {
-          validateAction(eventPayload[i], `${eventPath}[${i}]`, nodeId);
-        }
-      } else if (eventPayload && typeof eventPayload === "object") {
-        validateAction(eventPayload, eventPath, nodeId);
-      }
+      checkActions(eventPayload, `${basePath}.${eventName}`, nodeId);
     }
   }
 
@@ -502,20 +722,10 @@ export function validateUidlSemantic(
       }
     }
 
-    // 4. Bindings and expressions in props, style, bindings and the visibility condition
-    const place: Place = { nodeId: node.id, inAction: false };
-    if (node.props) {
-      checkProps(node, `${nodePath}.props`, place);
-    }
-    if (node.style) {
-      checkBindings(node.style, `${nodePath}.style`, place);
-    }
-    if (node.bindings) {
-      checkBindings(node.bindings, `${nodePath}.bindings`, place);
-    }
-    if (isRecord(node.visibility) && hasOwn(node.visibility, "condition")) {
-      checkExpressionAt(node.visibility.condition, `${nodePath}.visibility.condition`, place);
-    }
+    checkRepeat(node, nodePath);
+
+    // 4. Bindings and expressions in props, arguments, style, bindings and the visibility condition
+    checkValues(node, nodePath);
 
     // 5. Events / actions check
     if (node.events) {
@@ -550,7 +760,12 @@ export function validateUidlSemantic(
     if (doc.definitions && typeof doc.definitions === "object") {
       for (const [defKey, defNode] of Object.entries(doc.definitions)) {
         if (defNode && typeof defNode === "object") {
-          walkNode(defNode, 1, `definitions.${defKey}`);
+          const definitionPath = `definitions.${defKey}`;
+          component = components.get(defKey);
+          walkNode(defNode, 1, definitionPath);
+          if (component) checkVariants(component, defNode, definitionPath);
+          component = undefined;
+          checkDefaultActions(components.get(defKey)?.params ?? new Map(), defNode, definitionPath);
         }
       }
     }
@@ -560,7 +775,7 @@ export function validateUidlSemantic(
   const { tooDeep } = checkNested(walkDocument);
   if (tooDeep !== undefined) issues.push({ code: "TREE_DEPTH_EXCEEDED", message: tooDeep });
 
-  if (countRenderedNodes(doc.root, { definitions, data: doc.dataSources }, maxRenderedNodes) > maxRenderedNodes) {
+  if (countRenderedNodes(doc.root, { definitions, data: doc.dataSources, state: doc.state }, maxRenderedNodes) > maxRenderedNodes) {
     issues.push({
       code: "NODE_COUNT_EXCEEDED",
       message: `The document renders more nodes than the maximum allowed limit of ${maxRenderedNodes} (maxRenderedNodeCount)`,

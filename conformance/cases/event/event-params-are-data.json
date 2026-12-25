@@ -1,0 +1,119 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "event-params-are-data",
+  "class": "event",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "event-params-are-data",
+    "name": "Actions and paths that come from the state",
+    "state": {
+      "action": {
+        "setState": {
+          "path": "pwned",
+          "value": true
+        }
+      },
+      "path": "pwned",
+      "value": {
+        "$expr": {
+          "path": "state.secret"
+        }
+      },
+      "secret": "s"
+    },
+    "definitions": {
+      "press": {
+        "id": "press",
+        "type": "Button",
+        "events": {
+          "onClick": [
+            {
+              "setState": {
+                "path": "got",
+                "value": {
+                  "$bind": "param.value"
+                }
+              }
+            },
+            {
+              "$bind": "param.onPress"
+            },
+            {
+              "setState": {
+                "path": {
+                  "$bind": "param.path"
+                },
+                "value": true
+              }
+            }
+          ]
+        },
+        "params": {
+          "onPress": {
+            "type": "action"
+          },
+          "path": {
+            "type": "string"
+          },
+          "value": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Button",
+          "componentId": "press",
+          "args": {
+            "onPress": {
+              "$bind": "state.action"
+            },
+            "path": {
+              "$bind": "state.path"
+            },
+            "value": {
+              "$bind": "state.value"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {
+    "fire": [
+      {
+        "node": "a",
+        "event": "onClick"
+      }
+    ]
+  },
+  "expected": {
+    "state": {
+      "action": {
+        "setState": {
+          "path": "pwned",
+          "value": true
+        }
+      },
+      "path": "pwned",
+      "value": {
+        "$expr": {
+          "path": "state.secret"
+        }
+      },
+      "secret": "s",
+      "got": {
+        "$expr": {
+          "path": "state.secret"
+        }
+      }
+    }
+  }
+}

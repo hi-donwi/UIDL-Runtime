@@ -8,6 +8,8 @@ export interface RenderScope {
   session?: Record<string, unknown>;
   route?: Record<string, unknown>;
   data?: Record<string, unknown>;
+  /** The arguments of a component, while an instance of it is made (see `BindingScope`). */
+  param?: Record<string, unknown>;
   index?: number;
 }
 

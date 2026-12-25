@@ -740,6 +740,7 @@ export class ActionInterpreter {
 
     this.inFlightApiCalls++;
     try {
+      if (typeof config.url !== "string") throw new Error("Invalid API URL: the document must write it as a string");
       let parsedUrl: URL;
       try {
         parsedUrl = new URL(config.url, typeof window !== "undefined" ? window.location.href : undefined);

@@ -19,17 +19,17 @@ The UIDL specification guarantees deterministic, identical behavior across web, 
 | **UI Rendering Engine** | React 18/19 + Tailwind v4 | Jetpack Compose abstraction | Flutter Widget Tree | `RenderedNode` tree, drawn by the host | N/A (JSON emitter) |
 | **Telemetry & Metrics** | `MetricsCollector` (p50/p95) | Microbenchmark harness | Latency and frame timers | `cargo run --release --example scale` | Quarkus Micrometer / OTel |
 | **Conformance Test Runner** | Vitest (`conformance.test.ts`) | JUnit 5 (`ConformanceRunnerTest.kt`) | Flutter Test (`conformance_test.dart`) | Cargo (`tests/conformance.rs`) | JUnit 5 (`ConformanceRunnerTest.java`) |
-| **Conformance Pass Rate** | **129 / 129** | **129 / 129** | **129 / 129** | **129 / 129** | 11 of the 129: the 3 `DOCUMENT_VALIDATION` error cases and the 8 theme cases, beside its compiler tests |
+| **Conformance Pass Rate** | **139 / 139** | **139 / 139** | **139 / 139** | **139 / 139** | 11 of the 139: the 3 `DOCUMENT_VALIDATION` error cases and the 8 theme cases, beside its compiler tests |
 
 Each runtime runner takes every case of `conformance/cases/` whose `status` is `active`, and all
-129 are. Vitest reports 130 tests for `conformance.test.ts`: the 129 cases and one that reports the
+139 are. Vitest reports 140 tests for `conformance.test.ts`: the 139 cases and one that reports the
 size of the corpus. The Java generator's `ConformanceRunnerTest` has 4 tests: one walks the error
 cases that expect `DOCUMENT_VALIDATION`, one the theme cases, and two check its compilers and the
 token references they emit.
 
 Existing `action` cases remain schema-accept. The `action-exec` cases (9) run `setState`.
 
-Action fixtures assert vocabulary/schema accept, not execution. Android and Flutter also run each of them, with an event as input, and compare what the handlers of the host receive and what the state holds (`validate` does nothing on Flutter yet). Render fixtures list the nodes a document shows (`spec/semantics/rendering.md`), and each runner compares ids, types, order and the named props: React from what the components of a recording registry put into the page, on both of its render paths; Flutter from `renderNodes` and from the widgets it builds for them; Android from its `UidlRenderedNode` tree; Rust from its `RenderedNode` tree.
+Action fixtures assert vocabulary/schema accept, not execution. Android and Flutter also run each of them, with an event as input, and compare what the handlers of the host receive and what the state holds (`validate` does nothing on Flutter yet). Render fixtures list the nodes a document shows (`spec/semantics/rendering.md`), and each runner compares ids, types, order and the named props: React from what the components of a recording registry put into the page, on both of its render paths; Flutter from `renderNodes` and from the widgets it builds for them; Android from its `UidlRenderedNode` tree; Rust from its `RenderedNode` tree. Event fixtures fire the events of a shown document one after another and compare the whole state after the last one; each runner calls the handler that a tap calls.
 
 ---
 
@@ -81,7 +81,7 @@ Honest coverage of the 37 React `defaultWidgets` types. Native columns mean the 
 
 ## 2. Conformance Test Suite (Spec v1)
 
-All conformance test cases are stored as declarative JSON fixtures in `conformance/cases/` under 9 canonical domains. Every official runtime must execute these cases without deviation.
+All conformance test cases are stored as declarative JSON fixtures in `conformance/cases/` under 10 canonical domains. Every official runtime must execute these cases without deviation.
 
 ### 2.1 Summary by Domain
 
@@ -93,10 +93,11 @@ All conformance test cases are stored as declarative JSON fixtures in `conforman
 | `action` | 11 | Active | Fixed action vocabulary: `navigate`, `setState`, `api`, `command`, `mutate`, `query`, `download`, `showDialog`, `showSnackbar`, `validate`, `sequence` with conditionals |
 | `action-exec` | 9 | Active | `setState` runs: it writes a value, an object and the result of an expression, at a path with or without its scope, into an item of a list and after the last one, and it refuses a path under `$data`, one with a reserved segment and a scope without a path |
 | `error` | 6 | Active | Fail-closed validation: `UNSUPPORTED_VERSION`, `MALFORMED_VERSION`, `DOCUMENT_VALIDATION` (missing root, missing version, bad node), `UNKNOWN_ACTION` |
-| `render` | 14 | Active | The nodes a document shows, with ids, order and props: bindings, hidden nodes, repeats (nested, without rows, hiding single items), slots, definitions (nested, repeated) and the rows of a data source |
+| `render` | 20 | Active | The nodes a document shows, with ids, order and props: bindings, hidden nodes, repeats (nested, without rows, hiding single items), slots, definitions (nested, repeated), their parameters (defaults, passed on, in expressions and repeats, data that looks like a binding) and variants, and the rows of a data source |
+| `event` | 4 | Active | The state after events of a shown document: parameters in the fields of an action, actions as a parameter, the row and the place an action reads, and data that looks like an action or a path |
 | `data` | 2 | Active | Reactive data source resolution: inline arrays, unstarted query descriptors |
 | `theme` | 8 | Active | Token references against the exported themes in `conformance/themes/`: primitive, semantic and typography values, and `{...}` references as CSS variables |
-| **Total** | **129** | **All Active** | **Every case passes on the TypeScript, Android, Flutter and Rust runtimes** |
+| **Total** | **139** | **All Active** | **Every case passes on the TypeScript, Android, Flutter and Rust runtimes** |
 
 ---
 
@@ -173,6 +174,14 @@ All conformance test cases are stored as declarative JSON fixtures in `conforman
 1. `text-column.json`: Document rendering with layout containers and typography nodes.
 2. `inline-array.json`: Data source with static array payloads passed through without mutation.
 3. `query-descriptor.json`: Data source descriptor with pending status resolving to safe empty state.
+
+4. `render-params*.json`, `render-variants.json`: What an instance gives to its component, and what a choice changes.
+
+#### Event Domain (`conformance/cases/event/`)
+1. `event-params.json`: A component is told which state path it writes, and what.
+2. `event-action-params.json`: Actions of an instance take the place of a parameter, also through a second component.
+3. `event-params-in-rows.json`: An instance in a repeat acts on its own row.
+4. `event-params-are-data.json`: Data from the state never becomes an action, a path or a binding.
 
 #### Theme Domain (`conformance/cases/theme/`)
 1. `theme-cssvar-border-width.json`: The reference `{primitives.border.width-thin}` becomes `var(--border-width-thin)`.

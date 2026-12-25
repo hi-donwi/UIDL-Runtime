@@ -35,9 +35,9 @@
       "additionalProperties": true
     },
     "definitions": {
-      "description": "Reusable node fragments referenced by tree nodes.",
+      "description": "The components of the document. A node becomes an instance of one with `componentId`.",
       "type": "object",
-      "additionalProperties": { "$ref": "node.schema.json" }
+      "additionalProperties": { "$ref": "definition.schema.json" }
     },
     "root": {
       "$ref": "node.schema.json"

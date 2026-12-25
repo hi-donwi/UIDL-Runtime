@@ -1,5 +1,5 @@
 import * as z from "zod";
-import type { UIDLNode, DesignTokens } from "../types";
+import type { UIDLDefinition, UIDLNode, DesignTokens } from "../types";
 import { ThemePresetSchema } from "./theme";
 
 export const ResponsiveValueSchema = z.record(z.string(), z.unknown());
@@ -10,12 +10,13 @@ export const VisibilitySchema = z.object({
 });
 
 export const RepeatSchema = z.object({
-  dataSource: z.union([z.array(z.unknown()), z.string()]).optional(),
+  // The rows, the name of a data source, or the parameter of a component that holds either.
+  dataSource: z.union([z.array(z.unknown()), z.string(), z.object({ $bind: z.string().startsWith("param.") }).strict()]).optional(),
   itemName: z.string().optional(),
   useIndex: z.boolean().optional(),
 });
 
-export const NodeSchema: z.ZodType<UIDLNode> = z.object({
+const nodeShape = {
   id: z.string(),
   type: z.string(),
   name: z.string().optional(),
@@ -33,8 +34,34 @@ export const NodeSchema: z.ZodType<UIDLNode> = z.object({
   repeat: RepeatSchema.optional(),
   ref: z.string().optional(),
   componentId: z.string().optional(),
+  args: z.record(z.string(), z.unknown()).optional(),
   themeRef: z.string().optional(),
   testId: z.string().optional(),
+};
+
+export const NodeSchema: z.ZodType<UIDLNode> = z.object(nodeShape);
+
+export const ComponentParamSchema = z.object({
+  type: z.enum(["string", "number", "boolean", "array", "object", "action"]),
+  description: z.string().optional(),
+  enum: z.array(z.string()).min(1).optional(),
+  default: z.unknown().optional(),
+  required: z.boolean().optional(),
+}).strict();
+
+export const ComponentPatchSchema = z.object({
+  props: z.record(z.string(), z.unknown()).optional(),
+  style: z.record(z.string(), z.unknown()).optional(),
+  args: z.record(z.string(), z.unknown()).optional(),
+  visibility: VisibilitySchema.optional(),
+  themeRef: z.string().optional(),
+}).strict();
+
+export const DefinitionSchema: z.ZodType<UIDLDefinition> = z.object({
+  ...nodeShape,
+  description: z.string().optional(),
+  params: z.record(z.string(), ComponentParamSchema).optional(),
+  variants: z.record(z.string(), z.record(z.string(), z.record(z.string(), ComponentPatchSchema))).optional(),
 });
 
 export const ThemePresetsSchema = z.array(ThemePresetSchema);
@@ -68,7 +95,7 @@ export const DocumentSchema = z.object({
   // than a discriminated union so documents authored before this existed keep validating
   // unchanged; state/dataSources.ts's isQueryDataSource() is the actual runtime discriminator.
   dataSources: z.record(z.string(), z.unknown()).optional(),
-  definitions: z.record(z.string(), NodeSchema).optional(),
+  definitions: z.record(z.string(), DefinitionSchema).optional(),
   root: NodeSchema,
 });
 

@@ -2,7 +2,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import React from "react";
-import { cleanup, render } from "@testing-library/react";
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, it, expect } from "vitest";
 import { evaluate } from "../../expr/evaluate";
 import { resolvePath } from "../../state/bindings";
@@ -35,7 +35,7 @@ function* walk(dir: string): Iterable<string> {
 
 interface ConformanceCase {
   id: string;
-  class: "expression" | "binding" | "condition" | "render" | "data" | "error" | "action" | "action-exec" | "theme";
+  class: "expression" | "binding" | "condition" | "render" | "event" | "data" | "error" | "action" | "action-exec" | "theme";
   status: "active" | "planned";
   spec: string;
   input: unknown;
@@ -174,6 +174,23 @@ describe("conformance (spec v1)", () => {
         cleanup();
         const live = React.createElement(UIDocumentRenderer, { document: doc, registry: probes });
         expect(shownIn(render(live).container, c.expected)).toEqual(c.expected);
+      });
+    }
+  });
+
+  describe("event", () => {
+    afterEach(cleanup);
+    for (const c of active.filter((c) => c.class === "event")) {
+      it(`runs ${c.id}`, () => {
+        const document = c.input as UIDLDocument;
+        const stateStore = createDocumentState(document.state).getState();
+        render(React.createElement(UIDocumentRenderer, { document, registry: probes, stateStore }));
+        for (const { node, event } of (c.context as { fire: { node: string; event: string }[] }).fire) {
+          const shown = [...probed.values()].reverse().find((props) => props["data-node-id"] === node);
+          expect(shown, `expected ${node} to be shown`).toBeDefined();
+          act(() => (shown![event] as (() => void) | undefined)?.());
+        }
+        expect({ state: stateStore.getValue() }).toEqual(c.expected);
       });
     }
   });

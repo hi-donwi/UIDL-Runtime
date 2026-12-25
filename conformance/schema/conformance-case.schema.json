@@ -28,6 +28,7 @@
         "binding",
         "condition",
         "render",
+        "event",
         "data",
         "error",
         "action",
@@ -45,15 +46,15 @@
       "const": "v1"
     },
     "input": {
-      "description": "For expression/binding: the raw expression to evaluate. For condition: the same. For theme: {theme, ref} where theme is a shipped theme id and ref a token reference (braced refs resolve to CSS custom properties; bare paths resolve via resolveToken). For render: a full UIDLDocument.",
+      "description": "For expression/binding: the raw expression to evaluate. For condition: the same. For theme: {theme, ref} where theme is a shipped theme id and ref a token reference (braced refs resolve to CSS custom properties; bare paths resolve via resolveToken). For render and event: a full UIDLDocument.",
       "type": "object"
     },
     "context": {
-      "description": "The partial render scope used for evaluation. Completely null for expression and condition.",
+      "description": "The partial render scope used for evaluation. Completely null for expression and condition. For event: `fire`, the events that happen, in order.",
       "type": "object"
     },
     "expected": {
-      "description": "The expected result for active cases. For render: the nodes that are shown, or true when the case only asks that the document renders. For planned render/data cases: not executed.",
+      "description": "The expected result for active cases. For render: the nodes that are shown, or true when the case only asks that the document renders. For event: the state after the last event. For planned render/data cases: not executed.",
       "type": [
         "object",
         "array",
@@ -68,28 +69,94 @@
       "type": "boolean"
     }
   },
-  "if": {
-    "properties": {
-      "class": {
-        "const": "render"
-      }
-    }
-  },
-  "then": {
-    "properties": {
-      "expected": {
-        "anyOf": [
-          {
-            "const": true
-          },
-          {
-            "$ref": "#/$defs/renderedNodes"
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "class": {
+            "const": "render"
           }
-        ]
+        }
+      },
+      "then": {
+        "properties": {
+          "expected": {
+            "anyOf": [
+              {
+                "const": true
+              },
+              {
+                "$ref": "#/$defs/renderedNodes"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "class": {
+            "const": "event"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "context": {
+            "$ref": "#/$defs/firedEvents"
+          },
+          "expected": {
+            "$ref": "#/$defs/resultingState"
+          }
+        }
       }
     }
-  },
+  ],
   "$defs": {
+    "firedEvents": {
+      "type": "object",
+      "required": [
+        "fire"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "fire": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "node",
+              "event"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "node": {
+                "description": "The id of the node as it is shown, when the event happens.",
+                "type": "string"
+              },
+              "event": {
+                "const": "onClick"
+              }
+            }
+          }
+        }
+      }
+    },
+    "resultingState": {
+      "type": "object",
+      "required": [
+        "state"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "state": {
+          "description": "The whole state of the document. An action that is refused leaves it as it was.",
+          "type": "object"
+        }
+      }
+    },
     "renderedNodes": {
       "description": "Exactly these nodes, in this order.",
       "type": "array",

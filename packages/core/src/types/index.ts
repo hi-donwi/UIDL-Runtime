@@ -30,8 +30,43 @@ export interface UIDLDocument {
    * Named, reusable node sub-trees ("component templates"). A node with `componentId: "X"`
    * instantiates `definitions.X` at render time — see `renderer/instantiateComponent.ts`.
    */
-  definitions?: Record<string, UIDLNode>;
+  definitions?: Record<string, UIDLDefinition>;
   root: UIDLNode;
+}
+
+/** What a parameter of a component holds. `action` is one or more actions, for `events`. */
+export type ComponentParamType = "string" | "number" | "boolean" | "array" | "object" | "action";
+
+/** A parameter of a component. The content of the definition reads it as `param.<name>`. */
+export interface ComponentParam {
+  type: ComponentParamType;
+  description?: string;
+  /** The values a `string` parameter may have. */
+  enum?: string[];
+  /** What the parameter holds when an instance gives nothing for it. It is taken as it is written. */
+  default?: unknown;
+  /** Set when an instance must give the argument. */
+  required?: boolean;
+}
+
+/** What a choice of a variant changes on one node of the definition. */
+export interface ComponentPatch {
+  props?: Record<string, unknown>;
+  style?: Record<string, unknown>;
+  args?: Record<string, unknown>;
+  visibility?: Record<string, unknown>;
+  themeRef?: string;
+}
+
+/** The root node of a component, with what the component takes (ADR-0029). */
+export interface UIDLDefinition extends UIDLNode {
+  description?: string;
+  params?: Record<string, ComponentParam>;
+  /**
+   * What a parameter changes besides the values that read it: for each choice of a parameter with
+   * an `enum`, or `"true"` and `"false"` of a `boolean`, the changes by the id of a node.
+   */
+  variants?: Record<string, Record<string, Record<string, ComponentPatch>>>;
 }
 
 export interface UIDLNode {
@@ -49,6 +84,8 @@ export interface UIDLNode {
   repeat?: Record<string, unknown>;
   ref?: string;
   componentId?: string;
+  /** What an instance gives for the parameters of the component that `componentId` names. */
+  args?: Record<string, unknown>;
   themeRef?: string;
   testId?: string;
 }

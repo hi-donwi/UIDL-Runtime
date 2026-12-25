@@ -63,6 +63,28 @@ like any other (queries.md): when a newer run of the source replaces it, the act
 as that run ends, and a run that is cancelled with no newer run after it, as when the
 document goes away, answers nothing.
 
+## Parameters of a component in an action
+
+An action in the content of a definition can read the parameters of that definition
+(`rendering.md`). They have the values the instance had when it was last rendered.
+
+| Where | What it gets | When the parameter holds nothing |
+|---|---|---|
+| `{"$bind": "param.x"}` in place of an action, with `x` of the type `action` | All its actions, in order | No action |
+| `if.condition`, and any `$expr` | The value, as in every expression | Null |
+| A field that is `{"$bind": "param.x"}`, also a state path, a `url` or a `target` | The value | The field is as if it was not written. The `value` of `setState` is null |
+| Somewhere inside a field of `mutate`, `command` or `download` | The value | Null |
+
+- What the instance **wrote** stands there as if the action had been written with it. That is how a
+  component is told which state path it writes: `{"path": {"$bind": "param.path"}}` with the
+  argument `"form.name"`.
+- What was **computed** is data. It can be a resolvable, the `body` of `api`, or a text or a
+  duration that is shown. Where an action takes only what the document writes, as a state path or
+  the `url` of `api`, it is refused like any other value of the wrong shape. Data never decides
+  where an action writes or which address it calls.
+- Inside a field of any other action `param` is not read, as no other binding is. A `setState`
+  whose `value` is `{"a": {"$bind": "param.x"}}` writes that object.
+
 ## Out of scope for spec 1.x
 
 The **extension** mechanism (host-registered custom kinds) is **planned for a future

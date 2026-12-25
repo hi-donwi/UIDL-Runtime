@@ -44,7 +44,7 @@
       "additionalProperties": true
     },
     "repeat": {
-      "description": "Repeater: `dataSource` (array of rows or a binding path, see semantics/queries.md), item name, index flag.",
+      "description": "Repeater: `dataSource` (the rows, the name of a data source, or the parameter of a component that holds either), item name, index flag.",
       "type": "object",
       "additionalProperties": true
     },
@@ -54,7 +54,15 @@
       "additionalProperties": true
     },
     "ref": { "type": "string" },
-    "componentId": { "type": "string" },
+    "componentId": {
+      "description": "The definition this node is an instance of (semantics/rendering.md).",
+      "type": "string"
+    },
+    "args": {
+      "description": "What an instance gives for the parameters of its definition, by their name.",
+      "type": "object",
+      "additionalProperties": true
+    },
     "themeRef": { "type": "string" },
     "testId": { "type": "string" }
   }

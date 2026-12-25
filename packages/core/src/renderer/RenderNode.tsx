@@ -1,5 +1,5 @@
 import React from "react";
-import type { ComponentRegistry, ComponentVariant, UIDLNode, Theme } from "../types";
+import type { ComponentRegistry, ComponentVariant, UIDLDefinition, UIDLNode, Theme } from "../types";
 import { defaultRegistry } from "../registry/registry";
 import { themeEngineOf, type ThemeEngine } from "../theme/engine";
 import { normalizeNodeResponsive } from "../utils/responsive";
@@ -13,6 +13,8 @@ import type { ActionInterpreter } from "../actions/interpreter";
 import type { Action } from "../types/actions";
 import { ERROR_CODES } from "../errors/errors";
 import { instantiateComponent } from "./instantiateComponent";
+import { argumentsOf, withArguments, type Arguments, type ArgumentScope } from "./componentParams";
+import { repeatItemLocal, repeatItemNode } from "./repeatItems";
 import { refusedPropReason, type PropOrigin } from "./documentProps";
 import type { DocumentErrorReport } from "./documentErrors";
 import { propReceiverOf } from "./propReceiver";
@@ -23,7 +25,7 @@ export interface RenderScope extends ExprRenderScope {
   index?: number;
   actionInterpreter?: ActionInterpreter;
   registry?: ComponentRegistry;
-  definitions?: Record<string, UIDLNode>;
+  definitions?: Record<string, UIDLDefinition>;
   /** The definitions the node was written in. Unset for a node outside all of them. */
   place?: DefinitionPlace;
   /** Host-registered custom React components accessible via { type: "custom", props: { component: "Name" } } */
@@ -75,12 +77,27 @@ const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange"]);
  * Renders a node and everything below it once, for the scope given. `renderUIDocument` renders
  * a document with it. `UIDocumentRenderer` renders each node as a component of its own instead
  * (`DocumentNode.tsx`); both go through `planNode`, `viewOf` and `renderView`.
+ *
+ * `instanceForRow` is set for an instance that repeats and gives arguments, which can read the
+ * row: it makes the instance of each row.
  */
-export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.ReactNode {
+export function renderNode(
+  node: UIDLNode,
+  scope: RenderScope = {},
+  instanceForRow?: (local: Record<string, unknown>) => UIDLNode,
+): React.ReactNode {
   if (node.componentId) {
-    const expansion = expandInstance(node, node.componentId, scope.definitions, scope.place);
+    const { componentId } = node;
+    const expand = (local: Record<string, unknown> | undefined) =>
+      expandInstance(node, componentId, scope.definitions, scope.place, instanceArguments(node, scope.definitions, { ...scope, local }));
+    const expansion = expand(scope.local);
     if ("failure" in expansion) return leaveOut(node, scope, expansion.failure.code, expansion.failure.message);
-    return renderNode(expansion.instance, { ...scope, place: expansion.place });
+
+    const forRow = (local: Record<string, unknown>) => {
+      const ofRow = expand(local);
+      return "failure" in ofRow ? expansion.instance : ofRow.instance;
+    };
+    return renderNode(expansion.instance, { ...scope, place: expansion.place }, readsRow(node, scope.definitions) ? forRow : undefined);
   }
 
   const plan = planNode(node, scope);
@@ -92,38 +109,63 @@ export function renderNode(node: UIDLNode, scope: RenderScope = {}): React.React
   const view = viewOf(normalized, plan, scope);
   return renderView(normalized, plan, view, scope, resolveEvents(normalized.events ?? {}, scope.actionInterpreter, normalized.type), {
     child: (child) => renderNode(child, { ...scope, place: placeBelow(child, scope.place) }),
-    item: (item, index, itemName) =>
-      renderNode(repeatItemNode(normalized, itemName, item, index), {
-        ...scope,
-        local: repeatItemLocal(scope.local, itemName, item, index),
-      }),
+    item: (item, index, itemName) => {
+      const local = repeatItemLocal(scope.local, itemName, item, index);
+      const template = instanceForRow ? instanceForRow(local) : normalized;
+      return renderNode(repeatItemNode(template, itemName, item, index), { ...scope, local });
+    },
   });
 }
 
+function definitionOf(componentId: string | undefined, definitions: Record<string, UIDLDefinition> | undefined): UIDLDefinition | undefined {
+  return componentId !== undefined && definitions !== undefined && hasOwn(definitions, componentId) ? definitions[componentId] : undefined;
+}
+
+/** The arguments of an instance for `scope`, or `undefined` when its component takes none. */
+export function instanceArguments(
+  node: UIDLNode,
+  definitions: Record<string, UIDLDefinition> | undefined,
+  scope: ArgumentScope,
+): Arguments | undefined {
+  const definition = definitionOf(node.componentId, definitions);
+  return definition && argumentsOf(definition, node, scope);
+}
+
+/** Whether each row of an instance is an instance of its own: it repeats, and its component takes arguments. */
+export function readsRow(node: UIDLNode, definitions: Record<string, UIDLDefinition> | undefined): boolean {
+  return node.repeat !== undefined && definitionOf(node.componentId, definitions)?.params !== undefined;
+}
+
 /**
- * What a node that names `componentId` expands to: the instance of the definition, and the place
- * of the nodes below it. Or why it cannot be expanded where it is: it was written in the content
- * of that same definition, or the document has no such definition.
+ * What a node that names `componentId` expands to: the instance of the definition for these
+ * arguments, and the place of the nodes below it. Or why it cannot be expanded where it is: it
+ * was written in the content of that same definition, or the document has no such definition.
  */
 export function expandInstance(
   node: UIDLNode,
   componentId: string,
-  definitions: Record<string, UIDLNode> | undefined,
+  definitions: Record<string, UIDLDefinition> | undefined,
   place: DefinitionPlace | undefined,
-): { instance: UIDLNode; place: DefinitionPlace } | { failure: { code: string; message: string } } {
+  args: Arguments | undefined,
+): InstanceExpansion {
   const stack = [...(place?.stack ?? []), componentId];
   if (place?.stack.includes(componentId)) {
     const message = `Circular componentId reference detected: ${stack.join(" -> ")}`;
     return { failure: { code: ERROR_CODES.DOCUMENT_VALIDATION, message } };
   }
-  const definition = definitions && hasOwn(definitions, componentId) ? definitions[componentId] : undefined;
+  const definition = definitionOf(componentId, definitions);
   if (!definition) {
     return { failure: { code: ERROR_CODES.UNSUPPORTED_COMPONENT, message: `Unknown componentId: ${componentId}` } };
   }
 
   const nodes = new Set([...(node.children ?? []), ...Object.values(node.slots ?? {}).flat()]);
-  return { instance: instantiateComponent(node, definition), place: { stack, given: { nodes, place } } };
+  const content = args ? withArguments(definition, args, definitions) : definition;
+  return { instance: instantiateComponent(node, content), place: { stack, given: { nodes, place } } };
 }
+
+export type InstanceExpansion =
+  | { instance: UIDLNode; place: DefinitionPlace }
+  | { failure: { code: string; message: string } };
 
 /**
  * What a node is, whatever the state of its document: decided by the node, the theme, the
@@ -224,29 +266,6 @@ function repeatItemsOf(repeat: Record<string, unknown>, scope: RenderScope): unk
     if (Array.isArray(resolved)) return resolved;
   }
   return undefined;
-}
-
-/** The node an item of a `repeat` renders: the repeating node, without its repeat, given the item. */
-export function repeatItemNode(template: UIDLNode, itemName: string, item: unknown, index: number): UIDLNode {
-  return {
-    ...template,
-    id: `${template.id}-repeat-${index}`,
-    repeat: undefined,
-    props: {
-      ...template.props,
-      [itemName]: item,
-    },
-  };
-}
-
-/** The `local` scope of an item of a `repeat`: the item under its name, and its index. */
-export function repeatItemLocal(
-  local: Record<string, unknown> | undefined,
-  itemName: string,
-  item: unknown,
-  index: number,
-): Record<string, unknown> {
-  return { ...local, [itemName]: item, index };
 }
 
 /** How `renderView` renders what is below a node: a child, and an item of its repeat. */

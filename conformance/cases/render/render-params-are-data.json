@@ -1,0 +1,147 @@
+{
+  "$schema": "https://uidl.dev/schema/v1/conformance-case.schema.json",
+  "id": "render-params-are-data",
+  "class": "render",
+  "status": "active",
+  "spec": "v1",
+  "input": {
+    "version": "1.0.0",
+    "id": "render-params-are-data",
+    "name": "A value of the state that looks like a binding",
+    "state": {
+      "text": {
+        "$bind": "state.secret"
+      },
+      "row": {
+        "name": {
+          "$expr": {
+            "literal": "no"
+          }
+        }
+      },
+      "secret": "no"
+    },
+    "definitions": {
+      "show": {
+        "id": "show",
+        "type": "Text",
+        "props": {
+          "value": {
+            "$bind": "param.text"
+          }
+        },
+        "params": {
+          "text": {
+            "type": "string"
+          }
+        }
+      },
+      "pass": {
+        "id": "pass",
+        "type": "Column",
+        "params": {
+          "text": {
+            "type": "string"
+          },
+          "row": {
+            "type": "object"
+          }
+        },
+        "children": [
+          {
+            "id": "in",
+            "type": "Column",
+            "componentId": "show",
+            "args": {
+              "text": {
+                "$bind": "param.text"
+              }
+            }
+          },
+          {
+            "id": "name",
+            "type": "Text",
+            "props": {
+              "value": {
+                "$bind": "param.row.name"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "root": {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Column",
+          "componentId": "show",
+          "args": {
+            "text": {
+              "$bind": "state.text"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "componentId": "pass",
+          "args": {
+            "text": {
+              "$bind": "state.text"
+            },
+            "row": {
+              "$bind": "state.row"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "context": {},
+  "expected": [
+    {
+      "id": "page",
+      "type": "Column",
+      "children": [
+        {
+          "id": "a",
+          "type": "Text",
+          "props": {
+            "value": {
+              "$bind": "state.secret"
+            }
+          }
+        },
+        {
+          "id": "b",
+          "type": "Column",
+          "children": [
+            {
+              "id": "b__in",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "$bind": "state.secret"
+                }
+              }
+            },
+            {
+              "id": "b__name",
+              "type": "Text",
+              "props": {
+                "value": {
+                  "$expr": {
+                    "literal": "no"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

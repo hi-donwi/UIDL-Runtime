@@ -5,7 +5,7 @@
  * - Compiles every *.schema.json under spec/schema/ and conformance/schema/ (draft 2020-12).
  * - Validates every real shipped document against document.schema.json.
  * - Validates every conformance case against the case schema, and the document of each render
- *   case like a shipped one.
+ *   and event case like a shipped one.
  * - Validates every expression against expression.schema.json: the input of each expression and
  *   condition case, and each visibility condition and `$expr` of the shipped documents. A case
  *   marked `malformed` must be rejected.
@@ -125,7 +125,7 @@ for (const glob of scanJson(join(root, "conformance", "cases"))) {
     continue;
   }
   caseCount += 1;
-  if (data.class === "render") checkDocument(data.input, basename(glob));
+  if (data.class === "render" || data.class === "event") checkDocument(data.input, basename(glob));
   if (data.class !== "expression" && data.class !== "condition") continue;
   caseExpressionCount += 1;
   const accepted = validateExpression(data.input);

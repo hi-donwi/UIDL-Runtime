@@ -262,7 +262,7 @@ export function renderUIDocument(
 ): React.ReactNode {
   warnIfUnresolvedQuery(document);
   const { theme, data, stateSnapshot, session, customComponents, interpreter } = createRenderContext(document, options);
-  assertRenderedNodeCount(document.root, { definitions: document.definitions, data }, options.maxRenderedNodeCount);
+  assertRenderedNodeCount(document.root, { definitions: document.definitions, data, state: stateSnapshot, session }, options.maxRenderedNodeCount);
 
   const rendered = renderNode(document.root, {
     theme,

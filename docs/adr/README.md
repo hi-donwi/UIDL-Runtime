@@ -47,3 +47,4 @@ An ADR with no rejected alternatives records a preference, not a decision.
 | [0026](0026-a-document-renders-a-limited-number-of-nodes.md) | A document renders a limited number of nodes | Accepted | 2026-12-23 |
 | [0027](0027-every-runtime-shows-the-same-nodes.md) | Every runtime shows the same nodes | Accepted | 2026-12-23 |
 | [0028](0028-a-state-path-may-start-with-its-scope.md) | A state path may start with its scope | Accepted | 2026-12-23 |
+| [0029](0029-a-component-takes-parameters.md) | A component takes parameters and has variants | Accepted | 2026-12-25 |

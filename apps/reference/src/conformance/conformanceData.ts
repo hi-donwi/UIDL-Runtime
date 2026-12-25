@@ -1,6 +1,6 @@
 export interface ConformanceCase {
   id: string;
-  class: "expression" | "binding" | "condition" | "action" | "error" | "render" | "data";
+  class: "expression" | "binding" | "condition" | "action" | "action-exec" | "error" | "render" | "event" | "data" | "theme";
   status: "active" | "planned";
   spec: string;
   description?: string;

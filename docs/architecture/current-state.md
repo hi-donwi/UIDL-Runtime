@@ -40,8 +40,9 @@ UIDLDocument {
 UIDLNode {
   id, type, name?, props?, style?, children?, slots?,
   responsive?, visibility?, bindings?, events?,
-  repeat?, ref?, componentId?, themeRef?, testId?
+  repeat?, ref?, componentId?, args?, themeRef?, testId?
 }
+UIDLDefinition = UIDLNode & { description?, params?, variants? }
 ```
 
 Node types are **string identifiers** resolved through a `ComponentRegistry`
@@ -63,7 +64,7 @@ reference React components by name.
 | Compute | `$bind` / `$expr` / `{"agg": ...}` | `expr/evaluate.ts` |
 | Write | `mutate` / `command` actions | `actions/interpreter.ts` → host handler |
 | Navigation | `navigate` + `onRouteChange` | `actions/interpreter.ts` + event bus |
-| Reuse | `definitions` + `componentId` | `renderer/instantiateComponent.ts` |
+| Reuse | `definitions` + `componentId`, with `params`/`args` and `variants` | `renderer/instantiateComponent.ts`, `renderer/componentParams.ts` |
 | Layout breaks | `visibility` + breakpoints + responsive styles | `utils/responsive` + `utils/tailwind` |
 | Theme | theme presets + design tokens + CSS vars | `theme/*` |
 
