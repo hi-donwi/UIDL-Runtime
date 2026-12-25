@@ -2,6 +2,7 @@ use serde_json::{Map, Value};
 
 use crate::check::{At, Checker, Kind, Problem};
 use crate::error::{Error, ErrorCode};
+use crate::params::param_path;
 use crate::scope::reserved_segment;
 
 /// The version of the UIDL specification this runtime reads (`spec/versioning.md`).
@@ -102,6 +103,7 @@ fn check_document(document: &Value, checker: &mut Checker) {
     {
         for (name, node) in definitions {
             check_node(node, &place.key(name), 1, checker);
+            check_component(node, &place.key(name), checker);
         }
     }
     match fields.get("root") {
@@ -128,10 +130,38 @@ fn check_node(node: &Value, at: &At<'_>, depth: usize, checker: &mut Checker) {
     for key in ["name", "ref", "componentId", "themeRef", "testId"] {
         checker.optional(fields, key, Kind::Text, at);
     }
-    for key in ["props", "style", "responsive", "bindings", "events"] {
+    for key in ["props", "style", "responsive", "bindings", "events", "args"] {
         checker.optional(fields, key, Kind::Object, at);
     }
 
+    check_visibility(fields, at, checker);
+
+    let place = at.key("repeat");
+    if let Some(Value::Object(repeat)) = checker.optional(fields, "repeat", Kind::Object, at) {
+        checker.optional(repeat, "itemName", Kind::Text, &place);
+        checker.optional(repeat, "useIndex", Kind::Flag, &place);
+        let source = repeat.get("dataSource");
+        let is_rows = |source: &Value| {
+            source.is_array() || source.is_string() || param_path(source).is_some()
+        };
+        if source.is_some_and(|source| !is_rows(source)) {
+            let message = "This must be a list, the name of a data source or a parameter.";
+            checker.report(&place.key("dataSource"), message);
+        }
+    }
+
+    let children = checker.optional(fields, "children", Kind::List, at);
+    check_nodes(children, &at.key("children"), depth, checker);
+    let place = at.key("slots");
+    if let Some(Value::Object(slots)) = checker.optional(fields, "slots", Kind::Object, at) {
+        for name in slots.keys() {
+            let nodes = checker.optional(slots, name, Kind::List, &place);
+            check_nodes(nodes, &place.key(name), depth, checker);
+        }
+    }
+}
+
+fn check_visibility(fields: &Map<String, Value>, at: &At<'_>, checker: &mut Checker) {
     let place = at.key("visibility");
     if let Some(Value::Object(visibility)) =
         checker.optional(fields, "visibility", Kind::Object, at)
@@ -144,25 +174,60 @@ fn check_node(node: &Value, at: &At<'_>, depth: usize, checker: &mut Checker) {
             checker.one_of(name, &known, &place.index(index));
         }
     }
+}
 
-    let place = at.key("repeat");
-    if let Some(Value::Object(repeat)) = checker.optional(fields, "repeat", Kind::Object, at) {
-        checker.optional(repeat, "itemName", Kind::Text, &place);
-        checker.optional(repeat, "useIndex", Kind::Flag, &place);
-        let source = repeat.get("dataSource");
-        if source.is_some_and(|source| !source.is_array() && !source.is_string()) {
-            let message = "This must be a list or the name of a data source.";
-            checker.report(&place.key("dataSource"), message);
+/// What a definition holds besides its root node: its parameters and its variants.
+fn check_component(definition: &Value, at: &At<'_>, checker: &mut Checker) {
+    let Some(fields) = definition.as_object() else {
+        return;
+    };
+    checker.optional(fields, "description", Kind::Text, at);
+
+    let params = checker.optional(fields, "params", Kind::Object, at);
+    let place = at.key("params");
+    for (name, param) in params.and_then(Value::as_object).into_iter().flatten() {
+        let place = &place.key(name);
+        let Some(param) = checker.object(param, place) else {
+            continue;
+        };
+        let types = ["string", "number", "boolean", "array", "object", "action"];
+        match param.get("type") {
+            Some(kind) => checker.one_of(kind, &types, &place.key("type")),
+            None => checker.report(&place.key("type"), "This is missing."),
         }
+        checker.optional(param, "description", Kind::Text, place);
+        checker.optional(param, "required", Kind::Flag, place);
+        if let Some(Value::Array(choices)) = checker.optional(param, "enum", Kind::List, place) {
+            if choices.is_empty() || !choices.iter().all(Value::is_string) {
+                let message = "This must be a list of strings that is not empty.";
+                checker.report(&place.key("enum"), message);
+            }
+        }
+        let known = ["type", "description", "enum", "default", "required"];
+        checker.only(param, &known, place);
     }
 
-    let children = checker.optional(fields, "children", Kind::List, at);
-    check_nodes(children, &at.key("children"), depth, checker);
-    let place = at.key("slots");
-    if let Some(Value::Object(slots)) = checker.optional(fields, "slots", Kind::Object, at) {
-        for name in slots.keys() {
-            let nodes = checker.optional(slots, name, Kind::List, &place);
-            check_nodes(nodes, &place.key(name), depth, checker);
+    let variants = checker.optional(fields, "variants", Kind::Object, at);
+    let place = at.key("variants");
+    for (name, choices) in variants.and_then(Value::as_object).into_iter().flatten() {
+        let place = place.key(name);
+        let choices = checker.object(choices, &place);
+        for (choice, nodes) in choices.into_iter().flatten() {
+            let place = place.key(choice);
+            let nodes = checker.object(nodes, &place);
+            for (id, patch) in nodes.into_iter().flatten() {
+                let place = &place.key(id);
+                let Some(patch) = checker.object(patch, place) else {
+                    continue;
+                };
+                for key in ["props", "style", "args"] {
+                    checker.optional(patch, key, Kind::Object, place);
+                }
+                check_visibility(patch, place, checker);
+                checker.optional(patch, "themeRef", Kind::Text, place);
+                let known = ["props", "style", "args", "visibility", "themeRef"];
+                checker.only(patch, &known, place);
+            }
         }
     }
 }

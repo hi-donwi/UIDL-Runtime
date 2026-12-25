@@ -8,6 +8,7 @@ use crate::document::{Document, MAX_NODE_DEPTH};
 use crate::error::{Error, ErrorCode};
 use crate::expr::{evaluate, is_met};
 use crate::json::truthy;
+use crate::params::{event_actions, param_path, Arguments, TooLarge, MAX_COPIED_VALUES};
 use crate::scope::Scope;
 use crate::theme::Theme;
 
@@ -101,7 +102,7 @@ pub struct RenderedNode<'a> {
     /// The style of the theme variant and of the node. A token reference is left as it is.
     pub style: Vec<(&'a str, Cow<'a, Value>)>,
     /// The actions of each event. Give them to [`Runtime::run`](crate::Runtime::run).
-    pub events: Vec<(&'a str, &'a Value)>,
+    pub events: Vec<(&'a str, Cow<'a, Value>)>,
     /// The names of the screen sizes the node is shown on. `None` is all of them.
     pub breakpoints: Option<&'a Value>,
     /// The name tests find the node by.
@@ -124,8 +125,8 @@ impl<'a> RenderedNode<'a> {
     }
 
     /// The actions of the event `name`.
-    pub fn event(&self, name: &str) -> Option<&'a Value> {
-        entry(&self.events, name).copied()
+    pub fn event(&self, name: &str) -> Option<&Value> {
+        entry(&self.events, name).map(AsRef::as_ref)
     }
 
     fn find(&self, id: &str) -> Option<&Self> {
@@ -157,10 +158,6 @@ impl<'a> RenderedNode<'a> {
         if let Some(custom) = self.custom {
             fields.insert("custom".into(), custom.into());
         }
-        let events = self
-            .events
-            .iter()
-            .map(|(name, actions)| (*name, (*actions).clone()));
         let slots = self
             .slots
             .iter()
@@ -168,7 +165,7 @@ impl<'a> RenderedNode<'a> {
         for (key, is_empty, value) in [
             ("props", self.props.is_empty(), resolved(&self.props)),
             ("style", self.style.is_empty(), resolved(&self.style)),
-            ("events", self.events.is_empty(), object(events)),
+            ("events", self.events.is_empty(), resolved(&self.events)),
             ("children", self.children.is_empty(), nodes(&self.children)),
             ("slots", self.slots.is_empty(), object(slots)),
         ] {
@@ -206,6 +203,7 @@ impl<'a> Pass<'a> {
         let mut renderer = Renderer {
             pass: self,
             visited: 0,
+            left: MAX_COPIED_VALUES,
             failures: Vec::new(),
         };
         let mut nodes = Vec::new();
@@ -213,6 +211,8 @@ impl<'a> Pass<'a> {
             let root = Layer {
                 fields,
                 prefix: None,
+                arguments: None,
+                patches: Vec::new(),
             };
             let place = Place {
                 depth: 1,
@@ -227,14 +227,96 @@ impl<'a> Pass<'a> {
     }
 }
 
-/// A node as the document holds it. Inside a definition, `prefix` is the id of the instance.
+/// A node as the document holds it. Inside a definition, `prefix` is the id of the instance and
+/// `arguments` is what it gave.
 #[derive(Clone)]
 struct Layer<'a> {
     fields: &'a Map<String, Value>,
     prefix: Option<Arc<str>>,
+    arguments: Option<Arc<Arguments<'a>>>,
+    /// What the variants of the definition change on the node, the last one on top.
+    patches: Vec<&'a Map<String, Value>>,
 }
 
 impl<'a> Layer<'a> {
+    /// A node with these `fields`, written in the same place as this one.
+    fn beside(&self, fields: &'a Map<String, Value>) -> Self {
+        Self::written(fields, self.prefix.clone(), self.arguments.clone())
+    }
+
+    fn written(
+        fields: &'a Map<String, Value>,
+        prefix: Option<Arc<str>>,
+        arguments: Option<Arc<Arguments<'a>>>,
+    ) -> Self {
+        let id = fields.get("id").and_then(Value::as_str).unwrap_or_default();
+        let patches = arguments.as_ref().map(|it| it.patches(id));
+        Self {
+            fields,
+            prefix,
+            patches: patches.unwrap_or_default(),
+            arguments,
+        }
+    }
+
+    /// What a value of this node reads.
+    fn scope<'s>(&self, scope: &'s Scope<'a>) -> Cow<'s, Scope<'a>> {
+        match &self.arguments {
+            Some(arguments) => Cow::Owned(scope.clone().with_arguments(arguments.clone())),
+            None => Cow::Borrowed(scope),
+        }
+    }
+
+    fn field(&self, key: &str) -> Option<&'a Value> {
+        // The other fields a variant changes are merged key by key (`Layer::objects`).
+        let is_replaced = matches!(key, "visibility" | "themeRef");
+        let mut patches = self.patches.iter().rev().filter(|_| is_replaced);
+        patches
+            .find_map(|patch| patch.get(key))
+            .or_else(|| self.fields.get(key))
+    }
+
+    /// The object `key` of the node and of each patch, the last one on top.
+    fn objects(&self, key: &str) -> impl DoubleEndedIterator<Item = &'a Map<String, Value>> + '_ {
+        let key = key.to_owned();
+        std::iter::once(&self.fields)
+            .chain(&self.patches)
+            .filter_map(move |fields| fields.get(&key)?.as_object())
+    }
+
+    /// The field `name` of the object `key`, unless it reads a parameter that holds nothing.
+    /// Then it is as if it was not written.
+    fn entry(&self, key: &str, name: &str) -> Option<&'a Value> {
+        let value = self.objects(key).rev().find_map(|fields| fields.get(name));
+        value.filter(|value| self.gives(key, value))
+    }
+
+    fn gives(&self, key: &str, value: &Value) -> bool {
+        let (Some(arguments), Some(path)) = (&self.arguments, param_path(value)) else {
+            return true;
+        };
+        match key {
+            "props" => arguments.value(path).is_some(),
+            "events" => arguments.has_actions(path),
+            _ => true,
+        }
+    }
+
+    /// The fields of the object `key`, as [`Layer::entry`] gives them.
+    fn entries(&self, key: &str) -> Vec<(&'a str, &'a Value)> {
+        let objects: Vec<_> = self.objects(key).collect();
+        let mut entries = Vec::new();
+        for (level, fields) in objects.iter().enumerate() {
+            let above = &objects[level + 1..];
+            let on_top = fields
+                .iter()
+                .filter(|(name, _)| !above.iter().any(|fields| fields.contains_key(*name)))
+                .filter(|(_, value)| self.gives(key, value));
+            entries.extend(on_top.map(|(name, value)| (name.as_str(), value)));
+        }
+        entries
+    }
+
     fn text(&self, key: &str) -> Option<&'a str> {
         self.fields.get(key)?.as_str()
     }
@@ -278,11 +360,11 @@ impl<'a> Node<'a> {
         let base = self.base.as_ref();
         std::iter::once(&self.own)
             .chain(base)
-            .find(|layer| layer.fields.contains_key(key))
+            .find(|layer| layer.field(key).is_some())
     }
 
     fn field(&self, key: &str) -> Option<&'a Value> {
-        self.layer(key)?.fields.get(key)
+        self.layer(key)?.field(key)
     }
 
     /// The object `key` of the definition and of the node.
@@ -295,18 +377,34 @@ impl<'a> Node<'a> {
 
     /// The widget of the host a `custom` node asks for.
     fn custom(&self) -> Option<&'a str> {
-        let [of_base, of_own] = self.objects("props");
-        let prop = |key: &str| of_own?.get(key).or_else(|| of_base?.get(key));
-        let named = [prop("component"), prop("name"), self.field("name")];
-        let named = named.into_iter().flatten().filter_map(Value::as_str);
+        let name = |value: Cow<'a, Value>| match value {
+            Cow::Borrowed(value) => value.as_str(),
+            Cow::Owned(_) => None,
+        };
+        let prop = |key: &str| {
+            let layers = std::iter::once(&self.own).chain(&self.base);
+            let (layer, value) = layers
+                .filter_map(|layer| Some((layer, layer.entry("props", key)?)))
+                .next()?;
+            match (&layer.arguments, param_path(value)) {
+                (Some(arguments), Some(path)) => name(arguments.written(path)?),
+                _ => value.as_str(),
+            }
+        };
+        let named = [prop("component"), prop("name")];
+        let of_node = self.field("name").and_then(Value::as_str);
+        let named = named.into_iter().chain([of_node]).flatten();
         let reference = self.base.as_ref().unwrap_or(&self.own).text("ref");
         named.chain(reference).find(|name| !name.is_empty())
     }
 
     fn is_visible(&self, scope: &Scope<'a>) -> bool {
         // As in the reference runtime, only a condition that counts as true is evaluated.
-        match self.field("visibility").and_then(|it| it.get("condition")) {
-            Some(condition) if truthy(Some(condition)) => is_met(condition, scope),
+        let Some(layer) = self.layer("visibility") else {
+            return true;
+        };
+        match layer.field("visibility").and_then(|it| it.get("condition")) {
+            Some(condition) if truthy(Some(condition)) => is_met(condition, &layer.scope(scope)),
             _ => true,
         }
     }
@@ -322,6 +420,8 @@ struct Item<'a> {
 struct Renderer<'a> {
     pass: Pass<'a>,
     visited: usize,
+    /// How many values of actions may be copied yet.
+    left: usize,
     failures: Vec<RenderFailure>,
 }
 
@@ -345,6 +445,22 @@ impl<'a> Renderer<'a> {
             code,
             message,
         });
+    }
+
+    /// The definition `fields` as the instance `own` gets it, with the arguments it gives here.
+    fn definition(
+        &mut self,
+        fields: &'a Map<String, Value>,
+        own: &Layer<'a>,
+        prefix: Arc<str>,
+        scope: &Scope<'a>,
+    ) -> Result<Layer<'a>, Error> {
+        let written = |name: &str| own.entry("args", name);
+        let outer = own.arguments.as_ref();
+        let scope = own.scope(scope);
+        let arguments = Arguments::of_instance(fields, written, outer, &scope, &mut self.left)
+            .map_err(too_large)?;
+        Ok(Layer::written(fields, Some(prefix), arguments))
     }
 
     /// Renders the node `own` into `out`: one node, none when it is hidden, or one for each item.
@@ -371,8 +487,7 @@ impl<'a> Renderer<'a> {
                 self.leave_out(id, ErrorCode::UnsupportedComponent, message);
                 return Ok(());
             };
-            let prefix = Some(Arc::from(id.as_ref()));
-            base = Some(Layer { fields, prefix });
+            base = Some(self.definition(fields, &own, Arc::from(id.as_ref()), scope)?);
         }
         let expanding = component.map(|name| Expanding {
             name,
@@ -391,7 +506,7 @@ impl<'a> Renderer<'a> {
             return Ok(());
         }
 
-        let node = Node { kind, own, base };
+        let mut node = Node { kind, own, base };
         if !node.is_visible(scope) {
             return Ok(());
         }
@@ -408,16 +523,26 @@ impl<'a> Renderer<'a> {
             },
         ];
 
-        let repeat = node.field("repeat").filter(|_| !is_custom);
-        let Some((name, items)) = repeat.and_then(|repeat| repeated(repeat, scope)) else {
+        let repeat = node.layer("repeat").filter(|_| !is_custom);
+        let Some((name, items)) = repeat.and_then(|layer| repeated(layer, scope)) else {
             out.push(self.shown(&node, id, None, scope, inside)?);
             return Ok(());
         };
+        // An instance that repeats gives arguments for each item, which can read the row.
+        let instance = node
+            .base
+            .as_ref()
+            .filter(|base| base.arguments.is_some() && node.own.fields.contains_key("repeat"));
+        let instance = instance.map(|base| (base.fields, base.prefix.clone().unwrap_or_default()));
         for (index, value) in items.iter().enumerate() {
             if index > 0 {
                 self.visit(place.depth)?;
             }
             let scope = scope.with_item(name, value, index);
+            if let Some((fields, prefix)) = &instance {
+                let base = self.definition(fields, &node.own, prefix.clone(), &scope)?;
+                node.base = Some(base);
+            }
             if node.is_visible(&scope) {
                 let id = Cow::Owned(format!("{id}-repeat-{index}"));
                 let item = Some(Item { name, value });
@@ -470,7 +595,7 @@ impl<'a> Renderer<'a> {
                 .flatten(),
             props: props(node, of_variant("props"), item, scope),
             style: style(node, of_variant("style")),
-            events: merged([None, node.objects("events")[0], node.objects("events")[1]]).collect(),
+            events: self.events(node)?,
             breakpoints: node
                 .field("visibility")
                 .and_then(|it| it.get("breakpoints")),
@@ -478,6 +603,16 @@ impl<'a> Renderer<'a> {
             children,
             slots,
         })
+    }
+
+    fn events(&mut self, node: &Node<'a>) -> Result<Vec<(&'a str, Cow<'a, Value>)>, Error> {
+        let mut events = Vec::new();
+        for (layer, name, actions) in merged(node, "events", None) {
+            let arguments = layer.and_then(|layer| layer.arguments.as_ref());
+            let actions = event_actions(actions, arguments, &mut self.left).map_err(too_large)?;
+            events.extend(actions.map(|actions| (name, actions)));
+        }
+        Ok(events)
     }
 
     fn nodes(
@@ -490,11 +625,15 @@ impl<'a> Renderer<'a> {
     ) -> Result<(), Error> {
         let nodes = nodes.and_then(Value::as_array).into_iter().flatten();
         for fields in nodes.filter_map(Value::as_object) {
-            let prefix = layer.prefix.clone();
-            self.node(Layer { fields, prefix }, scope, place, out)?;
+            self.node(layer.beside(fields), scope, place, out)?;
         }
         Ok(())
     }
+}
+
+fn too_large(_: TooLarge) -> Error {
+    let message = "The actions that instances give to their components are too large.";
+    Error::new(ErrorCode::Render, message)
 }
 
 fn contains_itself(name: &str, mut expanding: Option<&Expanding<'_>>) -> bool {
@@ -508,8 +647,17 @@ fn contains_itself(name: &str, mut expanding: Option<&Expanding<'_>>) -> bool {
 }
 
 /// The items a `repeat` goes through and the name of one, or `None` when it names no rows.
-fn repeated<'a>(repeat: &'a Value, scope: &Scope<'a>) -> Option<(&'a str, &'a Vec<Value>)> {
-    let items = match repeat.get("dataSource")? {
+fn repeated<'a>(layer: &Layer<'a>, scope: &Scope<'a>) -> Option<(&'a str, &'a Vec<Value>)> {
+    let repeat = layer.field("repeat")?;
+    let mut source = repeat.get("dataSource")?;
+    if let (Some(arguments), Some(path)) = (&layer.arguments, param_path(source)) {
+        // A list and a text are never owned: an expression gives only those it has read.
+        let Cow::Borrowed(value) = arguments.value(path)? else {
+            return None;
+        };
+        source = value;
+    }
+    let items = match source {
         Value::String(name) => scope.source(name)?,
         inline => inline,
     };
@@ -517,21 +665,29 @@ fn repeated<'a>(repeat: &'a Value, scope: &Scope<'a>) -> Option<(&'a str, &'a Ve
     Some((name.unwrap_or("item"), items.as_array()?))
 }
 
-/// The entries of objects that lie on top of each other, the last on top.
-fn merged(layers: [Option<&Map<String, Value>>; 3]) -> impl Iterator<Item = (&str, &Value)> {
-    layers
-        .into_iter()
-        .enumerate()
-        .flat_map(move |(level, layer)| {
-            let is_on_top = move |key: &String| {
-                let mut above = layers[level + 1..].iter().flatten();
-                !above.any(|layer| layer.contains_key(key))
-            };
-            let entries = layer.into_iter().flatten();
-            entries
-                .filter(move |(key, _)| is_on_top(key))
-                .map(|(key, value)| (key.as_str(), value))
-        })
+/// The fields of the object `key` of the theme variant, the definition and the node, which lie on
+/// top of each other, each with the layer it was written in. A theme variant has none.
+fn merged<'n, 'a>(
+    node: &'n Node<'a>,
+    key: &str,
+    of_variant: Option<&'a Map<String, Value>>,
+) -> Vec<(Option<&'n Layer<'a>>, &'a str, &'a Value)> {
+    let is_in = |layer: &Layer<'a>, name: &str| layer.entry(key, name).is_some();
+    let is_in_base = |name: &str| node.base.as_ref().is_some_and(|base| is_in(base, name));
+
+    let of_variant = of_variant.into_iter().flatten();
+    let mut fields: Vec<_> = of_variant
+        .filter(|(name, _)| !is_in_base(name) && !is_in(&node.own, name))
+        .map(|(name, value)| (None, name.as_str(), value))
+        .collect();
+    if let Some(base) = &node.base {
+        let of_base = base.entries(key).into_iter();
+        let shown = of_base.filter(|(name, _)| !is_in(&node.own, name));
+        fields.extend(shown.map(|(name, value)| (Some(base), name, value)));
+    }
+    let of_own = node.own.entries(key).into_iter();
+    fields.extend(of_own.map(|(name, value)| (Some(&node.own), name, value)));
+    fields
 }
 
 /// Each slot with the layer that fills it: the node, or else its definition.
@@ -565,10 +721,17 @@ fn props<'a>(
     item: Option<Item<'a>>,
     scope: &Scope<'a>,
 ) -> Vec<(&'a str, Cow<'a, Value>)> {
-    let [of_base, of_own] = node.objects("props");
-    let mut props: Vec<_> = merged([of_variant, of_base, of_own])
-        .filter(|(name, _)| !is_refused_prop(name) && item.is_none_or(|item| item.name != *name))
-        .filter_map(|(name, value)| Some((name, resolve(value, scope)?)))
+    let base_scope = node.base.as_ref().map(|base| base.scope(scope));
+    let own_scope = node.own.scope(scope);
+    let scope_of = |layer: Option<&Layer<'a>>| match (layer, &base_scope) {
+        (None, _) => scope,
+        (Some(layer), Some(base_scope)) if !std::ptr::eq(layer, &node.own) => base_scope,
+        _ => &own_scope,
+    };
+    let mut props: Vec<_> = merged(node, "props", of_variant)
+        .into_iter()
+        .filter(|(_, name, _)| !is_refused_prop(name) && item.is_none_or(|item| item.name != *name))
+        .filter_map(|(layer, name, value)| Some((name, resolve(value, scope_of(layer))?)))
         .collect();
     // An item is data. What looks like a binding in it is not resolved.
     if let Some(item) = item.filter(|item| !is_refused_prop(item.name)) {
@@ -605,20 +768,20 @@ fn style<'a>(
     node: &Node<'a>,
     of_variant: Option<&'a Map<String, Value>>,
 ) -> Vec<(&'a str, Cow<'a, Value>)> {
-    let [of_base, of_own] = node.objects("style");
     let responsive = node.field("responsive").and_then(Value::as_object);
     let sizes_of = |key: &str| responsive.and_then(|fields| fields.get(key)?.as_object());
 
-    let mut style: Vec<_> = merged([of_variant, of_base, of_own])
-        .filter(|(key, _)| sizes_of(key).is_none())
-        .map(|(key, value)| (key, Cow::Borrowed(value)))
+    let mut style: Vec<_> = merged(node, "style", of_variant)
+        .into_iter()
+        .filter(|(_, key, _)| sizes_of(key).is_none())
+        .map(|(_, key, value)| (key, Cow::Borrowed(value)))
         .collect();
     for key in responsive.into_iter().flat_map(Map::keys) {
         let Some(sizes) = sizes_of(key) else {
             continue;
         };
-        let of_node = |layer: Option<&'a Map<String, Value>>| layer.and_then(|it| it.get(key));
-        let mut value = match of_node(of_own).or_else(|| of_node(of_base)) {
+        let of_base = || node.base.as_ref()?.entry("style", key);
+        let mut value = match node.own.entry("style", key).or_else(of_base) {
             Some(Value::Object(sizes)) => sizes.clone(),
             Some(base) => Map::from_iter([("base".to_owned(), base.clone())]),
             None => Map::new(),

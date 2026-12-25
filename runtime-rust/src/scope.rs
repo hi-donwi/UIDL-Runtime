@@ -4,6 +4,8 @@ use std::sync::Arc;
 
 use serde_json::Value;
 
+use crate::params::Arguments;
+
 /// The first segment of `path` that names a member of a host language's object model instead
 /// of a key of the document's model (`spec/semantics/bindings.md`). No path resolves one.
 pub fn reserved_segment(path: &str) -> Option<&str> {
@@ -49,6 +51,8 @@ pub struct Scope<'a> {
     local: Option<&'a Value>,
     sources: Option<Arc<BTreeMap<&'a str, &'a Value>>>,
     item: Option<Arc<Item<'a>>>,
+    /// What `param` reads in the content of a definition. It is no scope of its own.
+    arguments: Option<Arc<Arguments<'a>>>,
 }
 
 /// One item of a repeated node, and the items of the repeated nodes around it.
@@ -76,6 +80,7 @@ impl<'a> Scope<'a> {
             local: scopes.get("local"),
             sources: None,
             item: None,
+            arguments: None,
         }
     }
 
@@ -129,6 +134,12 @@ impl<'a> Scope<'a> {
         }
     }
 
+    /// The same scope inside a definition, where `param` reads `arguments`.
+    pub(crate) fn with_arguments(mut self, arguments: Arc<Arguments<'a>>) -> Self {
+        self.arguments = Some(arguments);
+        self
+    }
+
     /// The rows of the data source `name`.
     pub(crate) fn source(&self, name: &str) -> Option<&'a Value> {
         match &self.sources {
@@ -150,6 +161,10 @@ impl<'a> Scope<'a> {
             "route" => self.route,
             "data" => return self.resolve_data(rest).map(Cow::Borrowed),
             "local" => return self.resolve_local(rest),
+            "param" => {
+                let value = self.arguments.as_ref()?.value(rest);
+                return Some(value.unwrap_or(Cow::Owned(Value::Null)));
+            }
             _ => None,
         };
         get_by_path(root?, rest).map(Cow::Borrowed)

@@ -12,15 +12,16 @@ use uidl_runtime::{
 
 /// How many active cases each class has. A case that is added or lost without a change here
 /// fails, so no case is passed over in silence.
-const CASES: [(&str, usize); 9] = [
+const CASES: [(&str, usize); 10] = [
     ("action", 11),
     ("action-exec", 9),
     ("binding", 11),
     ("condition", 10),
     ("data", 2),
     ("error", 6),
+    ("event", 4),
     ("expression", 58),
-    ("render", 14),
+    ("render", 20),
     ("theme", 8),
 ];
 
@@ -136,6 +137,20 @@ fn outcome(case: &Value) -> Value {
                 Some(expected) => shown(&rendered.nodes, expected),
                 None => (rendered.nodes.len() == 1).into(),
             }
+        }
+        "event" => {
+            let mut runtime = runtime(input.clone());
+            for fired in case["context"]["fire"].as_array().expect("events") {
+                let id = fired["node"].as_str().expect("the id of a node");
+                let event = fired["event"].as_str().expect("the name of an event");
+                let rendered = runtime.render().expect("the document renders");
+                let node = rendered.find(id).unwrap_or_else(|| panic!("{id} is shown"));
+                if let Some(actions) = node.event(event).cloned() {
+                    // An action that is refused stops there, and the case compares the state.
+                    let _ = runtime.run(&actions, None);
+                }
+            }
+            json!({"state": runtime.state().value()})
         }
         "data" => {
             let mut document = document_with(&json!({}));
