@@ -5,6 +5,11 @@
 > guardrail question: *"Could the same UIDL document reasonably be rendered by React,
 > Flutter, and Jetpack Compose?"*
 
+The [site, portal and editor plan](host-integration-plan.md) applies these
+portability goals to a hosted application. The proposed site manifest composes
+documents. A host still owns route resolution, authentication and authorization.
+The [approved spec](../../spec/README.md) remains the source for document behavior.
+
 ## 1. Positioning
 
 > A framework-agnostic, schema-driven UI protocol with native runtimes for Web,

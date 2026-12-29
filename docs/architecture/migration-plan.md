@@ -5,7 +5,25 @@
 > says otherwise. Every slice keeps the repo green (`npm test`, `npm run typecheck`,
 > `npm run build`) and preserves the public API listed in `current-state.md §9`.
 
+## Hosted application work
+
+Use the [integration plan](host-integration-plan.md) for work against the 0.4.2
+baseline. It connects the [proposed UX items](../adr/0012-host-integration-for-generated-modules-and-exported-apps.md)
+to package verification, versioned site composition and the public editor.
+The host can test these independently of standalone export.
+
+| Review | Required evidence |
+|---|---|
+| One public route | U-R01 and U-R02a. Verify the packed recipes and validation paths, then exercise a restricted form and a preview with effects disabled. |
+| Multiple sites and a portal | U-R02, U-R03 and U-R05. Check routes, shared products, cache isolation and independent withdrawal. |
+| Studio integration | U-R07a before controlled authoring and U-R07b before full property coverage. Exercise stale revisions, unsupported fields and safe preview. |
+| Optional controls | U-R04a, U-R04b, U-R04c and U-R06 by capability. Test each independently and retain a usable non-assisted path. |
+
 ## Sequencing at a glance
+
+The stages below record the earlier migration plan. Their counts, tools and
+next steps describe that snapshot. Use the [conformance matrix](../conformance-matrix.md)
+and the installed release for present coverage.
 
 | Stage | Deliverable | Landmark |
 |---|---|---|

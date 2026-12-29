@@ -7,6 +7,10 @@
 > renderers only for `Column` and `Text` (the `text-column` fixture). Flutter
 > renders a 10-widget subset. React remains the only runtime that can render Meridian.
 
+> **Historical snapshot.** For the later 0.4.2 package and remaining hosted
+> application work, see the [integration inventory](host-integration-plan.md#existing-boundaries).
+> Check [runtime coverage](../conformance-matrix.md) before selecting a native target.
+
 ## 1. Repo shape at a glance
 
 Monorepo (`npm workspaces`). Published packages: npm `uidl-runtime` v0.1.4 and pub.dev `uidl_flutter` v0.1.4.

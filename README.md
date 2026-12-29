@@ -69,6 +69,11 @@ export function App() {
 
 ## Status
 
+For a hosted catalog, sign-in area or visual editor, see the
+[site, portal and editor integration plan](docs/architecture/host-integration-plan.md).
+It separates the 0.4.2 public API from proposed capabilities and lists the
+evidence required from a runtime, model projector and deploying host.
+
 The runtime and its reference suite are functional, extensively tested, and automated across multi-platform CI gates. The reference applications are executable blueprints, not certified systems — read the maturity table below before treating any of them as finished.
 
 - **Web / TypeScript**: 206 test files, 2,558 tests, one typecheck, one lint pass
