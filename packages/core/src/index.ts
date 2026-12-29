@@ -92,6 +92,23 @@ export type {
   SiteRouteKind,
   SiteSectionType,
 } from "./schema/siteManifest";
+export {
+  DEFAULT_PRIVATE_CACHE_CONTROL,
+  DEFAULT_PRIVATE_ROBOTS,
+  DEFAULT_PUBLIC_MAX_AGE_SECONDS,
+  DEFAULT_PUBLIC_ROBOTS,
+  DEFAULT_PUBLIC_S_MAX_AGE_SECONDS,
+  buildRouteSeoMetadata,
+  resolveRouteCacheControl,
+  serializeSafeJsonLd,
+} from "./schema/siteManifestHeaders";
+export type {
+  BuildRouteSeoMetadataOptions,
+  PrivateCacheDirective,
+  ResolveRouteCacheControlOptions,
+  RouteSeoMetadata,
+  RouteSeoOpenGraph,
+} from "./schema/siteManifestHeaders";
 export { createThemeEngine } from "./theme/engine";
 export type { ThemeEngine } from "./theme/engine";
 export { registerTheme, registerThemePreset, getTheme, getThemePreset, listThemes, listPresets, createThemeRegistry } from "./theme/registry";
