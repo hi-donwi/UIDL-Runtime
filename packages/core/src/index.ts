@@ -51,6 +51,47 @@ export {
 export { ActionSchema, ActionsSchema } from "./schemas/actions";
 export { generateJsonSchemas } from "./schema/jsonSchema";
 export type { JsonSchemaExport } from "./schema/jsonSchema";
+export {
+  PRIVATE_ROUTE_KINDS,
+  SITE_CACHE_MODES,
+  SITE_MANIFEST_ISSUE_CODES,
+  SITE_MANIFEST_VERSION,
+  SITE_ROUTE_KINDS,
+  SITE_SECTION_TYPES,
+  SiteManifestAudienceSchema,
+  SiteManifestBindingSchema,
+  SiteManifestEditorSchema,
+  SiteManifestHostCapabilitiesSchema,
+  SiteManifestRouteSchema,
+  SiteManifestSchema,
+  SiteManifestSectionSchema,
+  SiteManifestSeoSchema,
+  containsUnsafeMarkupOrScript,
+  createSiteManifestSchema,
+  isPrivateRoute,
+  isPublicGuestRoute,
+  isSafeCanonicalUrl,
+  isSafeRoutePath,
+  normalizeRoutePath,
+  validateSiteManifest,
+} from "./schema/siteManifest";
+export type {
+  SiteCacheMode,
+  SiteManifest,
+  SiteManifestAudience,
+  SiteManifestBinding,
+  SiteManifestEditor,
+  SiteManifestHostCapabilities,
+  SiteManifestIssueCode,
+  SiteManifestRoute,
+  SiteManifestSection,
+  SiteManifestSeo,
+  SiteManifestValidationIssue,
+  SiteManifestValidationOptions,
+  SiteManifestValidationResult,
+  SiteRouteKind,
+  SiteSectionType,
+} from "./schema/siteManifest";
 export { createThemeEngine } from "./theme/engine";
 export type { ThemeEngine } from "./theme/engine";
 export { registerTheme, registerThemePreset, getTheme, getThemePreset, listThemes, listPresets, createThemeRegistry } from "./theme/registry";
