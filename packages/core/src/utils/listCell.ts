@@ -95,6 +95,20 @@ export interface CellFormatOptions {
  * The distinction matters beyond cosmetics: a "Rate %" column is a Float, and formatting it
  * as Currency printed `IDR 2` for a 2% withholding rate.
  */
+function formatDecimalString(value: string, format: "integer" | "number", options: CellFormatOptions): string {
+  const text = value.trim();
+  if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)$/.test(text)) return text;
+  const sign = text.startsWith("-") ? "-" : "";
+  const unsigned = text.replace(/^[-+]/, "");
+  const [rawWhole = "", fraction = ""] = unsigned.split(".", 2);
+  const whole = (rawWhole || "0").replace(/^0+(?=\d)/, "");
+  if (format === "integer") return `${sign}${whole}`;
+  const precision = options.precision ?? DEFAULT_DISPLAY_PRECISION;
+  if (precision <= 0) return `${sign}${whole}`;
+  const padded = fraction.length < precision ? fraction.padEnd(precision, "0") : fraction;
+  return `${sign}${whole}.${padded}`;
+}
+
 function formatNumeric(value: number, format: CellFormat, options: CellFormatOptions): string {
   if (format === "currency") {
     const locale = options.locale ?? "en-US";
@@ -161,6 +175,7 @@ export function formatCellValue(
   }
 
   if (isNumericFormat(format)) {
+    if (typeof value === "string" && (format === "integer" || format === "number")) return formatDecimalString(value, format, options);
     const numeric = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(numeric)) return String(value);
     return formatNumeric(numeric, format as CellFormat, options);

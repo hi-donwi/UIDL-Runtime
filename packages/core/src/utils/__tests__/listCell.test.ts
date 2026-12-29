@@ -50,6 +50,11 @@ describe("formatCellValue — ListCell's `the column format rule` rules", () => 
     expect(formatCellValue(2.5, "number")).toBe("2.50");
   });
 
+  it("preserves decimal strings beyond the safe integer range", () => {
+    expect(formatCellValue("1234567890123.45", "number", { precision: 2 })).toBe("1234567890123.45");
+    expect(formatCellValue("1234567890123", "number", { precision: 2 })).toBe("1234567890123.00");
+  });
+
   it("prints an Int truncated and ungrouped, like Math.trunc().toString()", () => {
     expect(formatCellValue(1500000, "integer", { locale: "id-ID" })).toBe("1500000");
     expect(formatCellValue(3.9, "integer")).toBe("3");
