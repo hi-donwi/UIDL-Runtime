@@ -206,6 +206,19 @@ export {
   isSectionAllowed,
   isWidgetAllowed,
   buildGuardedPreviewEffects,
+  BINDING_SCOPE_PREFIXES,
+  DEFAULT_MAX_EVENT_DEPTH,
+  DEFAULT_MAX_EXPRESSION_DEPTH,
+  DEFAULT_MAX_PROPERTY_ENTRIES,
+  DEFAULT_REPEAT_MAX_ITEMS,
+  NODE_PROPERTY_DESCRIPTORS,
+  NODE_PROPERTY_GROUPS,
+  RESPONSIVE_BREAKPOINTS,
+  STYLE_INTENT_KEYS,
+  VISIBILITY_BREAKPOINTS,
+  getDocumentPropertyDescriptors,
+  getNodePropertyDescriptor,
+  validateNodePropertyPatch,
 } from "./editor";
 export type {
   EditorProps,
@@ -217,6 +230,14 @@ export type {
   EditorRevisionConflictEvent,
   GuardedPreviewEffects,
   PreviewEffectGuardOptions,
+  DocumentPropertyDescriptor,
+  NodePropertyBounds,
+  NodePropertyDescriptor,
+  NodePropertyGroup,
+  NodePropertyKind,
+  NodePropertyValidationOptions,
+  PropertyValidationError,
+  PropertyValidationResult,
 } from "./editor";
 export { QRCodeSVG, BarcodeSVG, DataMatrixSVG } from "./components/BarcodeAndQRCode";
 export { Icon, IconWidget } from "./components/icons";
