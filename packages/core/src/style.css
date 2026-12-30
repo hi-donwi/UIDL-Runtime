@@ -231,3 +231,6 @@
  */
 @source inline("md:w-64 md:border-r");
 @source inline("md:grid-cols-3 rounded-xl text-5xl shadow-sm w-1/3 w-2/3 w-48 w-52 w-56");
+
+/* Core widgets (M2-U-R04a: FileUpload, RichText, CalendarView). */
+@source inline("bg-blue-600 border-blue-500 dark:border-gray-600 font-mono italic list-decimal list-disc space-y-1 sr-only underline");
