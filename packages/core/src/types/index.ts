@@ -116,7 +116,23 @@ export interface WidgetManifest<TProps = Record<string, unknown>> {
    * Absent = visible, same as before this flag existed.
    */
   hideFromPalette?: boolean;
+  /** Native runtime parity and safe fallback declarations for Android, Flutter, and other targets. */
+  parity?: WidgetParityMetadata;
   toTailwind?: (props: TProps, style?: Record<string, unknown>) => string;
+}
+
+export type WidgetFallbackKind = "list" | "text" | "unavailable";
+
+export interface RuntimeParityDescriptor {
+  supported: boolean;
+  fallback: WidgetFallbackKind;
+  notes?: string;
+}
+
+export interface WidgetParityMetadata {
+  android: RuntimeParityDescriptor;
+  flutter: RuntimeParityDescriptor;
+  rust?: RuntimeParityDescriptor;
 }
 
 export type ComponentPropType = "string" | "number" | "boolean" | "enum" | "array" | "object" | "node";

@@ -67,6 +67,24 @@ export interface RuntimeMessages {
   selectPlaceholder: string;
   /** Shown in place of a document that failed while it rendered. */
   documentError: string;
+  /** FileUpload labels and quarantine statuses. */
+  fileUploadAccepted: string;
+  fileUploadMaxSize: string;
+  fileUploadSelect: string;
+  fileUploadDownload: string;
+  fileUploadPreview: string;
+  fileUploadEmpty: string;
+  fileUploadInvalidType: string;
+  fileUploadFileTooLarge: string;
+  fileUploadBlockedNotClean: string;
+  fileStatusPendingScan: string;
+  fileStatusQuarantined: string;
+  fileStatusClean: string;
+  fileStatusRejected: string;
+  /** CalendarView labels. */
+  calendarAgendaLabel: string;
+  calendarEmpty: string;
+  calendarNoDate: string;
 }
 
 export type RuntimeMessageKey = keyof RuntimeMessages;
@@ -106,6 +124,22 @@ export const runtimeMessagesEn: Readonly<RuntimeMessages> = Object.freeze({
   optionsEmpty: "No options",
   selectPlaceholder: "Select {label}",
   documentError: "This content could not be displayed.",
+  fileUploadAccepted: "Accepted: {types}",
+  fileUploadMaxSize: "Max size: {size}",
+  fileUploadSelect: "Choose file",
+  fileUploadDownload: "Download",
+  fileUploadPreview: "Preview",
+  fileUploadEmpty: "No files uploaded",
+  fileUploadInvalidType: "File type is not allowed",
+  fileUploadFileTooLarge: "File exceeds max size ({size})",
+  fileUploadBlockedNotClean: "Unavailable until scan is clean",
+  fileStatusPendingScan: "Pending scan",
+  fileStatusQuarantined: "Quarantined",
+  fileStatusClean: "Clean",
+  fileStatusRejected: "Rejected",
+  calendarAgendaLabel: "Agenda schedule",
+  calendarEmpty: "No scheduled events",
+  calendarNoDate: "Unscheduled",
 });
 
 /** Indonesian. */
@@ -143,6 +177,22 @@ export const runtimeMessagesId: Readonly<RuntimeMessages> = Object.freeze({
   optionsEmpty: "Tidak ada pilihan",
   selectPlaceholder: "Pilih {label}",
   documentError: "Konten ini tidak dapat ditampilkan.",
+  fileUploadAccepted: "Format: {types}",
+  fileUploadMaxSize: "Ukuran maks: {size}",
+  fileUploadSelect: "Pilih berkas",
+  fileUploadDownload: "Unduh",
+  fileUploadPreview: "Pratinjau",
+  fileUploadEmpty: "Belum ada berkas",
+  fileUploadInvalidType: "Tipe berkas tidak diizinkan",
+  fileUploadFileTooLarge: "Berkas melebihi ukuran maks ({size})",
+  fileUploadBlockedNotClean: "Tidak tersedia sebelum pindai aman",
+  fileStatusPendingScan: "Menunggu pindai",
+  fileStatusQuarantined: "Dikarantina",
+  fileStatusClean: "Aman",
+  fileStatusRejected: "Ditolak",
+  calendarAgendaLabel: "Jadwal agenda",
+  calendarEmpty: "Tidak ada jadwal",
+  calendarNoDate: "Belum terjadwal",
 });
 
 /**

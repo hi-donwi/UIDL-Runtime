@@ -74,7 +74,7 @@ const FORM_WIDGETS = new Set(["TextField", "Checkbox", "Switch", "Slider", "Sele
  * inferred from the widget so a document's `{ setState: { value: null } }` keeps one meaning:
  * "whatever this event carried".
  */
-const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange"]);
+const VALUE_EVENTS = new Set(["onPageChange", "onPageSizeChange", "onFileSelect", "onFileAction", "onEventSelect"]);
 
 /**
  * Renders a node and everything below it once, for the scope given. `renderUIDocument` renders

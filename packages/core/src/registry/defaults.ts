@@ -36,6 +36,9 @@ import {
 } from "../components/primitives";
 import { BarcodeSVG, DataMatrixSVG, QRCodeSVG } from "../components/BarcodeAndQRCode";
 import { IconWidget } from "../components/icons";
+import { FileUpload } from "../components/FileUpload";
+import { RichText } from "../components/RichText";
+import { CalendarView } from "../components/CalendarView";
 
 function prop(
   name: string,
@@ -74,6 +77,7 @@ const formControlProps = [
 ];
 const optionProps = [prop("options", "array", "Array of { value, label, disabled? } options.")];
 const closeEvent = event("onClose", "close", "Fires when the component requests dismissal.");
+const parity = (android: "list" | "text" | "unavailable", flutter = android, rust = android) => ({ android: { supported: false, fallback: android }, flutter: { supported: false, fallback: flutter }, rust: { supported: false, fallback: rust } });
 
 export const defaultWidgets: WidgetManifest[] = [
   {
@@ -525,6 +529,64 @@ export const defaultWidgets: WidgetManifest[] = [
     acceptsChildren: false,
     defaultProps: { value: "UDI-13485" },
     propDescriptors: [prop("value", "string"), prop("size", "number")],
+    hideFromPalette: true,
+  },
+  {
+    type: "FileUpload",
+    component: FileUpload,
+    category: "form",
+    acceptsChildren: false,
+    defaultProps: {},
+    propDescriptors: [
+      prop("label", "string"),
+      prop("aria-label", "string"),
+      prop("accept", "array"),
+      prop("maxSizeBytes", "number"),
+      prop("multiple", "boolean"),
+      prop("disabled", "boolean"),
+      prop("files", "array", undefined, { bindable: true }),
+      prop("progress", "number", undefined, { bindable: true }),
+      prop("status", "enum", undefined, { values: ["pending_scan", "quarantined", "clean", "rejected"] }),
+      prop("error", "string"),
+      prop("emptyMessage", "string"),
+    ],
+    events: ["onFileSelect", "onFileAction"],
+    eventDescriptors: [event("onFileSelect", "event"), event("onFileAction", "event")],
+    parity: parity("list", "list", "unavailable"),
+    hideFromPalette: true,
+  },
+  {
+    type: "RichText",
+    component: RichText,
+    category: "base",
+    acceptsChildren: false,
+    defaultProps: { value: "" },
+    propDescriptors: [
+      prop("value", "string", undefined, { bindable: true }),
+      prop("aria-label", "string"),
+      prop("className", "string"),
+    ],
+    parity: parity("text"),
+    hideFromPalette: true,
+  },
+  {
+    type: "CalendarView",
+    component: CalendarView,
+    category: "data",
+    acceptsChildren: false,
+    defaultProps: { viewMode: "agenda" },
+    propDescriptors: [
+      prop("title", "string"),
+      prop("aria-label", "string"),
+      prop("events", "array", undefined, { bindable: true }),
+      prop("emptyMessage", "string"),
+      prop("locale", "string"),
+      prop("viewMode", "enum", undefined, { values: ["agenda", "schedule"] }),
+      prop("selectedEventId", "string", undefined, { bindable: true }),
+    ],
+    events: ["onEventSelect"],
+    eventDescriptors: [event("onEventSelect", "event")],
+    parity: parity("list"),
     hideFromPalette: true,
   },
   {
