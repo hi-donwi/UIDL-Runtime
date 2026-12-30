@@ -8,30 +8,12 @@ import {
   isSafeCanonicalUrl,
   isSafeRoutePath,
 } from "../schema/siteManifestConstants.js";
+import { CATALOG_DEFAULT_PRIVATE_COLUMNS } from "../schema/privateColumns.js";
 import { collectSiteManifestFindings, type SiteManifestPolicyTarget } from "../schema/siteManifestRules.js";
 import type { CatalogPageMeta, CompileCatalogOptions } from "./catalog.js";
 import type { LocalizedText } from "./types.js";
 
-/** Sensitive column names blocked on public guest catalog views by default. */
-export const CATALOG_DEFAULT_PRIVATE_COLUMNS: readonly string[] = [
-  "cost",
-  "unit_cost",
-  "cost_price",
-  "cogs",
-  "hpp",
-  "margin",
-  "gross_margin",
-  "profit",
-  "supplier_cost",
-  "internal_note",
-  "internal_notes",
-  "private_note",
-  "private_notes",
-  "secret",
-  "token",
-  "password",
-  "api_key",
-] as const;
+export { CATALOG_DEFAULT_PRIVATE_COLUMNS };
 
 const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9_-]*$/;
 

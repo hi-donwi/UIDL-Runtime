@@ -47,6 +47,7 @@ export const SITE_MANIFEST_ISSUE_CODES = [
   "unsafe_markup_or_script",
   "unsafe_canonical_url",
   "private_column_exposed",
+  "invalid_json_ld",
 ] as const;
 export type SiteManifestIssueCode = (typeof SITE_MANIFEST_ISSUE_CODES)[number];
 

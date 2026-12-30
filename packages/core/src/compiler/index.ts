@@ -148,3 +148,36 @@ export {
   formatMessage,
 } from "../i18n/runtimeMessages.js";
 export type { RuntimeMessages, RuntimeMessageKey } from "../i18n/runtimeMessages.js";
+
+export {
+  DEFAULT_PRIVATE_CACHE_CONTROL,
+  DEFAULT_PRIVATE_ROBOTS,
+  DEFAULT_PUBLIC_MAX_AGE_SECONDS,
+  DEFAULT_PUBLIC_ROBOTS,
+  DEFAULT_PUBLIC_S_MAX_AGE_SECONDS,
+  SITE_JSON_LD_TYPES,
+  buildRobotsTxt,
+  buildRouteSeoMetadata,
+  buildSitemapXml,
+  listSitemapUrls,
+  renderRouteSeo,
+  renderSeoHeadHtml,
+  resolveRouteCacheControl,
+  serializeSafeJsonLd,
+} from "../schema/siteManifestHeaders.js";
+
+export type {
+  BuildRouteSeoMetadataOptions,
+  PrivateCacheDirective,
+  RenderRouteSeoOptions,
+  RenderedRouteSeo,
+  ResolveRouteCacheControlOptions,
+  RobotsTxtOptions,
+  RouteSeoContent,
+  RouteSeoMetadata,
+  RouteSeoOpenGraph,
+  SiteJsonLdType,
+  SiteOgType,
+  SiteSeoLocale,
+  SitemapOptions,
+} from "../schema/siteManifestHeaders.js";

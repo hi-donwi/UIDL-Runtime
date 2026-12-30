@@ -132,7 +132,13 @@ export {
   DEFAULT_PUBLIC_MAX_AGE_SECONDS,
   DEFAULT_PUBLIC_ROBOTS,
   DEFAULT_PUBLIC_S_MAX_AGE_SECONDS,
+  SITE_JSON_LD_TYPES,
+  buildRobotsTxt,
   buildRouteSeoMetadata,
+  buildSitemapXml,
+  listSitemapUrls,
+  renderRouteSeo,
+  renderSeoHeadHtml,
   resolveRouteCacheControl,
   serializeSafeJsonLd,
 } from "./schema/siteManifestHeaders";
@@ -140,8 +146,16 @@ export type {
   BuildRouteSeoMetadataOptions,
   PrivateCacheDirective,
   ResolveRouteCacheControlOptions,
+  RenderRouteSeoOptions,
+  RenderedRouteSeo,
+  RobotsTxtOptions,
+  RouteSeoContent,
   RouteSeoMetadata,
   RouteSeoOpenGraph,
+  SiteJsonLdType,
+  SiteOgType,
+  SiteSeoLocale,
+  SitemapOptions,
 } from "./schema/siteManifestHeaders";
 export { createThemeEngine } from "./theme/engine";
 export type { ThemeEngine } from "./theme/engine";

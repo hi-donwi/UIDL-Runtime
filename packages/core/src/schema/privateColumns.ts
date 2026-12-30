@@ -1,0 +1,20 @@
+/** Sensitive field names that never belong in public guest output (zero runtime dependencies). */
+export const CATALOG_DEFAULT_PRIVATE_COLUMNS: readonly string[] = [
+  "cost",
+  "unit_cost",
+  "cost_price",
+  "cogs",
+  "hpp",
+  "margin",
+  "gross_margin",
+  "profit",
+  "supplier_cost",
+  "internal_note",
+  "internal_notes",
+  "private_note",
+  "private_notes",
+  "secret",
+  "token",
+  "password",
+  "api_key",
+] as const;
