@@ -21,6 +21,9 @@ import {
   type SiteManifestViewContext,
 } from "./siteManifestMultiPage";
 import { collectSiteManifestFindings } from "./siteManifestRules";
+import { SiteManifestSeoSchema, type SiteManifestSeo } from "./siteManifestSeoSchema";
+
+export { SiteManifestSeoSchema, type SiteManifestSeo };
 
 export {
   PRIVATE_ROUTE_KINDS,
@@ -65,15 +68,6 @@ export const SiteManifestBindingSchema = z
     view: z.string().min(1).optional(),
     query: z.string().min(1).optional(),
     columns: z.array(z.string().min(1)).optional(),
-  })
-  .strict();
-
-export const SiteManifestSeoSchema = z
-  .object({
-    title: z.string().min(1).optional(),
-    description: z.string().optional(),
-    canonical: z.string().min(1).optional(),
-    robots: z.string().min(1).optional(),
   })
   .strict();
 
@@ -145,7 +139,6 @@ export function createSiteManifestSchema(options?: SiteManifestValidationOptions
 export const SiteManifestSchema = createSiteManifestSchema();
 
 export type SiteManifestBinding = z.infer<typeof SiteManifestBindingSchema>;
-export type SiteManifestSeo = z.infer<typeof SiteManifestSeoSchema>;
 export type SiteManifestSection = z.infer<typeof SiteManifestSectionSchema>;
 export type SiteManifestRoute = z.infer<typeof SiteManifestRouteSchema>;
 export type SiteManifestHostCapabilities = z.infer<typeof SiteManifestHostCapabilitiesSchema>;

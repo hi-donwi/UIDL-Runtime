@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **SEO output for Site/Portal Manifest sites.** A section's `seo` block also takes `locales` (`id`, `en`), `og`
+  (`image`, `type`) and `jsonLd` (`Product`, `Article`, `Organization` or `FAQPage`). `renderRouteSeo` returns the
+  escaped `<head>` tags and response headers of a request, `buildSitemapXml` and `buildRobotsTxt` cover the public
+  routes, and `uidl-runtime/recipes` exports them without React or zod. A private route gets `noindex` and
+  `no-store` and nothing else. Validation has the new issue code `invalid_json_ld`. A validator of an earlier
+  release rejects a manifest that uses the new members.
 - **A component takes parameters** (ADR-0029). A definition declares `params`, an instance gives `args`, and the content
   reads `{"$bind": "param.<name>"}` in props, expressions, conditions, repeats and actions. A parameter of the type
   `action` holds what a button inside the component does. Data that is given as an argument stays data: it never becomes

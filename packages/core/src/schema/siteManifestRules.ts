@@ -6,7 +6,6 @@ import {
   SITE_SECTION_TYPES,
   isPrivateRoute,
   isPublicGuestRoute,
-  isSafeCanonicalUrl,
   isSafeRoutePath,
   normalizeRoutePath,
   type SiteCacheMode,
@@ -18,6 +17,8 @@ import {
 import { checkNavigationRules, type PolicyNavGroupTarget } from "./siteManifestNavChecks";
 import { checkAuthorizedBindingRules, checkUnsafeText, checkViewContextRules } from "./siteManifestPolicyChecks";
 import { detectRouteCollisions } from "./siteManifestRouteCollision";
+import { checkSectionSeo } from "./siteManifestSeoChecks";
+import type { SiteManifestSeo } from "./siteManifestSeoSchema";
 
 export interface SiteManifestPolicyTarget {
   routes: readonly {
@@ -30,7 +31,7 @@ export interface SiteManifestPolicyTarget {
       type: string;
       binding?: { view?: string; query?: string; columns?: readonly string[] };
       visibility?: string;
-      seo?: { title?: string; description?: string; canonical?: string; robots?: string };
+      seo?: SiteManifestSeo;
     }[];
     cache: SiteCacheMode;
   }[];
@@ -64,24 +65,6 @@ function checkSectionColumns(
   });
 }
 
-function checkSectionSeo(
-  findings: ManifestRuleFinding[],
-  seo: SiteManifestPolicyTarget["routes"][number]["sections"][number]["seo"],
-  seoPath: Array<string | number>,
-): void {
-  if (!seo) return;
-  checkUnsafeText(findings, seo.title, [...seoPath, "title"], "seo.title");
-  checkUnsafeText(findings, seo.description, [...seoPath, "description"], "seo.description");
-  checkUnsafeText(findings, seo.robots, [...seoPath, "robots"], "seo.robots");
-  if (seo.canonical !== undefined && !isSafeCanonicalUrl(seo.canonical)) {
-    findings.push({
-      code: "unsafe_canonical_url",
-      pathSegments: [...seoPath, "canonical"],
-      message: "seo.canonical must be a safe relative path or http(s) URL without markup or scripts",
-    });
-  }
-}
-
 function checkSectionRules(
   findings: ManifestRuleFinding[],
   section: SiteManifestPolicyTarget["routes"][number]["sections"][number],
@@ -103,7 +86,7 @@ function checkSectionRules(
   checkUnsafeText(findings, section.binding?.query, [...sectionPath, "binding", "query"], "binding.query");
   checkSectionColumns(findings, section.binding?.columns, sectionPath, privateColumnSet);
   checkAuthorizedBindingRules(findings, routeActorKinds, section.binding, sectionPath, options?.authorizedBindings);
-  checkSectionSeo(findings, section.seo, [...sectionPath, "seo"]);
+  checkSectionSeo(findings, section.seo, [...sectionPath, "seo"], options?.privateColumns);
 }
 
 function checkRouteRules(
