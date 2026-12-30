@@ -1,8 +1,14 @@
+import type { ComponentRegistry } from "../types";
 import { defaultRegistry } from "../registry/registry";
+import { filterAllowedWidgets, type EditorCapabilities } from "./contract";
 
 export interface WidgetPaletteProps {
   onSelectWidget: (widgetType: string) => void;
   selectedNodeId: string | null;
+  /** Optional host-provided registry. Defaults to `defaultRegistry`. */
+  registry?: ComponentRegistry;
+  /** Optional capability allowlist filtering visible widgets fail-closed. */
+  capabilities?: EditorCapabilities;
   className?: string;
 }
 
@@ -18,9 +24,11 @@ const categories = [
 export function WidgetPalette({
   onSelectWidget,
   selectedNodeId,
+  registry,
+  capabilities,
   className,
 }: WidgetPaletteProps) {
-  const widgets = defaultRegistry.list().filter((widget) => !widget.hideFromPalette);
+  const widgets = filterAllowedWidgets(registry ?? defaultRegistry, capabilities);
 
   const grouped = categories.reduce<Record<string, typeof widgets>>((acc, category) => {
     acc[category.id] = widgets.filter((widget) => widget.category === category.id);

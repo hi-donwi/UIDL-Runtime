@@ -1,10 +1,10 @@
 import React, { useCallback, useMemo } from "react";
-import type { UIDLDocument } from "../types";
+import type { ComponentRegistry, UIDLDocument } from "../types";
 import { UIDocumentRenderer } from "../renderer/UIDocumentRenderer";
 import type { ApiAllowlist } from "../actions/interpreter";
 import { defaultLightTheme, defaultDarkTheme } from "../theme/presets";
 import type { DocumentStateStore } from "../state/createDocumentState";
-import type { CommandHandler, MutationHandler } from "../types/actions";
+import type { CommandHandler, DownloadHandler, MutationHandler } from "../types/actions";
 
 export interface CanvasProps {
   document: UIDLDocument;
@@ -15,11 +15,14 @@ export interface CanvasProps {
   themeMode?: "light" | "dark";
   stateStore?: DocumentStateStore;
   dataSources?: Record<string, unknown>;
+  registry?: ComponentRegistry;
   mutationHandler?: MutationHandler;
   commandHandler?: CommandHandler;
+  downloadHandler?: DownloadHandler;
   apiAllowlist?: ApiAllowlist;
   apiMaxResponseBytes?: number;
   apiMaxConcurrentCalls?: number;
+  onRouteChange?: (route: string | Record<string, unknown>) => void;
   className?: string;
 }
 
@@ -31,10 +34,6 @@ interface RenderErrorBoundaryState {
   error: Error | null;
 }
 
-// A plain try/catch around a function call (the old approach) can't catch errors thrown while
-// rendering a React component — only an error boundary can. Needed now that the document is
-// rendered by <UIDocumentRenderer /> (a real component, for dialog/snackbar support) instead of
-// a single renderUIDocument() call inside useMemo.
 class RenderErrorBoundary extends React.Component<RenderErrorBoundaryProps, RenderErrorBoundaryState> {
   state: RenderErrorBoundaryState = { error: null };
 
@@ -66,19 +65,20 @@ export function Canvas({
   themeMode = "light",
   stateStore,
   dataSources,
+  registry,
   mutationHandler,
   commandHandler,
+  downloadHandler,
   apiAllowlist,
   apiMaxResponseBytes,
   apiMaxConcurrentCalls,
+  onRouteChange,
   className,
 }: CanvasProps) {
-  const theme = useMemo(() => {
-    if (themeMode === "dark") {
-      return defaultDarkTheme;
-    }
-    return defaultLightTheme;
-  }, [themeMode]);
+  const theme = useMemo(
+    () => (themeMode === "dark" ? defaultDarkTheme : defaultLightTheme),
+    [themeMode],
+  );
 
   const handleCanvasClick = useCallback(
     (e: React.MouseEvent) => {
@@ -111,11 +111,14 @@ export function Canvas({
             theme={theme}
             stateStore={stateStore}
             dataSources={dataSources}
+            registry={registry}
             mutationHandler={mutationHandler}
             commandHandler={commandHandler}
+            downloadHandler={downloadHandler}
             apiAllowlist={apiAllowlist}
             apiMaxResponseBytes={apiMaxResponseBytes}
             apiMaxConcurrentCalls={apiMaxConcurrentCalls}
+            onRouteChange={onRouteChange}
           />
         </RenderErrorBoundary>
       </div>

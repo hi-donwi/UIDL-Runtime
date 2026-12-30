@@ -1,7 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, useRef } from "react";
-import type { UIDLDocument } from "../types";
-import { DocumentSchema } from "../schemas/document";
-import { createEditorStore } from "./store";
+import { useMemo, useRef, useState } from "react";
+import type { ComponentRegistry, UIDLDocument } from "../types";
 import { createDocumentState } from "../state/createDocumentState";
 import { Canvas } from "./Canvas";
 import { WidgetPalette } from "./WidgetPalette";
@@ -9,143 +7,98 @@ import { LayerTree } from "./LayerTree";
 import { PropertyPanel } from "./PropertyPanel";
 import { StylePanel } from "./StylePanel";
 import { ValidationStatus } from "./ValidationStatus";
-import { defaultRegistry } from "../registry/registry";
 import type { ApiAllowlist } from "../actions/interpreter";
-import type { CommandHandler, MutationHandler } from "../types/actions";
+import type { CommandHandler, DownloadHandler, MutationHandler } from "../types/actions";
+import type {
+  EditorCapabilities,
+  EditorDocumentChangeEvent,
+  EditorEffectBlockedEvent,
+  EditorRevision,
+  EditorRevisionConflictEvent,
+} from "./contract";
+import { useControlledEditor } from "./useControlledEditor";
 
 export interface EditorProps {
+  /** Initial document for uncontrolled mode. Ignored once `document` is passed. */
   initialDocument?: UIDLDocument;
+  /** Controlled UIDL document owned by the host. */
+  document?: UIDLDocument;
+  /** External optimistic revision token paired with `document`. */
+  revision?: EditorRevision;
+  /** Emitted on edits in controlled mode with `{ document, baseRevision }`. */
+  onDocumentChange?: (event: EditorDocumentChangeEvent) => void;
+  /** Emitted when an external revision diverges from an in-flight local edit. */
+  onRevisionConflict?: (event: EditorRevisionConflictEvent) => void;
+  /** Optional host-provided component registry. Defaults to `defaultRegistry`. */
+  registry?: ComponentRegistry;
+  /** Optional allowlist of permitted widgets, sections, and host commands. */
+  capabilities?: EditorCapabilities;
+  /** When true, outbound preview and file effects are disabled fail-closed. */
+  effectsDisabled?: boolean;
+  /** Diagnostic hook called whenever an effect is blocked by policy or preview mode. */
+  onEffectBlocked?: (event: EditorEffectBlockedEvent) => void;
   /** Host-owned handler for live-preview `mutate` actions; unset means mutations are disabled. */
   mutationHandler?: MutationHandler;
   /** Host-owned handler for live-preview `command` actions; unset means commands are disabled. */
   commandHandler?: CommandHandler;
+  /** Host-owned handler for live-preview `download` actions; unset means downloads are disabled. */
+  downloadHandler?: DownloadHandler;
   /** Hosts the live preview's `api` actions are allowed to call; unset means they're disabled. */
   apiAllowlist?: ApiAllowlist;
   /** Max `api` response body size in bytes before the request is aborted. Default 5MB. */
   apiMaxResponseBytes?: number;
   /** Max number of `api` actions to run concurrently; further calls fail fast. Default 6. */
   apiMaxConcurrentCalls?: number;
+  /** Host-owned navigation handler for preview `navigate` actions. */
+  onRouteChange?: (route: string | Record<string, unknown>) => void;
   className?: string;
 }
 
 export function Editor({
   initialDocument,
+  document: controlledDocument,
+  revision,
+  onDocumentChange,
+  onRevisionConflict,
+  registry,
+  capabilities,
+  effectsDisabled,
+  onEffectBlocked,
   mutationHandler,
   commandHandler,
+  downloadHandler,
   apiAllowlist,
   apiMaxResponseBytes,
   apiMaxConcurrentCalls,
+  onRouteChange,
   className,
 }: EditorProps) {
-  const useStore = useMemo(() => createEditorStore(initialDocument), [initialDocument]);
-  const state = useStore();
   const [activeTab, setActiveTab] = useState<"properties" | "style">("properties");
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const document = state.document;
-  const selectedNode = useMemo(() => {
-    if (!state.selectedNodeId) return null;
-    return state.flatNodeMap.get(state.selectedNodeId) ?? null;
-  }, [state.flatNodeMap, state.selectedNodeId]);
+  const editor = useControlledEditor({
+    initialDocument,
+    controlledDocument,
+    revision,
+    onDocumentChange,
+    onRevisionConflict,
+    registry,
+    capabilities,
+    effectsDisabled,
+    onEffectBlocked,
+    mutationHandler,
+    commandHandler,
+    downloadHandler,
+    apiAllowlist,
+    onRouteChange,
+  });
 
+  const { state, activeDocument, activeRegistry, selectedNodeId, selectedNode, previewEffects } = editor;
   const useDocumentState = useMemo(
-    () => createDocumentState(document.state),
-    [document.state],
+    () => createDocumentState(activeDocument.state),
+    [activeDocument.state],
   );
   const documentState = useDocumentState();
-
-  const validateDocument = useCallback(() => {
-    const { document: currentDocument, setValidationErrors } = useStore.getState();
-    const result = DocumentSchema.safeParse(currentDocument);
-    if (!result.success) {
-      const errors = (result.error as { issues: Array<{ path: (string | number)[]; message: string }> }).issues.map((err) => ({
-        path: err.path.join("."),
-        message: err.message,
-        severity: "error" as const,
-      }));
-      setValidationErrors(errors);
-    } else {
-      setValidationErrors([]);
-    }
-  }, [useStore]);
-
-  useEffect(() => {
-    const unsubscribe = useStore.subscribe((current, previous) => {
-      if (current.document !== previous.document) {
-        validateDocument();
-      }
-    });
-    validateDocument();
-    return unsubscribe;
-  }, [useStore, validateDocument]);
-
-  const handleSelectWidget = useCallback(
-    (widgetType: string) => {
-      if (!state.selectedNodeId) return;
-      const selectedNode = state.flatNodeMap.get(state.selectedNodeId);
-      if (!selectedNode) return;
-
-      const widget = defaultRegistry.get(selectedNode.type);
-      const acceptsChildren = widget?.acceptsChildren ?? true;
-
-      if (acceptsChildren) {
-        state.addChild(state.selectedNodeId, widgetType);
-      }
-    },
-    [state],
-  );
-
-  const handleSave = useCallback(() => {
-    const json = JSON.stringify(state.document, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = window.document.createElement("a");
-    a.href = url;
-    a.download = `${state.document.name || "document"}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [state.document]);
-
-  const handleLoad = useCallback(
-    (e: React.ChangeEvent<HTMLInputElement>) => {
-      const file = e.target.files?.[0];
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        try {
-          const parsed = JSON.parse(event.target?.result as string);
-      const result = DocumentSchema.safeParse(parsed);
-      if (!result.success) {
-        const issues = (result.error as { issues: Array<{ path: (string | number)[]; message: string }> }).issues;
-        useStore.getState().setValidationErrors(
-          issues.map((err) => ({
-            path: err.path.join("."),
-            message: err.message,
-            severity: "error" as const,
-          })),
-        );
-        return;
-      }
-          useStore.getState().setDocument(result.data);
-        } catch {
-          useStore.getState().setValidationErrors([
-            { path: "file", message: "Invalid JSON file", severity: "error" },
-          ]);
-        }
-      };
-      reader.readAsText(file);
-      e.target.value = "";
-    },
-    [useStore],
-  );
-
-  const handleMoveNode = useCallback(
-    (nodeId: string, targetParentId: string, index?: number) => {
-      state.moveNode(nodeId, targetParentId, index);
-    },
-    [state],
-  );
 
   return (
     <div
@@ -163,14 +116,14 @@ export function Editor({
           <div className="flex items-center gap-1">
             <button
               onClick={state.undo}
-              disabled={!state.canUndo}
+              disabled={!editor.canUndo}
               className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-50"
             >
               Undo
             </button>
             <button
               onClick={state.redo}
-              disabled={!state.canRedo}
+              disabled={!editor.canRedo}
               className="rounded-md border border-border px-2 py-1 text-xs disabled:opacity-50"
             >
               Redo
@@ -178,7 +131,7 @@ export function Editor({
           </div>
           <div className="flex items-center gap-1">
             <button
-              onClick={handleSave}
+              onClick={editor.handleSave}
               className="rounded-md border border-border px-2 py-1 text-xs"
             >
               Save
@@ -194,7 +147,7 @@ export function Editor({
               type="file"
               accept="application/json"
               className="hidden"
-              onChange={handleLoad}
+              onChange={editor.handleLoad}
             />
           </div>
           <div className="flex items-center gap-2">
@@ -228,35 +181,40 @@ export function Editor({
       <div className="flex flex-1 overflow-hidden">
         <aside className="w-64 flex-shrink-0">
           <WidgetPalette
-            onSelectWidget={handleSelectWidget}
-            selectedNodeId={state.selectedNodeId}
+            onSelectWidget={editor.handleSelectWidget}
+            selectedNodeId={selectedNodeId}
+            registry={activeRegistry}
+            capabilities={capabilities}
           />
         </aside>
         <aside className="w-64 flex-shrink-0">
           <LayerTree
-            root={document.root}
-            selectedNodeId={state.selectedNodeId}
+            root={activeDocument.root}
+            selectedNodeId={selectedNodeId}
             hoveredNodeId={state.hoveredNodeId}
             onSelectNode={state.selectNode}
             onHoverNode={state.hoverNode}
-            onMoveNode={handleMoveNode}
+            onMoveNode={editor.handleMoveNode}
           />
         </aside>
         <main className="flex-1 overflow-hidden">
           <Canvas
-            document={document}
-            selectedNodeId={state.selectedNodeId}
+            document={activeDocument}
+            selectedNodeId={selectedNodeId}
             hoveredNodeId={state.hoveredNodeId}
             onSelectNode={state.selectNode}
             onHoverNode={state.hoverNode}
             themeMode={state.themeMode}
             stateStore={documentState}
-            dataSources={document.dataSources}
-            mutationHandler={mutationHandler}
-            commandHandler={commandHandler}
-            apiAllowlist={apiAllowlist}
+            dataSources={activeDocument.dataSources}
+            registry={activeRegistry}
+            mutationHandler={previewEffects.mutationHandler}
+            commandHandler={previewEffects.commandHandler}
+            downloadHandler={previewEffects.downloadHandler}
+            apiAllowlist={previewEffects.apiAllowlist}
             apiMaxResponseBytes={apiMaxResponseBytes}
             apiMaxConcurrentCalls={apiMaxConcurrentCalls}
+            onRouteChange={previewEffects.onRouteChange}
           />
         </main>
         <aside className="w-80 flex-shrink-0">
@@ -285,15 +243,9 @@ export function Editor({
             </div>
             <div className="flex-1 overflow-hidden">
               {activeTab === "properties" ? (
-                <PropertyPanel
-                  node={selectedNode}
-                  onUpdateNode={state.updateNode}
-                />
+                <PropertyPanel node={selectedNode} onUpdateNode={editor.handleUpdateNode} />
               ) : (
-                <StylePanel
-                  node={selectedNode}
-                  onUpdateNode={state.updateNode}
-                />
+                <StylePanel node={selectedNode} onUpdateNode={editor.handleUpdateNode} />
               )}
             </div>
           </div>

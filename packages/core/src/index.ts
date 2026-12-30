@@ -43,11 +43,17 @@ export type {
 } from "./types/actions";
 export {
   DocumentSchema,
+  NodeSchema,
+  DefinitionSchema,
+  VisibilitySchema,
+  RepeatSchema,
+  ResponsiveValueSchema,
   LayoutConfigSchema,
   PresentationPresetReferenceSchema,
   DesignTokensSchema,
   ThemePresetsSchema,
 } from "./schemas/document";
+export type { DocumentInput, NodeInput } from "./schemas/document";
 export { ActionSchema, ActionsSchema } from "./schemas/actions";
 export { generateJsonSchemas } from "./schema/jsonSchema";
 export type { JsonSchemaExport } from "./schema/jsonSchema";
@@ -193,8 +199,25 @@ export { createEventBus, ActionInterpreter } from "./actions";
 export type { ActionContext, ActionHostContext } from "./actions";
 export { ERROR_CODES, ERROR_CODE_VALUES } from "./errors/errors";
 export type { ErrorCode } from "./errors/errors";
-export { Editor } from "./editor";
-export type { EditorProps } from "./editor";
+export {
+  Editor,
+  filterAllowedWidgets,
+  isCommandAllowed,
+  isSectionAllowed,
+  isWidgetAllowed,
+  buildGuardedPreviewEffects,
+} from "./editor";
+export type {
+  EditorProps,
+  EditorCapabilities,
+  EditorDocumentChangeEvent,
+  EditorEffectBlockedEvent,
+  EditorEffectKind,
+  EditorRevision,
+  EditorRevisionConflictEvent,
+  GuardedPreviewEffects,
+  PreviewEffectGuardOptions,
+} from "./editor";
 export { QRCodeSVG, BarcodeSVG, DataMatrixSVG } from "./components/BarcodeAndQRCode";
 export { Icon, IconWidget } from "./components/icons";
 export type { IconProps } from "./components/icons";
