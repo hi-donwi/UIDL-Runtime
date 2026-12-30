@@ -4,6 +4,9 @@ export { UIDocumentRenderer } from "./renderer/UIDocumentRenderer";
 export type { UIDocumentRendererProps } from "./renderer/UIDocumentRenderer";
 export type { DocumentErrorHandler, DocumentErrorReport } from "./renderer/documentErrors";
 export { createRegistry, defaultRegistry, registerComponent } from "./registry/registry";
+export { createAiRegistry, type AiRegistryOptions } from "./registry/aiWidgets";
+export * from "./components/ai";
+export * from "./validate/progressiveForm";
 export { UIDL_RUNTIME_VERSION, UIDL_SPEC_VERSION, REGISTRY_VERSION, getRegistryVersion, getRegistryFingerprint, type RegistryVersion } from "./version";
 export { reportDocumentVersion, assertSupportedDocumentVersion, DocumentVersionError } from "./version";
 export type { DocumentVersionReport, DocumentVersionStatus } from "./version";
@@ -42,11 +45,7 @@ export type {
   IfAction,
 } from "./types/actions";
 export {
-  DocumentSchema,
-  NodeSchema,
-  DefinitionSchema,
-  VisibilitySchema,
-  RepeatSchema,
+  DocumentSchema, NodeSchema, DefinitionSchema, VisibilitySchema, RepeatSchema,
   ResponsiveValueSchema,
   LayoutConfigSchema,
   PresentationPresetReferenceSchema,

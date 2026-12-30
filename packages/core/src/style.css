@@ -234,3 +234,6 @@
 
 /* Core widgets (M2-U-R04a: FileUpload, RichText, CalendarView). */
 @source inline("bg-blue-600 border-blue-500 dark:border-gray-600 font-mono italic list-decimal list-disc space-y-1 sr-only underline");
+
+/* Optional conversation and review widgets. */
+@source inline("space-y-3 wrap-anywhere whitespace-pre-wrap");
