@@ -4,7 +4,6 @@
  */
 import {
   SITE_SECTION_TYPES,
-  containsUnsafeMarkupOrScript,
   isPrivateRoute,
   isPublicGuestRoute,
   isSafeCanonicalUrl,
@@ -14,7 +13,11 @@ import {
   type SiteManifestIssueCode,
   type SiteManifestValidationOptions,
   type SiteRouteKind,
+  type SiteSurface,
 } from "./siteManifestConstants";
+import { checkNavigationRules, type PolicyNavGroupTarget } from "./siteManifestNavChecks";
+import { checkAuthorizedBindingRules, checkUnsafeText, checkViewContextRules } from "./siteManifestPolicyChecks";
+import { detectRouteCollisions } from "./siteManifestRouteCollision";
 
 export interface SiteManifestPolicyTarget {
   routes: readonly {
@@ -22,6 +25,7 @@ export interface SiteManifestPolicyTarget {
     kind: SiteRouteKind;
     audience: { actorKinds: readonly string[] };
     layout: string;
+    viewContext?: { layout: string; surface: SiteSurface };
     sections: readonly {
       type: string;
       binding?: { view?: string; query?: string; columns?: readonly string[] };
@@ -30,6 +34,7 @@ export interface SiteManifestPolicyTarget {
     }[];
     cache: SiteCacheMode;
   }[];
+  navigation?: readonly PolicyNavGroupTarget[];
   hostCapabilities: { commands: readonly string[] };
 }
 
@@ -37,21 +42,6 @@ export interface ManifestRuleFinding {
   code: SiteManifestIssueCode;
   pathSegments: Array<string | number>;
   message: string;
-}
-
-function checkUnsafeField(
-  findings: ManifestRuleFinding[],
-  value: string | undefined,
-  pathSegments: Array<string | number>,
-  label: string,
-): void {
-  if (value !== undefined && containsUnsafeMarkupOrScript(value)) {
-    findings.push({
-      code: "unsafe_markup_or_script",
-      pathSegments,
-      message: `${label} must not contain raw HTML, scripts, or dangerous URL schemes`,
-    });
-  }
 }
 
 function checkSectionColumns(
@@ -63,7 +53,7 @@ function checkSectionColumns(
   if (!columns) return;
   columns.forEach((column, colIndex) => {
     const colPath = [...sectionPath, "binding", "columns", colIndex];
-    checkUnsafeField(findings, column, colPath, "binding.columns");
+    checkUnsafeText(findings, column, colPath, "binding.columns");
     if (privateColumnSet?.has(column)) {
       findings.push({
         code: "private_column_exposed",
@@ -80,9 +70,9 @@ function checkSectionSeo(
   seoPath: Array<string | number>,
 ): void {
   if (!seo) return;
-  checkUnsafeField(findings, seo.title, [...seoPath, "title"], "seo.title");
-  checkUnsafeField(findings, seo.description, [...seoPath, "description"], "seo.description");
-  checkUnsafeField(findings, seo.robots, [...seoPath, "robots"], "seo.robots");
+  checkUnsafeText(findings, seo.title, [...seoPath, "title"], "seo.title");
+  checkUnsafeText(findings, seo.description, [...seoPath, "description"], "seo.description");
+  checkUnsafeText(findings, seo.robots, [...seoPath, "robots"], "seo.robots");
   if (seo.canonical !== undefined && !isSafeCanonicalUrl(seo.canonical)) {
     findings.push({
       code: "unsafe_canonical_url",
@@ -96,8 +86,10 @@ function checkSectionRules(
   findings: ManifestRuleFinding[],
   section: SiteManifestPolicyTarget["routes"][number]["sections"][number],
   sectionPath: Array<string | number>,
+  routeActorKinds: readonly string[],
   allowedSectionTypes: ReadonlySet<string>,
   privateColumnSet: ReadonlySet<string> | null,
+  options?: SiteManifestValidationOptions,
 ): void {
   if (!allowedSectionTypes.has(section.type)) {
     findings.push({
@@ -106,10 +98,11 @@ function checkSectionRules(
       message: `Unregistered section type "${section.type}"`,
     });
   }
-  checkUnsafeField(findings, section.visibility, [...sectionPath, "visibility"], "visibility");
-  checkUnsafeField(findings, section.binding?.view, [...sectionPath, "binding", "view"], "binding.view");
-  checkUnsafeField(findings, section.binding?.query, [...sectionPath, "binding", "query"], "binding.query");
+  checkUnsafeText(findings, section.visibility, [...sectionPath, "visibility"], "visibility");
+  checkUnsafeText(findings, section.binding?.view, [...sectionPath, "binding", "view"], "binding.view");
+  checkUnsafeText(findings, section.binding?.query, [...sectionPath, "binding", "query"], "binding.query");
   checkSectionColumns(findings, section.binding?.columns, sectionPath, privateColumnSet);
+  checkAuthorizedBindingRules(findings, routeActorKinds, section.binding, sectionPath, options?.authorizedBindings);
   checkSectionSeo(findings, section.seo, [...sectionPath, "seo"]);
 }
 
@@ -120,6 +113,7 @@ function checkRouteRules(
   seenPaths: Set<string>,
   allowedSections: ReadonlySet<string>,
   privateColumns: ReadonlySet<string> | null,
+  options?: SiteManifestValidationOptions,
 ): void {
   const routePath: Array<string | number> = ["routes", routeIndex];
   if (!isSafeRoutePath(route.path)) {
@@ -145,10 +139,11 @@ function checkRouteRules(
       message: `Private route "${route.path}" (kind "${route.kind}") must use cache "no-store"`,
     });
   }
-  checkUnsafeField(findings, route.layout, [...routePath, "layout"], "layout");
+  checkUnsafeText(findings, route.layout, [...routePath, "layout"], "layout");
+  checkViewContextRules(findings, route, routePath);
   const routePrivateColumns = isPublicGuestRoute(route) ? privateColumns : null;
   route.sections.forEach((section, sectionIndex) => {
-    checkSectionRules(findings, section, [...routePath, "sections", sectionIndex], allowedSections, routePrivateColumns);
+    checkSectionRules(findings, section, [...routePath, "sections", sectionIndex], route.audience.actorKinds, allowedSections, routePrivateColumns, options);
   });
 }
 
@@ -164,12 +159,13 @@ export function collectSiteManifestFindings(
   const privateColumns = options?.privateColumns ? new Set(options.privateColumns) : null;
 
   manifest.routes.forEach((route, routeIndex) => {
-    checkRouteRules(findings, route, routeIndex, seenPaths, allowedSections, privateColumns);
+    checkRouteRules(findings, route, routeIndex, seenPaths, allowedSections, privateColumns, options);
   });
-
+  findings.push(...detectRouteCollisions(manifest.routes));
+  checkNavigationRules(findings, manifest.navigation, seenPaths);
   manifest.hostCapabilities.commands.forEach((command, cmdIndex) => {
     const cmdPath = ["hostCapabilities", "commands", cmdIndex];
-    checkUnsafeField(findings, command, cmdPath, "hostCapabilities.commands");
+    checkUnsafeText(findings, command, cmdPath, "hostCapabilities.commands");
     if (allowedCommands && !allowedCommands.has(command)) {
       findings.push({
         code: "unregistered_command",
@@ -178,6 +174,5 @@ export function collectSiteManifestFindings(
       });
     }
   });
-
   return findings;
 }

@@ -8,6 +8,18 @@ import {
   type SiteManifestValidationIssue,
   type SiteManifestValidationOptions,
 } from "./siteManifestConstants";
+import {
+  SiteManifestAudienceSchema,
+  SiteManifestLocalizedLabelSchema,
+  SiteManifestNavGroupSchema,
+  SiteManifestNavItemSchema,
+  SiteManifestViewContextSchema,
+  type SiteManifestAudience,
+  type SiteManifestLocalizedLabel,
+  type SiteManifestNavGroup,
+  type SiteManifestNavItem,
+  type SiteManifestViewContext,
+} from "./siteManifestMultiPage";
 import { collectSiteManifestFindings } from "./siteManifestRules";
 
 export {
@@ -17,6 +29,7 @@ export {
   SITE_MANIFEST_VERSION,
   SITE_ROUTE_KINDS,
   SITE_SECTION_TYPES,
+  SITE_SURFACES,
   containsUnsafeMarkupOrScript,
   isPrivateRoute,
   isPublicGuestRoute,
@@ -24,21 +37,28 @@ export {
   isSafeRoutePath,
   normalizeRoutePath,
   type SiteCacheMode,
+  type SiteManifestAuthorizedBindings,
+  type SiteManifestBindingAllowlist,
   type SiteManifestIssueCode,
   type SiteManifestValidationIssue,
   type SiteManifestValidationOptions,
   type SiteRouteKind,
   type SiteSectionType,
+  type SiteSurface,
 } from "./siteManifestConstants";
-
-export const SiteManifestAudienceSchema = z
-  .object({
-    actorKinds: z.array(z.string().min(1)),
-    tiers: z.array(z.string().min(1)),
-    roles: z.array(z.string().min(1)),
-    permissions: z.array(z.string().min(1)),
-  })
-  .strict();
+export {
+  SiteManifestAudienceSchema,
+  SiteManifestLocalizedLabelSchema,
+  SiteManifestNavGroupSchema,
+  SiteManifestNavItemSchema,
+  SiteManifestViewContextSchema,
+  type SiteManifestAudience,
+  type SiteManifestLocalizedLabel,
+  type SiteManifestNavGroup,
+  type SiteManifestNavItem,
+  type SiteManifestViewContext,
+};
+export { detectRouteCollisions, type RouteCollisionFinding } from "./siteManifestRouteCollision";
 
 export const SiteManifestBindingSchema = z
   .object({
@@ -72,6 +92,7 @@ export const SiteManifestRouteSchema = z
     kind: z.enum(SITE_ROUTE_KINDS),
     audience: SiteManifestAudienceSchema,
     layout: z.string().min(1),
+    viewContext: SiteManifestViewContextSchema.optional(),
     sections: z.array(SiteManifestSectionSchema),
     cache: z.enum(SITE_CACHE_MODES),
   })
@@ -99,15 +120,13 @@ const BaseSiteManifestSchema = z
     generation: z.number().int().min(1),
     defaultLocale: z.string().min(1),
     routes: z.array(SiteManifestRouteSchema),
+    navigation: z.array(SiteManifestNavGroupSchema).optional(),
     hostCapabilities: SiteManifestHostCapabilitiesSchema,
     editor: SiteManifestEditorSchema,
   })
   .strict();
 
-/**
- * Builds a strict Zod schema for `SiteManifest` with optional host-provided
- * allowlists for section types, commands, and forbidden public guest columns.
- */
+/** Builds a strict Zod schema for `SiteManifest` with optional host policy allowlists. */
 export function createSiteManifestSchema(options?: SiteManifestValidationOptions) {
   return BaseSiteManifestSchema.superRefine((manifest, ctx) => {
     const findings = collectSiteManifestFindings(manifest, options);
@@ -125,7 +144,6 @@ export function createSiteManifestSchema(options?: SiteManifestValidationOptions
 /** Default strict schema enforcing version `1.0` and all built-in safety rules. */
 export const SiteManifestSchema = createSiteManifestSchema();
 
-export type SiteManifestAudience = z.infer<typeof SiteManifestAudienceSchema>;
 export type SiteManifestBinding = z.infer<typeof SiteManifestBindingSchema>;
 export type SiteManifestSeo = z.infer<typeof SiteManifestSeoSchema>;
 export type SiteManifestSection = z.infer<typeof SiteManifestSectionSchema>;
@@ -140,9 +158,7 @@ export type SiteManifestValidationResult =
 
 function formatIssuePath(path: readonly PropertyKey[]): string {
   return path.reduce<string>((acc, segment) => {
-    if (typeof segment === "number") {
-      return `${acc}[${segment}]`;
-    }
+    if (typeof segment === "number") return `${acc}[${segment}]`;
     const key = String(segment);
     return acc ? `${acc}.${key}` : key;
   }, "");
@@ -161,6 +177,7 @@ function resolveIssueCode(issue: z.core.$ZodIssue): SiteManifestIssueCode {
 /**
  * Validates an untrusted value against the versioned Site/Portal Manifest
  * contract and fails closed on unknown versions, unsafe paths/markup,
+ * route collisions, dangling/unsafe navigation, unauthorized bindings,
  * private routes marked public, or unregistered sections/commands.
  */
 export function validateSiteManifest(

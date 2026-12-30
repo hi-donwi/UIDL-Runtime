@@ -8,6 +8,9 @@ export const SITE_MANIFEST_VERSION = "1.0" as const;
 export const SITE_ROUTE_KINDS = ["page", "auth", "portal", "form", "detail"] as const;
 export type SiteRouteKind = (typeof SITE_ROUTE_KINDS)[number];
 
+export const SITE_SURFACES = ["public", "portal", "auth"] as const;
+export type SiteSurface = (typeof SITE_SURFACES)[number];
+
 export const PRIVATE_ROUTE_KINDS = ["auth", "portal", "form"] as const;
 
 export const SITE_SECTION_TYPES = [
@@ -31,10 +34,16 @@ export const SITE_MANIFEST_ISSUE_CODES = [
   "schema_error",
   "unsupported_manifest_version",
   "duplicate_route_path",
+  "route_pattern_collision",
   "unsafe_route_path",
   "unregistered_section_type",
   "unregistered_command",
   "private_route_public_cache",
+  "invalid_view_context_surface",
+  "dangling_navigation_link",
+  "unsafe_navigation_url",
+  "duplicate_navigation_id",
+  "unauthorized_binding",
   "unsafe_markup_or_script",
   "unsafe_canonical_url",
   "private_column_exposed",
@@ -47,6 +56,23 @@ export interface SiteManifestValidationIssue {
   message: string;
 }
 
+/** Per-audience allowlist for Kerangka view, query, and column bindings. */
+export interface SiteManifestBindingAllowlist {
+  /** Authorized Kerangka view names for this audience. */
+  views?: readonly string[];
+  /** Authorized Kerangka query names for this audience. */
+  queries?: readonly string[];
+  /** Optional allowed columns keyed by Kerangka view name. */
+  columns?: Readonly<Record<string, readonly string[]>>;
+  /** Optional private columns explicitly forbidden for this audience. */
+  privateColumns?: readonly string[];
+}
+
+/** Map of actorKind (or `"*"` fallback) to its authorized Kerangka binding allowlist. */
+export interface SiteManifestAuthorizedBindings {
+  byAudience: Readonly<Record<string, SiteManifestBindingAllowlist>>;
+}
+
 export interface SiteManifestValidationOptions {
   /** Override allowed `section.type` values. Defaults to `SITE_SECTION_TYPES`. */
   allowedSectionTypes?: readonly string[];
@@ -54,6 +80,8 @@ export interface SiteManifestValidationOptions {
   allowedCommands?: readonly string[];
   /** Optional list of private column names forbidden in public guest route bindings. */
   privateColumns?: readonly string[];
+  /** Optional caller-supplied Kerangka view/query/column allowlist per audience. */
+  authorizedBindings?: SiteManifestAuthorizedBindings;
 }
 
 const UNSAFE_MARKUP_PATTERNS: readonly RegExp[] = [
@@ -74,6 +102,7 @@ function hasControlChar(value: string): boolean {
   }
   return false;
 }
+
 const UNSAFE_SCHEME_PATTERN = /(?:^|\/)(?:javascript|vbscript|data|http|https|file):/i;
 const ISSUE_CODE_SET: ReadonlySet<string> = new Set(SITE_MANIFEST_ISSUE_CODES);
 const PRIVATE_KIND_SET: ReadonlySet<string> = new Set(PRIVATE_ROUTE_KINDS);
@@ -123,10 +152,21 @@ export function isSafeCanonicalUrl(value: string): boolean {
   }
 }
 
-/** Returns true for non-static or private route kinds and `/portal/*` paths. */
-export function isPrivateRoute(route: { path: string; kind: SiteRouteKind }): boolean {
+/** Returns true for non-static or private route kinds, `/portal/*` paths, or auth/portal surfaces. */
+export function isPrivateRoute(route: {
+  path: string;
+  kind: SiteRouteKind;
+  viewContext?: { surface: SiteSurface };
+}): boolean {
   const normalized = normalizeRoutePath(route.path);
-  return PRIVATE_KIND_SET.has(route.kind) || normalized === "/portal" || normalized.startsWith("/portal/");
+  const surface = route.viewContext?.surface;
+  return (
+    PRIVATE_KIND_SET.has(route.kind) ||
+    normalized === "/portal" ||
+    normalized.startsWith("/portal/") ||
+    surface === "auth" ||
+    surface === "portal"
+  );
 }
 
 /** Returns true only when a route is explicitly public, cacheable, and open to guest/anonymous actors. */
@@ -135,6 +175,7 @@ export function isPublicGuestRoute(route: {
   kind: SiteRouteKind;
   cache: SiteCacheMode;
   audience: { actorKinds: readonly string[] };
+  viewContext?: { surface: SiteSurface };
 }): boolean {
   if (isPrivateRoute(route) || route.cache !== "public") {
     return false;
