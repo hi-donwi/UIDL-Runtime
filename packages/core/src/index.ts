@@ -365,6 +365,23 @@ export type {
   LandingPageMeta,
   CompileLandingOptions,
 } from "./compiler/landing.js";
+export { compileCatalogPage, CATALOG_DEFAULT_PRIVATE_COLUMNS } from "./compiler/catalog.js";
+export type {
+  CatalogSummaryMetric,
+  CatalogFilterOption,
+  CatalogFilterSpec,
+  CatalogPublicViewBinding,
+  CatalogPageMeta,
+  CompileCatalogOptions,
+} from "./compiler/catalog.js";
+export { compileB2bPortalPreset } from "./compiler/b2bPortal.js";
+export type {
+  PortalAudienceInput,
+  PortalListResource,
+  PortalFormResource,
+  B2bPortalPresetInput,
+  B2bPortalPresetResult,
+} from "./compiler/b2bPortal.js";
 export { compilePage, CapabilityValidationError } from "./compiler/compilePage.js";
 export {
   createRemotePageCompiler,

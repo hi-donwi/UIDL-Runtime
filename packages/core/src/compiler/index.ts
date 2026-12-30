@@ -105,6 +105,27 @@ export type {
   CapabilityIssue,
 } from "./types.js";
 
+export { compileCatalogPage, CATALOG_DEFAULT_PRIVATE_COLUMNS } from "./catalog.js";
+
+export type {
+  CatalogSummaryMetric,
+  CatalogFilterOption,
+  CatalogFilterSpec,
+  CatalogPublicViewBinding,
+  CatalogPageMeta,
+  CompileCatalogOptions,
+} from "./catalog.js";
+
+export { compileB2bPortalPreset } from "./b2bPortal.js";
+
+export type {
+  PortalAudienceInput,
+  PortalListResource,
+  PortalFormResource,
+  B2bPortalPresetInput,
+  B2bPortalPresetResult,
+} from "./b2bPortal.js";
+
 export { compilePage, CapabilityValidationError } from "./compilePage.js";
 
 export {
