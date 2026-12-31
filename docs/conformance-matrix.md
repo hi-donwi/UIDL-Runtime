@@ -35,7 +35,7 @@ Action fixtures assert vocabulary/schema accept, not execution. Android and Flut
 
 ## 1.1 Widget capability matrix
 
-Honest coverage of the 37 React `defaultWidgets` types. Native columns mean the type is registered and exposes the same document data (labels, rows, titles, encoded values). Pixel-identical React charts/QR encoders are still out of scope. ListView/GridView match React: they are child containers, not DataTable. The Rust runtime draws nothing: it resolves a node of each of these types and hands it to its host.
+Honest coverage of the 38 React `defaultWidgets` types. Native columns mean the type is registered and exposes the same document data (labels, rows, titles, encoded values). Pixel-identical React charts/QR encoders are still out of scope. ListView/GridView match React: they are child containers, not DataTable. The Rust runtime draws nothing: it resolves a node of each of these types and hands it to its host.
 
 | Widget | Web / React | Flutter | Android Compose tree |
 |---|---|---|---|
@@ -50,6 +50,7 @@ Honest coverage of the 37 React `defaultWidgets` types. Native columns mean the 
 | Image | implemented | implemented | implemented |
 | Button | implemented | implemented | implemented |
 | Badge | implemented | implemented | implemented |
+| DescriptionList | implemented | not registered | not registered |
 | TextField | implemented | implemented | implemented |
 | Checkbox | implemented | implemented | implemented |
 | Switch | implemented | implemented | implemented |
@@ -76,6 +77,20 @@ Honest coverage of the 37 React `defaultWidgets` types. Native columns mean the 
 | QRCode | implemented | implemented | implemented |
 | Barcode | implemented | implemented | implemented |
 | DataMatrix | implemented | implemented | implemented |
+
+### Members that only the React runtime reads
+
+A native runtime takes a document with these members and does not act on them.
+
+| Member | What a native runtime does today | What the document author does |
+|---|---|---|
+| `Button.confirm`, and `StateTransition.confirm` of the form recipe | **Runs `onClick` at once, without asking** | Does not send a destructive action to a native target this way. Asks with a `Dialog` bound to state, whose own button runs the action |
+| `$query` filter `omitWhenEmpty` | Sends the filter with its empty value | Leaves the filter out of the document, or lets the host drop empty values |
+| `format: "decimal"` | Show the stored string without grouping | Sends the formatted text in the rows |
+| Page composition by class hooks (`uidl-list-page`, `uidl-shell` and the others) | Ignore them; native screens keep their own spacing. The Java generator emits none | Needs no change: they alter how a node looks, not what it does |
+| `DescriptionList` | Shows no facts, because the type is not registered | Uses `Text` nodes |
+| `DataTable` `valueLabels`, `narrowLayout`, `status`, `sortable` | Shows stored values in plain columns | Sends display text in the rows |
+| `Sidebar` `collapsible`, control `help`, `required` and `valueType`, `Button` `loading` and `danger` | Ignores them | Needs no change: they alter how a node looks, not what it does |
 
 ---
 

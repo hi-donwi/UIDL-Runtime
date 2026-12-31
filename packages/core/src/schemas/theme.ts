@@ -12,9 +12,7 @@ export const TypographyTokenSchema = z.object({
 function responsiveValueSchema<T>(valueSchema: z.ZodType<T>) {
   return z.union([
     valueSchema,
-    z.object({
-      base: valueSchema.optional(),
-    }).refine((obj) => Object.keys(obj).length > 0, {
+    z.record(z.string(), valueSchema).refine((obj) => Object.keys(obj).length > 0, {
       message: "Responsive value must have at least one breakpoint or base",
     }),
   ]);

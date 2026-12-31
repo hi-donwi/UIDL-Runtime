@@ -30,7 +30,7 @@ reported as **`UNKNOWN_ACTION`** — never silently ignored.
             "resultPath"?: ..., "errorPath"?: ..., "fieldErrorsPath"?: ...,
             "statusPath"?: ..., "onSuccess"?: <action>, "onError"?: <action>}}
 {"command": {"name": <resolvable>, "payload"?: <resolvable>,
-             "resultPath"?: ..., "errorPath"?: ..., "statusPath"?: ...,
+             "resultPath"?: ..., "errorPath"?: ..., "fieldErrorsPath"?: ..., "statusPath"?: ...,
              "onSuccess"?: <action>, "onError"?: <action>}}
 {"download": {"url": <resolvable>, "filename"?: <resolvable>,
               "resultPath"?: ..., "errorPath"?: ..., "statusPath"?: ...,

@@ -79,6 +79,13 @@ describe("the shipped stylesheet", () => {
     expect(missing).toEqual([]);
   });
 
+  it("defines every row height that the code writes", () => {
+    // Tailwind passes over a name that no rule defines, so neither build above has it.
+    const named = SOURCES.flatMap((folder) => sourceFiles(path.join(src, folder)))
+      .flatMap((file) => withoutComments(file).match(/\b(?:min-)?h-row-[a-z]+/g) ?? []);
+    expect([...new Set(named)].filter((name) => !shipped.has(name))).toEqual([]);
+  });
+
   it("lists as not a class only words that Tailwind still reads from that code", () => {
     const stale = [...NOT_CLASSES.keys()].filter((word) => !scanned.has(word) || shipped.has(word));
     expect(stale).toEqual([]);

@@ -232,7 +232,7 @@ impl Paths {
         Ok(Self {
             status: path("statusPath")?,
             error: path("errorPath")?,
-            fields: if kind == "mutate" {
+            fields: if matches!(kind, "mutate" | "command") {
                 path("fieldErrorsPath")?
             } else {
                 None

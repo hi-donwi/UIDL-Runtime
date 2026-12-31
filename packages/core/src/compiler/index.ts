@@ -106,6 +106,12 @@ export type {
 } from "./types.js";
 
 export { compileCatalogPage, CATALOG_DEFAULT_PRIVATE_COLUMNS } from "./catalog.js";
+export { compileCheckoutPreset } from "./checkoutPreset.js";
+export type { CheckoutPresetInput, CheckoutPresetResult } from "./checkoutPreset.js";
+export { compileMemberPreset } from "./memberPreset.js";
+export type { MemberHostAction, MemberPresetBaseInput, MemberPresetInput, MemberPresetResult } from "./memberPreset.js";
+export { compileForumPreset } from "./forumPreset.js";
+export type { ForumPresetInput, ForumPresetResult } from "./forumPreset.js";
 
 export type {
   CatalogSummaryMetric,

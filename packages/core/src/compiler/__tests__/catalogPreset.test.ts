@@ -76,7 +76,10 @@ describe("compileCatalogPage (U12/U47/U63)", () => {
     expect(validateUidlSemantic(idDoc).valid).toBe(true);
     expect(validateUidlSemantic(enDoc).valid).toBe(true);
 
-    expect(find(idDoc.root, "landing-products-hero-title")?.props).toMatchObject({ value: "Katalog Produk" });
+    expect(find(idDoc.root, "landing-products-hero-title")).toMatchObject({
+      props: { value: "Katalog Produk", className: "wrap-anywhere" },
+      style: { fontSize: { base: "text-3xl", md: "text-5xl" } },
+    });
     expect(find(enDoc.root, "landing-products-hero-title")?.props).toMatchObject({ value: "Product Catalog" });
     expect(find(idDoc.root, "catalog-products-empty-title")?.props).toMatchObject({ value: "Produk tidak ditemukan" });
     expect(find(enDoc.root, "catalog-products-empty-title")?.props).toMatchObject({ value: "No products found" });

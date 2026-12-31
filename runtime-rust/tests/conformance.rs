@@ -13,7 +13,7 @@ use uidl_runtime::{
 /// How many active cases each class has. A case that is added or lost without a change here
 /// fails, so no case is passed over in silence.
 const CASES: [(&str, usize); 10] = [
-    ("action", 11),
+    ("action", 12),
     ("action-exec", 9),
     ("binding", 11),
     ("condition", 10),

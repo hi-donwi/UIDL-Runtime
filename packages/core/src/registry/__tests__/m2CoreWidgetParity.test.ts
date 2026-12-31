@@ -39,7 +39,7 @@ describe("M2-U-R04a core widget registry and parity declarations", () => {
         type: "Column",
         children: [
           { id: "rt", type: "RichText", props: { value: "## Notes\n\nSafe [Link](https://example.com) and <script>alert(1)</script>" } },
-          { id: "fu", type: "FileUpload", props: { label: "Docs", accept: [".pdf"], maxSizeBytes: 1024, files: [{ id: "1", name: "a.pdf", status: "quarantined" }] } },
+          { id: "fu", type: "FileUpload", props: { label: "Docs", accept: [".pdf"], maxSizeBytes: 1024, files: [{ id: "1", name: "a.pdf", status: "quarantined" }] }, events: { onFileAction: [{ showSnackbar: { message: "Opened" } }] } },
           { id: "cv", type: "CalendarView", props: { title: "Agenda", events: [{ id: "e1", title: "Kickoff", start: "2026-12-30T09:00:00Z" }] } },
         ],
       },

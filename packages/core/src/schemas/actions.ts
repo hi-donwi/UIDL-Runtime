@@ -57,6 +57,7 @@ const CommandActionSchema = z.object({
     payload: ResolvableRecordSchema.optional(),
     resultPath: z.string().optional(),
     errorPath: z.string().optional(),
+    fieldErrorsPath: z.string().optional(),
     statusPath: z.string().optional(),
     onSuccess: z.lazy(() => ActionSchema).optional(),
     onError: z.lazy(() => ActionSchema).optional(),

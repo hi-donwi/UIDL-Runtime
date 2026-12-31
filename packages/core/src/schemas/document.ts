@@ -4,6 +4,14 @@ import { ThemePresetSchema } from "./theme";
 
 export const ResponsiveValueSchema = z.record(z.string(), z.unknown());
 
+/** Property-level binding reference; path scope and secret checks remain semantic validation. */
+export const BindingReferenceSchema = z.union([
+  z.string(),
+  z.object({ $bind: z.string() }).strict(),
+]);
+
+export const BindingMapSchema = z.record(z.string(), BindingReferenceSchema);
+
 export const VisibilitySchema = z.object({
   condition: z.unknown().optional(),
   breakpoints: z.array(z.enum(["mobile", "tablet", "desktop", "wide"])).optional(),

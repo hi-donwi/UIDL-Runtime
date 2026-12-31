@@ -14,7 +14,6 @@
  *
  *   FormContainer   w-form (600px) card, `border rounded-lg shadow-lg mx-4`, gray-25 page
  *   FormHeader      h-row-large (3.5rem), px-4, text-xl font-semibold, border-b
- *   TwoColumnForm   1fr/1fr grid, h-row-mid (3rem), border-b, label `ps-4 text-gray-600`
  *   SectionHeader   px-4 py-2.5, text-sm font-semibold, border-b
  */
 
@@ -47,9 +46,7 @@ export const MERIDIAN_FORM_PAGE_FULL_STYLE = {
 export const MERIDIAN_FORM_SHELL_STYLE = {
   display: "flex",
   flexDirection: "column",
-  width: "w-form",
-  maxWidth: "max-w-full",
-  margin: "mx-4 mb-4",
+  margin: "mb-4",
   background: "{primitives.color.surface-elevated}",
   borderWidth: "border",
   borderColor: BORDER,
@@ -62,42 +59,11 @@ export const MERIDIAN_FORM_HEADER_STYLE = {
   display: "flex",
   justifyContent: "space-between",
   alignItems: "center",
-  padding: "px-4",
-  height: "h-row-large",
+  padding: "px-4 py-2",
+  minHeight: "min-h-row-large",
   borderWidth: "border-b",
   borderColor: BORDER,
 } as const;
-
-/** TwoColumnForm — label and control share one row, closed by a rule. */
-export const MERIDIAN_FORM_ROW_STYLE = {
-  borderWidth: "border-b",
-  borderColor: BORDER,
-  minHeight: "min-h-row-mid",
-} as const;
-
-export const MERIDIAN_FORM_ROW_GRID = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
-  alignItems: "center",
-} as const;
-
-/** The label sits in the start column; only it carries the leading padding. */
-export const MERIDIAN_FORM_LABEL_STYLE = {
-  padding: "ps-4",
-  color: TEXT_SECONDARY,
-  fontSize: "text-base",
-} as const;
-
-/** The control sits flush in the end column — the row's rule does the separating. */
-export const MERIDIAN_FORM_CONTROL_STYLE = {
-  padding: "py-2 pe-4",
-} as const;
-
-/**
- * Controls/Base: inside a form row a control is borderless and `size="small"`, because the
- * row it sits in is already bounded. A boxed control there reads as a second frame.
- */
-export const MERIDIAN_FORM_CONTROL_PROPS = { border: false, size: "small" } as const;
 
 /** SectionHeader */
 export const MERIDIAN_SECTION_HEADER_STYLE = {

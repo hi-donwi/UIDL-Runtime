@@ -67,11 +67,15 @@ export function statusColor(status: string, columnColors?: Readonly<Record<strin
  * How a column's values are printed. Mirrors the `fieldtype` distinctions Meridian's formatter
  * actually branches on, not the full widget list — `text` is everything with no special rule.
  */
-export type CellFormat = "text" | "currency" | "number" | "integer" | "date" | "status" | "check";
+/**
+ * `number` is a plain decimal without digit grouping (a rate). `decimal` groups the integer digits
+ * in the column's locale and keeps the fraction exactly as the value has it, also for an integer.
+ */
+export type CellFormat = "text" | "currency" | "number" | "decimal" | "integer" | "date" | "status" | "check";
 
 /** `isNumeric` in utils.ts — the fieldtypes Meridian right-aligns. */
 export function isNumericFormat(format: CellFormat | undefined): boolean {
-  return format === "currency" || format === "number" || format === "integer";
+  return format === "currency" || format === "number" || format === "decimal" || format === "integer";
 }
 
 export interface CellFormatOptions {
@@ -125,6 +129,25 @@ function formatNumeric(value: number, format: CellFormat, options: CellFormatOpt
   return value.toFixed(options.precision ?? DEFAULT_DISPLAY_PRECISION);
 }
 
+/**
+ * A decimal with its integer digits grouped as the locale groups them. The fraction keeps every
+ * digit the value carries: a database decimal is never rounded or padded here, and never passes
+ * through a double. A value that is not a plain decimal stays as written.
+ */
+function formatGroupedDecimal(value: string, options: CellFormatOptions): string {
+  const parts = /^([+-]?)(\d*)(?:\.(\d*))?$/.exec(value.trim());
+  if (!parts || !(parts[2] || parts[3])) return value;
+  const [, sign = "", whole = "", fraction = ""] = parts;
+  const locale = options.locale ?? "en-US";
+  const formatter = cachedFormatter(numberFormats, `${locale}|grouped`, () => new Intl.NumberFormat(locale));
+  const grouped = formatter.format(BigInt(whole || "0"));
+  const minus = sign === "-" ? "-" : "";
+  if (!fraction) return `${minus}${grouped}`;
+  // 1.1 in the same formatter gives the locale's separator; each digit its numerals.
+  const separator = formatter.formatToParts(1.1).find((part) => part.type === "decimal")?.value ?? ".";
+  return `${minus}${grouped}${separator}${[...fraction].map((digit) => formatter.format(Number(digit))).join("")}`;
+}
+
 /** SystemSettings.displayPrecision — Meridian ships 2. */
 const DEFAULT_DISPLAY_PRECISION = 2;
 
@@ -175,6 +198,7 @@ export function formatCellValue(
   }
 
   if (isNumericFormat(format)) {
+    if (format === "decimal") return formatGroupedDecimal(String(value), options);
     if (typeof value === "string" && (format === "integer" || format === "number")) return formatDecimalString(value, format, options);
     const numeric = typeof value === "number" ? value : Number(value);
     if (!Number.isFinite(numeric)) return String(value);

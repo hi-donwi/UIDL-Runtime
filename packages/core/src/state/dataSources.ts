@@ -1,4 +1,5 @@
 import type { DataAdapter, Query, QueryResult } from "../data/types";
+import { withoutEmptyFilters } from "./queryFilters";
 import { hasDataErrorCode } from "../data/errors";
 import { hasOwn } from "../utils/hasOwn";
 import { findPrototypeKey, getByPath } from "./createDocumentState";
@@ -91,7 +92,7 @@ function resolveBindDeep(value: unknown, scope: BindScope): unknown {
 }
 
 export function resolveQueryDescriptor(descriptor: QueryDataSource, scope: BindScope): Query {
-  return resolveBindDeep(descriptor.$query, scope) as Query;
+  return withoutEmptyFilters(resolveBindDeep(descriptor.$query, scope) as Query);
 }
 
 export type DataSourceStatus = "idle" | "loading" | "success" | "error";

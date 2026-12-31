@@ -13,6 +13,7 @@ const WRITERS: Array<[field: string, build: (path: string) => Action]> = [
   ["mutate.resultPath", (path) => ({ mutate: { operation: "create", collection: "Invoice", resultPath: path } })],
   ["command.statusPath", (path) => ({ command: { name: "invoice.post", statusPath: path } })],
   ["command.errorPath", (path) => ({ command: { name: "invoice.post", errorPath: path } })],
+  ["command.fieldErrorsPath", (path) => ({ command: { name: "invoice.post", fieldErrorsPath: path } })],
   ["command.resultPath", (path) => ({ command: { name: "invoice.post", resultPath: path } })],
   ["download.statusPath", (path) => ({ download: { url: "/files/invoice.pdf", statusPath: path } })],
   ["download.errorPath", (path) => ({ download: { url: "/files/invoice.pdf", errorPath: path } })],

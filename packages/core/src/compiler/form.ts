@@ -9,23 +9,18 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
-import { findRuntimeMessageCatalog, formatMessage, runtimeMessagesEn } from "../i18n/runtimeMessages";
 import {
-  MERIDIAN_FORM_CONTROL_PROPS,
-  MERIDIAN_FORM_CONTROL_STYLE,
   MERIDIAN_FORM_FOOTER_STYLE,
   MERIDIAN_FORM_HEADER_STYLE,
-  MERIDIAN_FORM_LABEL_STYLE,
   MERIDIAN_FORM_PAGE_FULL_STYLE,
   MERIDIAN_FORM_PAGE_STYLE,
-  MERIDIAN_FORM_ROW_GRID,
-  MERIDIAN_FORM_ROW_STYLE,
   MERIDIAN_FORM_SHELL_STYLE,
   MERIDIAN_SECTION_HEADER_STYLE,
 } from "../utils/formLayout";
-import { isOneOf } from "./conditions.js";
+import { buildFormControlNode, linkDoctypeOf } from "./formControls.js";
+import { formErrorNode, formRow } from "./formRows.js";
+import { transitionNodes } from "./stateActions.js";
 import {
-  semanticNodeId,
   validateHostCapabilities,
   type FormPageMeta,
   type HostCapabilities,
@@ -44,6 +39,8 @@ export interface CompileFormOptions {
   extraHeaderActions?: UIDLNode[];
   extraFormActions?: UIDLNode[];
   useFullWidth?: boolean;
+  /** A readable width for the form card, wider than the default. Keeps the card with line tables. */
+  maxWidth?: "md" | "lg" | "xl";
 }
 
 const BORDER_COLOR = "{primitives.color.border}";
@@ -97,294 +94,15 @@ function buildSaveButton(
       },
     ],
   };
+  btn.props = { ...btn.props, loading: { $expr: { "==": [{ path: "state.formStatus" }, { literal: "loading" }] } } };
   return btn;
 }
-
-function buildTransitionButton(
-  meta: FormPageMeta,
-  transition: NonNullable<FormPageMeta["states"]>["transitions"][number],
-  lang: Language,
-): UIDLNode {
-  const states = meta.states!;
-  const label = transition.label[lang] ?? transition.name;
-  const isPrimary = transition.name === "submit";
-  return {
-    id: `transition-${transition.name}`,
-    type: "Button",
-    props: { label, variant: isPrimary ? "primary" : "secondary" },
-    events: {
-      onClick: [
-        {
-          mutate: {
-            operation: "transition",
-            collection: meta.name,
-            id: { $expr: { path: "state.id" } },
-            transition: transition.name,
-            version: { $expr: { path: "state._meta.version" } },
-            statusPath: "formStatus",
-            resultPath: "savedRecord",
-            errorPath: "formError",
-            fieldErrorsPath: "formErrors",
-            onSuccess: {
-              sequence: [
-                { setState: { path: states.field, value: { $bind: `event.record.${states.field}` } } },
-                { setState: { path: "_meta.version", value: { $bind: "event.meta.version" } } },
-              ],
-            },
-          },
-        },
-      ],
-    },
-    visibility: { condition: isOneOf(`state.${states.field}`, transition.from) },
-  };
-}
-
-function buildFormControlNode(
-  field: FormPageMeta["fields"][number],
-  lang: Language,
-  meta: FormPageMeta,
-): UIDLNode {
-  const messages = findRuntimeMessageCatalog(lang) ?? runtimeMessagesEn;
-  const isCheckbox = field.widget === "Checkbox" || field.widget === "Switch";
-  const isReadOnly = field.readOnly === true;
-
-  const baseProps: Record<string, unknown> = {
-    // A checkbox has no density variant in Meridian (Controls/Check) and none in this widget's
-    // manifest, so emitting `size` on one made the whole document fail the host's prop check —
-    // and a host that validates before rendering (a host application does) replaced the entire editor
-    // with an error box. Every doctype carrying a boolean field lost its form that way.
-    ...(isCheckbox ? {} : { size: "small", error: { $bind: `state.formErrors.${field.key}` } }),
-    ...(isReadOnly ? { disabled: true } : {}),
-  };
-
-  if (isCheckbox) {
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: field.widget,
-      props: { ...baseProps, checked: { $bind: `state.${field.key}` } },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  if (field.widget === "Select" || field.widget === "RadioGroup") {
-    let optionsList: Array<{ value: string; label: string }> | undefined;
-    if (field.options && Array.isArray(field.options)) {
-      optionsList = field.options;
-    } else if (meta.states && field.key === meta.states.field) {
-      optionsList = meta.states.values.map((v) => ({ value: v, label: v }));
-    } else if (field.options && typeof field.options === "object" && "doctype" in field.options) {
-      optionsList = [];
-    }
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: field.widget,
-      props: { ...baseProps, value: { $bind: `state.${field.key}` }, options: optionsList ?? [] },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  if (field.widget === "Link") {
-    // Link is a scoped lookup — Select options are populated from a
-    // per-field $query dataSource for the target doctype. The Select's
-    // options bind to the query's rows; loading/error/empty are handled by
-    // sibling Text nodes that are visible based on the query's status.
-    const linkDoctype =
-      (field.options && typeof field.options === "object" && "doctype" in field.options
-        ? (field.options as { doctype: string }).doctype
-        : undefined) ?? (field as unknown as { linkDoctype?: string }).linkDoctype;
-    if (linkDoctype) {
-      const dsKey = `link_${field.key}`;
-      const linkTarget = (field.options && typeof field.options === "object" && "doctype" in field.options
-        ? (field.options as { valueKey?: string; labelKey?: string })
-        : {});
-      const linkValueKey = linkTarget.valueKey ?? "id";
-      const linkLabelKey = linkTarget.labelKey ?? "name";
-      // The dataSource itself is declared at the document level (see compileFormPage),
-      // here we just bind the Select's options to its rows.
-      return {
-        id: semanticNodeId("form", meta.name, field.key),
-        type: "Column",
-        style: { display: "flex", flexDirection: "column", gap: "gap-1" },
-        children: [
-          {
-            id: `${semanticNodeId("form", meta.name, field.key)}-select`,
-            type: "Select",
-            props: {
-              ...baseProps,
-              value: { $bind: `state.${field.key}` },
-              // Bind to the lookup rows — the DataAdapter will populate state.$data[dsKey]
-              options: { $bind: `state.$data.${dsKey}.rows` } as unknown as Array<{ value: string; label: string }>,
-              // Lookup rows are the target doctype's own records, so the Select is told which
-              // of their keys is the stored value and which is the visible text.
-              optionValueKey: linkValueKey,
-              optionLabelKey: linkLabelKey,
-              placeholder: typeof field.placeholder === "string" ? field.placeholder : field.placeholder?.[lang] ?? formatMessage(messages.selectPlaceholder, { label: field.label[lang] ?? field.key }),
-            },
-            events: { onChange: [{ setState: { path: field.key, value: null } }] },
-          },
-          {
-            id: `${semanticNodeId("form", meta.name, field.key)}-loading`,
-            type: "Text",
-            props: { value: messages.loading },
-            style: { fontSize: "text-xs", color: "{primitives.color.text-secondary}" },
-            visibility: { condition: { "==": [{ path: `state.$data.${dsKey}.status` }, { literal: "loading" }] } },
-          },
-          {
-            id: `${semanticNodeId("form", meta.name, field.key)}-error`,
-            type: "Text",
-            props: { value: messages.optionsLoadFailed },
-            style: { fontSize: "text-xs", color: "{primitives.color.error}" },
-            visibility: { condition: { "==": [{ path: `state.$data.${dsKey}.status` }, { literal: "error" }] } },
-          },
-          {
-            id: `${semanticNodeId("form", meta.name, field.key)}-empty`,
-            type: "Text",
-            props: { value: messages.optionsEmpty },
-            style: { fontSize: "text-xs", color: "{primitives.color.text-secondary}" },
-            visibility: {
-              condition: {
-                and: [
-                  { "==": [{ path: `state.$data.${dsKey}.status` }, { literal: "success" }] },
-                  { "==": [{ path: `state.$data.${dsKey}.rows.length` }, { literal: 0 }] },
-                ],
-              },
-            },
-          },
-        ],
-      };
-    }
-    let optionsList: Array<{ value: string; label: string }> = [];
-    if (field.options && Array.isArray(field.options)) optionsList = field.options;
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: "Select",
-      props: {
-        ...baseProps,
-        value: { $bind: `state.${field.key}` },
-        options: optionsList,
-        placeholder: typeof field.placeholder === "string" ? field.placeholder : field.placeholder?.[lang] ?? formatMessage(messages.selectPlaceholder, { label: field.label[lang] ?? field.key }),
-      },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  const customPlaceholder =
-    typeof field.placeholder === "object"
-      ? field.placeholder[lang] ?? ""
-      : typeof field.placeholder === "string"
-        ? field.placeholder
-        : "";
-
-  if (field.widget === "Textarea") {
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: "Textarea",
-      props: { ...baseProps, value: { $bind: `state.${field.key}` }, placeholder: customPlaceholder },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  if (field.widget === "Currency") {
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: "TextField",
-      props: { ...baseProps, value: { $bind: `state.${field.key}` }, placeholder: customPlaceholder || "0" },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  if (field.widget === "Date") {
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: "TextField",
-      props: { ...baseProps, value: { $bind: `state.${field.key}` }, placeholder: customPlaceholder || "YYYY-MM-DD" },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  if (field.widget === "Slider") {
-    return {
-      id: semanticNodeId("form", meta.name, field.key),
-      type: "Slider",
-      props: { ...baseProps, value: { $bind: `state.${field.key}` } },
-      events: { onChange: [{ setState: { path: field.key, value: null } }] },
-    };
-  }
-
-  return {
-    id: semanticNodeId("form", meta.name, field.key),
-    type: "TextField",
-    props: { ...baseProps, value: { $bind: `state.${field.key}` }, placeholder: customPlaceholder },
-    events: { onChange: [{ setState: { path: field.key, value: null } }] },
-  };
-}
-
-function formRow(id: string, label: string, control: UIDLNode): UIDLNode {
-  return {
-    id,
-    type: "Row",
-    props: { style: { ...MERIDIAN_FORM_ROW_GRID } },
-    style: { ...MERIDIAN_FORM_ROW_STYLE },
-    children: [
-      { id: `${id}-label`, type: "Text", props: { value: label }, style: { ...MERIDIAN_FORM_LABEL_STYLE } },
-      {
-        id: `${id}-control`,
-        type: "Column",
-        style: { ...MERIDIAN_FORM_CONTROL_STYLE },
-        children: [nameControl(unboxControl(control), label)],
-      },
-    ],
-  };
-}
-
-/**
- * Controls/Base: a control inside a form row is borderless and `size="small"` — the row's
- * own rule is what separates one field from the next, so a boxed control reads as a second
- * frame inside it. Applied here rather than at each control builder so every widget a row can
- * hold gets it, including the Select nested inside a link field's wrapper.
- */
-function unboxControl(control: UIDLNode): UIDLNode {
-  if (BOXED_CONTROLS.has(control.type)) {
-    return { ...control, props: { ...MERIDIAN_FORM_CONTROL_PROPS, ...(control.props ?? {}) } };
-  }
-  if (!control.children?.length) return control;
-  return { ...control, children: control.children.map(unboxControl) };
-}
-
-const BOXED_CONTROLS = new Set(["TextField", "Textarea", "Select"]);
-
-/**
- * TwoColumnForm prints a field's label in the row's start column, so the control must not
- * print it again — but a control with no name of its own reaches assistive tech as an unnamed
- * input, which is what axe reports as `label` / `select-name`. Naming it the way the static
- * Meridian documents do (`aria-label`, see templates' `formControlNode`) satisfies both.
- */
-export function nameControl(control: UIDLNode, label: string): UIDLNode {
-  if (NAMEABLE_CONTROLS.has(control.type)) {
-    const props = (control.props ?? {}) as Record<string, unknown>;
-    if (props["aria-label"] || props.label) return control;
-    return { ...control, props: { ...props, "aria-label": label } };
-  }
-  // A link field wraps its Select in a Column alongside loading/error text, so the name has to
-  // reach the control inside rather than settling on the wrapper, where it names nothing.
-  if (!control.children?.length) return control;
-  let named = false;
-  const children = control.children.map((child) => {
-    if (named) return child;
-    const result = nameControl(child, label);
-    if (result !== child) named = true;
-    return result;
-  });
-  return named ? { ...control, children } : control;
-}
-
-const NAMEABLE_CONTROLS = new Set(["TextField", "Textarea", "Select", "RadioGroup", "Checkbox", "Switch", "Slider"]);
 
 function sectionHeader(id: string, title: string): UIDLNode {
   return {
     id,
     type: "Text",
-    props: { value: title, heading: 3 },
+    props: { value: title, heading: 2 },
     style: { ...MERIDIAN_SECTION_HEADER_STYLE },
   };
 }
@@ -393,6 +111,7 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "form-header",
     type: "Navbar",
+    props: { className: "uidl-form-header" },
     style: { ...MERIDIAN_FORM_HEADER_STYLE },
     children: [
       { id: "form-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
@@ -410,14 +129,17 @@ function formPageWrapper(children: UIDLNode[], fullWidth = false): UIDLNode {
   };
 }
 
-function formShell(children: UIDLNode[]): UIDLNode {
+function formShell(children: UIDLNode[], maxWidth?: CompileFormOptions["maxWidth"]): UIDLNode {
   return {
     id: "form-shell",
     type: "Form",
-    style: { ...MERIDIAN_FORM_SHELL_STYLE },
+    props: { className: maxWidth ? `uidl-form-card uidl-form-card-${maxWidth}` : "uidl-form-card" },
+    style: { ...MERIDIAN_FORM_SHELL_STYLE, shadow: "{primitives.shadow.sm}" },
     children,
   };
 }
+
+export { nameControl } from "./formRows.js";
 
 export function compileFormPage(
   meta: FormPageMeta,
@@ -476,16 +198,8 @@ export function compileFormPage(
   // scoped lookup dataSources for Link fields
   const dataSources: Record<string, unknown> = {};
   for (const field of meta.fields) {
-    if (field.widget === "Link") {
-      const linkDoctype =
-        (field.options && typeof field.options === "object" && "doctype" in field.options
-          ? (field.options as { doctype: string }).doctype
-          : undefined) ?? (field as unknown as { linkDoctype?: string }).linkDoctype;
-      if (linkDoctype) {
-        const dsKey = `link_${field.key}`;
-        dataSources[dsKey] = { $query: { collection: linkDoctype, page: { size: 50 } } };
-      }
-    }
+    const linkDoctype = field.widget === "Link" ? linkDoctypeOf(field) : undefined;
+    if (linkDoctype) dataSources[`link_${field.key}`] = { $query: { collection: linkDoctype, page: { size: 50 } } };
   }
 
   // Group by section
@@ -500,7 +214,8 @@ export function compileFormPage(
   const formContentNodes: UIDLNode[] = [];
   for (const [sectionName, sectionFields] of sectionsMap.entries()) {
     if (sectionName.trim()) {
-      formContentNodes.push(sectionHeader(`section-${sectionName.toLowerCase().replace(/\s+/g, "-")}`, sectionName));
+      const heading = meta.sections?.[sectionName]?.[lang] ?? sectionName;
+      formContentNodes.push(sectionHeader(`section-${sectionName.toLowerCase().replace(/\s+/g, "-")}`, heading));
     }
     for (const field of sectionFields) {
       const fieldLabel = `${field.label[lang] ?? field.key}${field.required ? " *" : ""}`;
@@ -518,18 +233,13 @@ export function compileFormPage(
       childTableNodes.push({
         id: `child-table-${childTable.field}`,
         type: "DataTable",
-        props: { title: childLabel, dataSource: childTable.field, paginate: false },
+        props: { title: childLabel, dataSource: childTable.field, paginate: false, showIndex: false },
         style: { width: "w-full", borderWidth: "border-b", borderColor: BORDER_COLOR },
       });
     }
   }
 
-  const transitionButtons: UIDLNode[] = [];
-  if (!isNew && meta.states) {
-    for (const tr of meta.states.transitions) {
-      transitionButtons.push(buildTransitionButton(meta, tr, lang));
-    }
-  }
+  const transitionButtons = !isNew && meta.states ? transitionNodes(meta, lang) : [];
 
   const headerActions: UIDLNode[] = [
     ...(options.extraHeaderActions ?? []),
@@ -542,24 +252,19 @@ export function compileFormPage(
     buildSaveButton(meta, isNew, listRoute, lang),
   ];
 
-  const useFullWidth = options.useFullWidth ?? hasChildTables;
+  const useFullWidth = options.useFullWidth ?? (hasChildTables && !options.maxWidth);
 
   const headerNode = pageHeader(title, headerActions);
 
   const formFooterNode: UIDLNode = {
     id: "form-actions",
     type: "Toolbar",
+    props: { className: "uidl-form-actions" },
     style: { ...MERIDIAN_FORM_FOOTER_STYLE },
     children: footerActions,
   };
 
-  const errorNode: UIDLNode = {
-    id: "form-error",
-    type: "Text",
-    props: { value: { $bind: "state.formError" } },
-    style: { padding: "px-4", color: "{primitives.color.error}" },
-    visibility: { condition: { "!=": [{ path: "state.formError" }, { literal: "" }] } },
-  };
+  const errorNode = formErrorNode("form-error");
 
   let rootNode: UIDLNode;
   if (useFullWidth) {
@@ -567,7 +272,7 @@ export function compileFormPage(
     const formNode: UIDLNode = { id: "form", type: "Form", style: { display: "flex", flexDirection: "column" }, children: [...formContentNodes, ...childTableNodes] };
     rootNode = formPageWrapper([headerNode, formNode, errorNode, formFooterNode], true);
   } else {
-    rootNode = formPageWrapper([formShell([headerNode, ...formContentNodes, ...childTableNodes, errorNode, formFooterNode])]);
+    rootNode = formPageWrapper([formShell([headerNode, ...formContentNodes, ...childTableNodes, errorNode, formFooterNode], options.maxWidth)]);
   }
 
   return {

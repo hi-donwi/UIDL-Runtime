@@ -22,6 +22,11 @@ export interface FileUploadCandidate {
   type: string;
 }
 
+/** An accepted file. `file` holds its bytes: hand it to a host command, not to the document state. */
+export interface FileUploadSelection extends FileUploadCandidate {
+  file: File;
+}
+
 export type FileRejectionReason = "INVALID_TYPE" | "FILE_TOO_LARGE";
 
 export interface FileUploadRejectedItem extends FileUploadCandidate {
@@ -29,7 +34,7 @@ export interface FileUploadRejectedItem extends FileUploadCandidate {
 }
 
 export interface FileUploadSelectEvent {
-  accepted: FileUploadCandidate[];
+  accepted: FileUploadSelection[];
   rejected: FileUploadRejectedItem[];
 }
 

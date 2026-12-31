@@ -1,0 +1,32 @@
+/*
+ * One scale for every widget. Spacing is 4px based (0.25, 0.5, 0.75, 1, 1.5, 2, 3rem), corners
+ * are `--uidl-radius-control` and `--uidl-radius-card`. Colours derive from the theme's text and
+ * elevated surface, what cards are made of, so a light, dark or host theme keeps its contrast
+ * without a second palette. A theme's `background` is the ground behind the cards, and a field
+ * filled with it looks disabled; without a theme it is the page itself.
+ * A host overrides a public `--uidl-*` variable on any ancestor.
+ */
+:root,
+:host {
+  --uidl-control-height: 2.5rem;
+  --uidl-danger: #b91c1c;
+}
+.meridian-ui { --uidl-control-height: 2.25rem; }
+.dark,
+:host(.dark) { --uidl-danger: #f87171; }
+
+@layer components {
+  :where(
+    .uidl-field, .uidl-control, .uidl-check, .uidl-radio-group, .uidl-btn, .uidl-table-section,
+    .uidl-sidebar, .uidl-facts, .uidl-form-row, .uidl-upload, .uidl-alert, .uidl-note
+  ) {
+    --_bg: var(--color-surface-elevated, var(--color-background, #ffffff));
+    --_ink: var(--color-text-primary, #171717);
+    --_ink-2: color-mix(in srgb, var(--_ink) 74%, var(--_bg));
+    /* 3:1 or better against the background, as WCAG 1.4.11 asks of a control's boundary. */
+    --_line: var(--uidl-control-border, color-mix(in srgb, var(--_ink) 55%, var(--_bg)));
+    --_line-soft: color-mix(in srgb, var(--_ink) 16%, var(--_bg));
+    --_fill: color-mix(in srgb, var(--_ink) 5%, var(--_bg));
+    --_focus: var(--color-accent, #2563eb);
+  }
+}

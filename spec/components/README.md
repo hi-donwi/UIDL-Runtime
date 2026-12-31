@@ -104,6 +104,14 @@ keys are display labels, so a document in another language colours its own words
 runtime change. This contract describes the current reference runtime; other renderers may
 implement it as their DataTable adapters are brought to parity.
 
+## Reference-runtime component contract: `format: "decimal"`
+
+A `DataTable` column, and a `Text` node, with `format: "decimal"` shows a decimal that is kept
+as a string. The whole part is grouped by the document locale and every fraction digit is shown
+as stored, with the locale's decimal separator: `"2750000.50"` reads `2.750.000,50` in `id-ID`.
+Nothing is rounded or padded, and a value that is not a plain decimal is shown as it is. Other
+renderers may show the stored string.
+
 ## Reference-runtime component contract: `DataTable` column layout
 
 A fixed-layout `DataTable` shares its width equally between columns, which truncates long
@@ -122,6 +130,18 @@ text in a narrow column and wastes space in a short one. A column may shape its 
 
 This contract describes the current reference runtime; other renderers may implement it as
 their DataTable adapters are brought to parity.
+
+## Reference-runtime component contract: `Button.confirm`
+
+```json
+{ "label": "Revoke", "variant": "danger", "confirm": { "title": "Revoke access?", "content": "The customer is signed out." } }
+```
+
+The runtime asks in a dialog that holds the focus. The actions of `onClick` run only after the
+reader confirms. This describes the current reference runtime. The Android, Flutter and Rust
+runtimes ignore `confirm` and run the actions at once, so a document for them must not rely on it;
+see the [conformance matrix](../../docs/conformance-matrix.md). It is a safeguard against a slip,
+not authorization: the host still checks every command.
 
 ## Reference-runtime contract: runtime messages
 

@@ -12,10 +12,10 @@ import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
 import type { CellFormat } from "../utils/listCell";
 import { FIGURE_COLUMNS } from "./figures.js";
+import { createButtonNode, listQueryFilters, listTableNode } from "./listTable.js";
 import {
   semanticListNodeIds,
   validateHostCapabilities,
-  type FieldWidget,
   type HostCapabilities,
   type ListPageMeta,
   type RoutePolicy,
@@ -37,26 +37,6 @@ export interface CompileListOptions {
 
 const BORDER_COLOR = "{primitives.color.border}";
 const TEXT_SECONDARY = "{primitives.color.text-secondary}";
-
-/**
- * Maps a field's editor widget to how its value is *printed* in a list — the split Meridian
- * makes between a Control and `the column format rule`. `statusField` wins over the widget because a status
- * is authored as a Select but rendered as a StatusPill.
- */
-function cellFormatFor(
-  field: string,
-  fieldMeta: { widget?: FieldWidget; format?: CellFormat } | undefined,
-  statusField: string | undefined,
-): CellFormat {
-  if (statusField && field === statusField) return "status";
-  // An explicit format wins: only the host knows whether a number box holds money or a rate.
-  if (fieldMeta?.format) return fieldMeta.format;
-  const widget = fieldMeta?.widget;
-  if (widget === "Currency") return "currency";
-  if (widget === "Date") return "date";
-  if (widget === "Checkbox" || widget === "Switch") return "check";
-  return "text";
-}
 
 /**
  * The print format for a summary figure, taken from the field it aggregates. A summed money
@@ -124,11 +104,7 @@ export function compileListPage(
     Object.assign(state, options.initialState);
   }
 
-  const queryFilters = (meta.filters ?? []).map((f) => ({
-    field: f.field,
-    op: f.widget === "DateRange" ? "between" : "eq",
-    value: { $bind: `state.filter_${f.field}` },
-  }));
+  const queryFilters = listQueryFilters(meta);
 
   const dataSources: Record<string, unknown> = {
     rows: {
@@ -148,13 +124,14 @@ export function compileListPage(
   filterControls.push({
     id: ids.search,
     type: "TextField",
-    style: { width: "w-64" },
+    style: { width: "w-full" },
     props: {
       // Labelled like every other control in the strip: without one it was the only field
       // with no label row above it, so it sat a label's height higher than its neighbours —
       // and its name reached assistive tech only as a placeholder, which is not a name.
       label: lang === "id" ? "Cari" : "Search",
-      placeholder: lang === "id" ? `Cari ${title}…` : `Search ${title}…`,
+      valueType: "search",
+      placeholder: meta.searchPlaceholder?.[lang] ?? (lang === "id" ? `Cari ${title}…` : `Search ${title}…`),
       value: { $bind: "state.search" },
     },
     events: {
@@ -190,7 +167,7 @@ export function compileListPage(
       filterControls.push({
         id: `filter-${filter.field}`,
         type: "Select",
-        style: { width: "w-52" },
+        style: { width: "w-full" },
         props: {
           label: filterLabel,
           value: { $bind: `state.filter_${filter.field}` },
@@ -207,7 +184,7 @@ export function compileListPage(
       filterControls.push({
         id: `filter-${filter.field}`,
         type: "TextField",
-        style: { width: "w-48" },
+        style: { width: "w-full" },
         props: {
           label: filterLabel,
           placeholder: lang === "id" ? `Cari ${filterLabel}…` : `Search ${filterLabel}…`,
@@ -224,7 +201,7 @@ export function compileListPage(
       filterControls.push({
         id: `filter-${filter.field}`,
         type: "TextField",
-        style: { width: "w-56" },
+        style: { width: "w-full" },
         props: {
           label: filterLabel,
           placeholder: lang === "id" ? "Rentang Tanggal" : "Date Range",
@@ -261,21 +238,6 @@ export function compileListPage(
     filterControls.push(...options.extraFilterActions);
   }
 
-  const tableColumns = meta.columns.map((col) => {
-    const fieldMeta = meta.fields.find((f) => f.key === col.field);
-    const colLabel = fieldMeta?.label[lang] ?? col.field;
-    const format = cellFormatFor(col.field, fieldMeta, meta.statusField);
-    return {
-      key: col.field,
-      label: colLabel,
-      width: col.width,
-      format,
-      // Numeric alignment is the widget's own rule now; only an explicit meta override
-      // has to be carried across.
-      ...(col.align ? { align: col.align } : {}),
-    };
-  });
-
   const createNewActions = options.createNewActions ?? [{ navigate: { route: newRoute } }];
 
   // ListView puts the list's controls in its PageHeader — a Filter button that opens a
@@ -291,8 +253,9 @@ export function compileListPage(
   const filterPopover: UIDLNode = {
     id: "filter-popover-anchor",
     type: "Container",
-    // The popover positions itself against this element rather than being portalled.
-    style: { position: "relative", display: "flex", alignItems: "center" },
+    // The popover positions itself against this element rather than being portalled. On a phone it hangs
+    // from the header instead: beside the create button there is no room for it under the filter button.
+    style: { position: { base: "static", sm: "relative" }, display: "flex", alignItems: "center" },
     children: [
       {
         id: "filter-toggle-btn",
@@ -303,7 +266,7 @@ export function compileListPage(
       {
         id: "filter-popover",
         type: "Popover",
-        props: { open: { $bind: "state.filterOpen" }, align: "end" },
+        props: { open: { $bind: "state.filterOpen" }, align: "end", label: "Filter" },
         style: { width: "w-80" },
         events: { onClose: [{ setState: { path: "filterOpen", value: false } }] },
         children: [
@@ -321,15 +284,7 @@ export function compileListPage(
   const headerActions: UIDLNode[] = [
     ...(options.extraHeaderActions ?? []),
     filterPopover,
-    {
-      id: "create-new-btn",
-      type: "Button",
-      props: {
-        label: lang === "id" ? `+ ${meta.label.id}` : `+ New ${meta.label.en}`,
-        variant: "primary",
-      },
-      events: { onClick: createNewActions },
-    },
+    createButtonNode(meta, lang, createNewActions),
   ];
 
   const summaryNodes: UIDLNode[] = [];
@@ -339,6 +294,7 @@ export function compileListPage(
       id: "list-summaries",
       type: "GridView",
       props: {
+        className: "uidl-list-figures",
         style: {
           display: "grid",
           gridTemplateColumns: FIGURE_COLUMNS,
@@ -402,16 +358,19 @@ export function compileListPage(
     root: {
       id: "page",
       type: "Column",
+      props: { className: "uidl-list-page" },
       style: { fontSize: "text-base", width: "w-full" },
       children: [
         {
           id: "list-header",
           type: "Navbar",
+          props: { className: "uidl-page-header" },
           style: {
+            position: "relative",
             justifyContent: "space-between",
             alignItems: "center",
-            padding: "px-4",
-            height: "h-row-large",
+            padding: "px-4 py-2",
+            minHeight: "min-h-row-large",
             borderWidth: "border-b",
             borderColor: BORDER_COLOR,
           },
@@ -437,37 +396,28 @@ export function compileListPage(
           type: "Text",
           props: { value: lang === "id" ? "Memuat data…" : "Loading data…" },
           style: { padding: "p-4", color: TEXT_SECONDARY },
-          visibility: { condition: { "==": [{ path: "state.$data.rows.status" }, { literal: "loading" }] } },
+          // Before the first rows arrive the table itself says it is loading.
+          visibility: {
+            condition: {
+              and: [
+                { "==": [{ path: "state.$data.rows.status" }, { literal: "loading" }] },
+                { op: "gt", left: { path: "state.$data.rows.total" }, right: { literal: 0 } },
+              ],
+            },
+          },
         },
         {
           id: "list-error",
           type: "Text",
           props: {
             value: lang === "id" ? "Gagal memuat data. Coba muat ulang halaman." : "Failed to load data. Please refresh.",
+            className: "uidl-alert",
+            role: "alert",
           },
-          style: { padding: "p-4", color: "{primitives.color.error}" },
+          style: { padding: "p-4" },
           visibility: { condition: { "==": [{ path: "state.$data.rows.status" }, { literal: "error" }] } },
         },
-        {
-          id: ids.table,
-          type: "DataTable",
-          style: { width: "w-full" },
-          props: {
-            // No `title`: the page header above already names the list, and Meridian shows a
-            // list's name exactly once (PageHeader) — repeating it as a section heading was a
-            // duplication the real app never has.
-            dataSource: "rows",
-            columns: tableColumns,
-            rowActions,
-            showIndex: true,
-            paginate: false,
-            locale: lang === "id" ? "id-ID" : "en-US",
-            ...(options.uiPolicy?.currency ? { currency: options.uiPolicy.currency } : {}),
-          },
-          events: {
-            onOpen: rowOpenActions,
-          },
-        },
+        listTableNode({ meta, id: ids.table, lang, options, rowActions, rowOpenActions }),
         // Meridian closes a list with Paginator: the range, a page stepper and the page-size
         // selector. What stood here was a fixed "Displaying records" caption beside Previous
         // and Next buttons that set the page to a hardcoded 1 and 2 — they could not reach
@@ -477,6 +427,7 @@ export function compileListPage(
           type: "PageBar",
           style: { borderWidth: "border-t", borderColor: BORDER_COLOR },
           props: {
+            className: "uidl-list-pager",
             total: { $bind: "state.$data.rows.total" },
             page: { $bind: "state.page" },
             pageSize: { $bind: "state.pageSize" },

@@ -209,25 +209,28 @@
  * Declaring the default explicitly costs nothing where `@property` did work and restores the
  * utilities where it did not.
  */
-:host,
-.meridian-ui,
-.meridian-overlay,
-.meridian-ui *,
-.meridian-overlay *,
-.meridian-ui *::before,
-.meridian-ui *::after {
-  --tw-border-style: solid;
-  border-color: var(--color-gray-200, #e8ecf1);
-}
+/* In the base layer, so that a widget's own border colour wins. */
+@layer base {
+  :host,
+  .meridian-ui,
+  .meridian-overlay,
+  .meridian-ui *,
+  .meridian-overlay *,
+  .meridian-ui *::before,
+  .meridian-ui *::after {
+    --tw-border-style: solid;
+    border-color: var(--color-gray-200, #e8ecf1);
+  }
 
-:host(.dark),
-.meridian-ui.dark,
-.dark .meridian-ui,
-.meridian-overlay.dark,
-.dark .meridian-overlay,
-.dark .meridian-ui *,
-.dark .meridian-overlay * {
-  border-color: var(--color-gray-800, #262626);
+  :host(.dark),
+  .meridian-ui.dark,
+  .dark .meridian-ui,
+  .meridian-overlay.dark,
+  .dark .meridian-overlay,
+  .dark .meridian-ui *,
+  .dark .meridian-overlay * {
+    border-color: var(--color-gray-800, #262626);
+  }
 }
 
 /*
@@ -315,6 +318,12 @@
 .min-h-row-mid {
   min-height: var(--h-row-mid);
 }
+.min-h-row-large {
+  min-height: var(--h-row-large);
+}
+.min-h-row-largest {
+  min-height: var(--h-row-largest);
+}
 .w-sidebar {
   width: var(--w-sidebar);
 }
@@ -326,6 +335,8 @@
 }
 .w-toast {
   width: var(--w-toast);
+  /* A phone is narrower than the toast; it keeps the margin of `right-6` on both sides. */
+  max-width: calc(100vw - 3rem);
 }
 .w-quick-edit {
   width: var(--w-quick-edit);

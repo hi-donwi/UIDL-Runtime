@@ -343,6 +343,16 @@ export class ActionInterpreter {
     if (path) this.stateStore?.setState(withoutStateScope(path), value);
   }
 
+  /** What went wrong with a request, or nothing while it runs and after it succeeded. */
+  private writeProblem(
+    config: { errorPath?: string; fieldErrorsPath?: string },
+    message?: string,
+    fields: Record<string, string> = {},
+  ): void {
+    this.writeState(config.errorPath, message);
+    this.writeState(config.fieldErrorsPath, fields);
+  }
+
   private executeAction(action: Action, eventValue?: unknown): void {
     if (isActionOfKind(action, "sequence")) {
       for (const seqAction of action.sequence) {
@@ -464,8 +474,7 @@ export class ActionInterpreter {
   private executeMutation(config: MutationActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("mutate", config);
     this.writeState(config.statusPath, "loading");
-    this.writeState(config.errorPath, undefined);
-    this.writeState(config.fieldErrorsPath, {});
+    this.writeProblem(config);
     void this.runMutation(config, eventValue);
   }
 
@@ -481,8 +490,7 @@ export class ActionInterpreter {
 
       const data = await this.mutationHandler(request);
       this.writeState(config.resultPath, data);
-      this.writeState(config.errorPath, undefined);
-      this.writeState(config.fieldErrorsPath, {});
+      this.writeProblem(config);
       this.writeState(config.statusPath, "success");
 
       const response: MutationResponse = { success: true, request, data };
@@ -491,8 +499,7 @@ export class ActionInterpreter {
     } catch (error) {
       const normalized = normalizeMutationError(error);
       this.writeState(config.statusPath, "error");
-      this.writeState(config.errorPath, normalized.message);
-      this.writeState(config.fieldErrorsPath, normalized.fields ?? {});
+      this.writeProblem(config, normalized.message, normalized.fields);
 
       const response: MutationResponse = {
         success: false,
@@ -548,7 +555,7 @@ export class ActionInterpreter {
   private executeCommand(config: CommandActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("command", config);
     this.writeState(config.statusPath, "loading");
-    this.writeState(config.errorPath, undefined);
+    this.writeProblem(config);
     void this.runCommand(config, eventValue);
   }
 
@@ -564,7 +571,7 @@ export class ActionInterpreter {
 
       const data = await this.commandHandler(request);
       this.writeState(config.resultPath, data);
-      this.writeState(config.errorPath, undefined);
+      this.writeProblem(config);
       this.writeState(config.statusPath, "success");
 
       const response: CommandResponse = { success: true, request, data };
@@ -573,7 +580,7 @@ export class ActionInterpreter {
     } catch (error) {
       const normalized = normalizeMutationError(error);
       this.writeState(config.statusPath, "error");
-      this.writeState(config.errorPath, normalized.message);
+      this.writeProblem(config, normalized.message, normalized.fields);
 
       const response: CommandResponse = {
         success: false,
@@ -604,7 +611,7 @@ export class ActionInterpreter {
   private executeDownload(config: DownloadActionConfig, eventValue?: unknown): void {
     assertWritableStatePaths("download", config);
     this.writeState(config.statusPath, "loading");
-    this.writeState(config.errorPath, undefined);
+    this.writeProblem(config);
     void this.runDownload(config, eventValue);
   }
 
@@ -620,7 +627,7 @@ export class ActionInterpreter {
 
       const data = await this.downloadHandler(request);
       this.writeState(config.resultPath, data);
-      this.writeState(config.errorPath, undefined);
+      this.writeProblem(config);
       this.writeState(config.statusPath, "success");
 
       const response: DownloadResponse = { success: true, request, data };
@@ -629,7 +636,7 @@ export class ActionInterpreter {
     } catch (error) {
       const normalized = normalizeMutationError(error);
       this.writeState(config.statusPath, "error");
-      this.writeState(config.errorPath, normalized.message);
+      this.writeProblem(config, normalized.message);
 
       const response: DownloadResponse = {
         success: false,

@@ -80,7 +80,7 @@ class ActionDispatcher(
         /** The fields through which a request names a state path that it writes. */
         private val PATH_FIELDS = mapOf(
             "mutate" to listOf("resultPath", "statusPath", "errorPath", "fieldErrorsPath"),
-            "command" to listOf("resultPath", "statusPath", "errorPath"),
+            "command" to listOf("resultPath", "statusPath", "errorPath", "fieldErrorsPath"),
             "download" to listOf("resultPath", "statusPath", "errorPath"),
             "api" to listOf("dataSource")
         )

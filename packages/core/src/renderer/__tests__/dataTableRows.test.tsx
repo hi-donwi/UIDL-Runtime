@@ -147,3 +147,32 @@ describe("DataTable rows render again only when they change", () => {
     expect(pay[0].closest("tr")?.getAttribute("data-row-id")).toBe("INV-2");
   });
 });
+
+describe("attributes the stylesheet reads", () => {
+  it("marks a cell with nothing to show", () => {
+    renderTable([{ id: "1", label: "" }, { id: "2", label: "Named" }]);
+    expect(document.querySelectorAll("td[data-empty]")).toHaveLength(1);
+  });
+
+  it("tells the pager how many pages there are and when there are no items", () => {
+    renderTable([{ id: "1", label: "Named" }], { props: { pageSize: 20 } });
+    const pager = document.querySelector("nav.uidl-pagination");
+    expect(pager?.getAttribute("data-pages")).toBe("1");
+    expect(pager?.hasAttribute("data-empty")).toBe(false);
+  });
+});
+
+describe("column shares", () => {
+  const widths = (columns: Array<Record<string, unknown>>) => {
+    renderTable([{ id: "1", label: "Named", state: "Open" }], { columns: columns as never });
+    return [...document.querySelectorAll("col")].slice(-2).map((col) => col.style.width);
+  };
+
+  it("gives a status column two thirds of the share of a text column", () => {
+    expect(widths([{ key: "label", label: "Label" }, { key: "state", label: "State", format: "status" }])[1]).toBe("40%");
+  });
+
+  it("leaves a table that declares a width as it was", () => {
+    expect(widths([{ key: "label", label: "Label", width: "12rem" }, { key: "state", label: "State", format: "status" }])).toEqual(["12rem", ""]);
+  });
+});

@@ -12,8 +12,8 @@ use crate::params::{event_actions, param_path, Arguments, TooLarge, MAX_COPIED_V
 use crate::scope::Scope;
 use crate::theme::Theme;
 
-/// The widget types every UIDL runtime knows (`docs/conformance-matrix.md`).
-pub const WIDGET_TYPES: [&str; 37] = [
+/// The widget types a host is handed without registering them: the table in `docs/conformance-matrix.md`.
+pub const WIDGET_TYPES: [&str; 38] = [
     "Container",
     "Row",
     "Column",
@@ -25,6 +25,7 @@ pub const WIDGET_TYPES: [&str; 37] = [
     "Image",
     "Button",
     "Badge",
+    "DescriptionList",
     "TextField",
     "Checkbox",
     "Switch",

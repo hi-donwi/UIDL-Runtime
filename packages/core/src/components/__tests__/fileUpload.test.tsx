@@ -95,14 +95,31 @@ describe("FileUpload (M2-U-R04a)", () => {
     fireEvent.change(input, { target: { files: [valid, badType, tooLarge] } });
 
     expect(onFileSelect).toHaveBeenCalledWith({
-      accepted: [{ name: "doc.pdf", size: 2, type: "application/pdf" }],
+      accepted: [{ name: "doc.pdf", size: 2, type: "application/pdf", file: valid }],
       rejected: [
         { name: "evil.exe", size: 2, type: "application/octet-stream", reason: "INVALID_TYPE" },
         { name: "big.pdf", size: 250, type: "application/pdf", reason: "FILE_TOO_LARGE" },
       ],
     });
+    // The bytes themselves arrive, so a host can send them.
+    expect(onFileSelect.mock.calls[0][0].accepted[0].file).toBe(valid);
     expect(screen.getByText(/evil\.exe: File type is not allowed/)).toBeInTheDocument();
     expect(screen.getByText(/big\.pdf: File exceeds max size/)).toBeInTheDocument();
+  });
+
+  it("ties its error to the file input", () => {
+    render(<FileUpload label="Attachments" error="Choose a file" />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Choose a file");
+    const input = screen.getByLabelText("Attachments");
+    expect(input).toHaveAccessibleDescription("Choose a file");
+    expect(input).toBeInvalid();
+  });
+
+  it("shows no preview or download button when nothing handles them", () => {
+    render(<FileUpload files={[{ id: "f1", name: "a.pdf", status: "clean" }]} />);
+    expect(screen.getByText("Clean")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Preview" })).not.toBeInTheDocument();
   });
 
   it("supports Indonesian runtime messages and fails closed for unknown statuses", () => {
@@ -113,7 +130,7 @@ describe("FileUpload (M2-U-R04a)", () => {
 
     render(
       <RuntimeMessagesProvider locale="id">
-        <FileUpload files={[{ id: "f1", name: "a.pdf", status: "quarantined" }]} />
+        <FileUpload files={[{ id: "f1", name: "a.pdf", status: "quarantined" }]} onFileAction={vi.fn()} />
       </RuntimeMessagesProvider>,
     );
     expect(screen.getByText("Dikarantina")).toBeInTheDocument();

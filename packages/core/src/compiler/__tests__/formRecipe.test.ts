@@ -5,6 +5,7 @@ import { compileFormPage } from "../form.js";
 import { evaluate } from "../../expr/evaluate.js";
 import { DocumentSchema } from "../../schemas/document.js";
 import type { FormPageMeta, HostCapabilities } from "../types.js";
+import type { Expr } from "../../expr/evaluate.js";
 
 function sampleMeta(): FormPageMeta {
   return {
@@ -69,6 +70,10 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
       }
     }
     expect(content).toContain("compileFormPage");
+    for (const sibling of ["formControls.ts", "formRows.ts", "stateActions.ts"]) {
+      const source = readFileSync(resolve(import.meta.dirname ?? ".", "..", sibling), "utf-8");
+      expect(source).not.toMatch(/from\s+["'][^"']*(templates|@host-app|ErpModuleSpec)/);
+    }
     const importLines = content.split("\n").filter((l) => l.trim().startsWith("import "));
     const importsText = importLines.join("\n");
     for (const needle of ["@host-app", "templates", "ShoeCompany", "koperasi", "ErpModuleSpec"]) {
@@ -78,7 +83,7 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     for (const spec of fromSpecifiers) {
       // `../i18n/runtimeMessages` is the React-free runtime message catalog (it imports nothing).
       // `./conditions` is the recipes' own helper for conditions; it imports nothing either.
-      expect(spec).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\.\/i18n\/runtimeMessages|\.\/types(\.js)?|\.\/conditions(\.js)?)$/);
+      expect(spec).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\.\/i18n\/runtimeMessages|\.\/types(\.js)?|\.\/conditions(\.js)?|\.\/formControls\.js|\.\/formRows\.js|\.\/stateActions\.js)$/);
     }
   });
 
@@ -154,6 +159,13 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     // root has formError alert
     const err = collectNodes(doc.root, (n) => n.id === "form-error")[0] as { props: Record<string, unknown> };
     expect(err.props.value).toEqual({ $bind: "state.formError" });
+  });
+
+  it("validation: the form alert shows a message only, not an error that a request cleared", () => {
+    const doc = compileFormPage(sampleMeta(), "new", { hostCapabilities: caps() });
+    const alert = collectNodes(doc.root, (n) => n.id === "form-error")[0] as { visibility: { condition: Expr } };
+    const shown = (formError: unknown) => Boolean(evaluate(alert.visibility.condition, { state: { formError } }));
+    expect([undefined, null, "", "Try again."].map(shown)).toEqual([false, false, false, true]);
   });
 
   it("lifecycle: transition buttons exist only in edit mode with correct visibility conditions", () => {
@@ -240,8 +252,8 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     const doc = compileFormPage(sampleMeta(), "new", { hostCapabilities: caps() });
     // labels live in Row's first child Text — check row label texts
     const rowLabels = collectNodes(doc.root, (n) => (n.id?.startsWith("row-") ?? false) && n.type === "Row")
-      .map((n) => (n as { children: Array<{ props?: Record<string, unknown> }> }).children[0] as { props: Record<string, unknown> })
-      .map((c) => c.props?.value as string);
+      .map((n) => (n as { children: Array<{ props?: Record<string, unknown> }> }).children[0] as { props?: Record<string, unknown> })
+      .map((c) => (c.props?.value ?? "") as string);
     expect(rowLabels.some((l) => l.includes("Pelanggan") && l.includes("*"))).toBe(true);
   });
 

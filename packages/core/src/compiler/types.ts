@@ -107,6 +107,14 @@ export interface FieldMeta {
   placeholder?: string | LocalizedText;
   default?: unknown;
   section?: string;
+  /** Supporting text under the field's control. */
+  help?: LocalizedText;
+  /** The kind of a text field's input. */
+  inputType?: "text" | "email" | "tel" | "url" | "number" | "search";
+  /** Which on-screen keyboard a text field asks for. */
+  inputMode?: "text" | "decimal" | "numeric" | "tel" | "email" | "url" | "search";
+  /** `short` for a value of few characters, such as a quantity or a code. */
+  width?: "short" | "full";
 }
 
 // ---------------------------------------------------------------------------
@@ -143,6 +151,16 @@ export interface ListPageMeta {
   pageSize?: number;
   statusField?: string;
   summaries?: ListSummary[];
+  /** What the table says when it has no rows, such as the next step to take. */
+  emptyMessage?: LocalizedText;
+  /** Label of the button that creates a record. Defaults to "+ New <label>". */
+  createLabel?: LocalizedText;
+  /** What the search box says while empty; defaults to "Search <label>…". */
+  searchPlaceholder?: LocalizedText;
+  /** Numbers the rows. A generated list does not, unless asked. */
+  showIndex?: boolean;
+  /** Badge colour of each value of `statusField`, keyed by the stored value. */
+  statusColors?: Record<string, string>;
 }
 
 export interface StateTransition {
@@ -151,6 +169,8 @@ export interface StateTransition {
   from: string[];
   to: string;
   confirm?: LocalizedText;
+  /** A transition that destroys or reverses something: drawn as such, apart from the others. */
+  danger?: boolean;
 }
 
 export interface DocumentStates {
@@ -172,6 +192,8 @@ export interface FormPageMeta {
   fields: FieldMeta[];
   states?: DocumentStates;
   childTables?: ChildTableRef[];
+  /** Headings of the field groups, keyed by `FieldMeta.section`. A group without one shows its key. */
+  sections?: Record<string, LocalizedText>;
 }
 
 export interface ReportColumn {
@@ -448,6 +470,24 @@ export function validateHostCapabilities(
           code: "unknown_collection",
           path: "meta.dataSource.$query.collection",
           message: `report collection "${coll}" is not in hostCapabilities.collections`,
+        });
+      }
+    }
+  }
+
+  if (input.recipe === "dashboard") {
+    const dashboardMeta = input.meta as DashboardPageMeta;
+    for (const [key, source] of Object.entries(dashboardMeta.dataSources ?? {})) {
+      if (!source || typeof source !== "object" || !("$query" in source)) continue;
+      const query = (source as { $query?: unknown }).$query;
+      const collection = query && typeof query === "object" && "collection" in query
+        ? (query as { collection?: unknown }).collection
+        : undefined;
+      if (typeof collection !== "string" || !collections.has(collection)) {
+        issues.push({
+          code: "unknown_collection",
+          path: `meta.dataSources.${key}.$query.collection`,
+          message: `dashboard collection "${String(collection ?? "")}" is not in hostCapabilities.collections`,
         });
       }
     }

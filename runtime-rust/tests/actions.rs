@@ -169,6 +169,26 @@ fn a_mutation_tells_the_document_how_it_goes() {
 }
 
 #[test]
+fn a_command_writes_the_field_errors_of_a_refusal() {
+    let mut runtime = runtime(json!({"fields": {"old": "stale"}}), everything());
+    let save = json!({"command": {"name": "contact.save", "fieldErrorsPath": "fields"}});
+
+    let pending = requested(runtime.run(&save, None));
+    assert_eq!(runtime.state().value(), &json!({"fields": {}}));
+    let error = HostError::new("The email is taken").with_field("email", "taken");
+    runtime.settle(pending, Err(error));
+    assert_eq!(
+        runtime.state().value(),
+        &json!({"fields": {"email": "taken"}})
+    );
+
+    let pending = requested(runtime.run(&save, None));
+    assert_eq!(runtime.state().value(), &json!({"fields": {}}));
+    runtime.settle(pending, Ok(Value::Null));
+    assert_eq!(runtime.state().value(), &json!({"fields": {}}));
+}
+
+#[test]
 fn a_request_that_cannot_be_made_fails_like_one_that_was_refused() {
     let failing = |kind: &str, config: Value, host: Host| -> (String, Value) {
         let mut runtime = runtime(json!({}), host);

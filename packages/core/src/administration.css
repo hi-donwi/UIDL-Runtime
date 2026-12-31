@@ -7,7 +7,8 @@
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
-  padding: 0.25rem 1rem;
+  padding: 0.25rem min(4%, 1rem);
+  container-type: inline-size;
   color: var(--color-text-primary, #171717);
 }
 .uidl-pagination-range, .uidl-pagination-sizes { flex: 1 1 5rem; min-width: 0; }
@@ -18,8 +19,16 @@
   justify-content: center;
   gap: 0.5rem;
 }
-.uidl-pagination-stepper { flex: 0 0 auto; }
+.uidl-pagination-stepper { flex: 0 1 auto; min-inline-size: 0; }
+/* One page needs no arrows, and no rows need no bar: the table already says it is empty. */
+.uidl-pagination[data-pages="1"] .uidl-pagination-stepper, .uidl-pagination[data-empty] { display: none; }
 .uidl-pagination-status { min-height: 2.5rem; min-width: 4rem; font-variant-numeric: tabular-nums; }
+/* Keep the arrows together when a page number and two touch targets no longer fit. */
+@container (width < 10rem) {
+  .uidl-pagination-stepper { flex: 1 1 100%; }
+  .uidl-pagination-status { order: -1; flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; }
+  .uidl-pagination-sizes:empty { display: none; }
+}
 .uidl-pagination-sizes { display: flex; justify-content: flex-end; }
 .uidl-pagination-size-options { gap: 0.25rem; }
 .uidl-pagination button { display: inline-flex; align-items: center; justify-content: center; border-radius: 0.375rem; }

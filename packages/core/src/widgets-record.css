@@ -1,0 +1,13 @@
+@layer components {
+  .uidl-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr)); gap: 0.75rem 1.5rem; margin: 0; min-width: 0; }
+  .uidl-fact { display: flex; flex-direction: column; min-width: 0; }
+  .uidl-fact > dt { font-size: max(0.75rem, 0.8125em); color: var(--_ink-2); }
+  .uidl-fact > dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+  .uidl-alert { border-inline-start: 3px solid var(--uidl-danger); margin-inline: 1rem; padding: 0.5rem 0.75rem; background: color-mix(in srgb, var(--uidl-danger) 8%, var(--_bg)); color: var(--uidl-danger); }
+  .uidl-note { font-size: max(0.75rem, 0.8125em); color: var(--_ink-2); }
+}
+
+/* A badge keeps the width of its words, also as the direct child of a stretching Column. */
+@layer components {
+  .uidl-badge { width: fit-content; max-width: 100%; }
+}

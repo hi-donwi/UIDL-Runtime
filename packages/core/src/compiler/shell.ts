@@ -11,6 +11,7 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
+import { sidebarNode } from "./shellNav.js";
 import type { HostCapabilities, LocalizedText, UiPolicy } from "./types.js";
 
 export interface ShellNavItem {
@@ -21,6 +22,8 @@ export interface ShellNavItem {
   icon?: string;
   /** Shown only when `session.permissions.<permission>` is truthy. */
   permission?: string;
+  /** Entries with the same group sit together under it as a heading. */
+  group?: LocalizedText;
 }
 
 export interface ShellMeta {
@@ -34,6 +37,15 @@ export interface ShellMeta {
   signOutCommand?: string;
   /** Where to go once sign-out succeeds. */
   signOutRoute?: string;
+  /** Put the entries behind a menu button below `md`. On unless `false`. */
+  collapsible?: boolean;
+  /** Extra nodes beside the user's name and sign-out, such as a language switch. */
+  actions?: UIDLNode[];
+  /**
+   * Where the user's name, `actions` and sign-out stand: in the top bar (the default), or at the
+   * end of the menu. In the menu, a page with a heading of its own has no top bar.
+   */
+  userArea?: "bar" | "menu";
 }
 
 export interface WrapInShellOptions {
@@ -48,6 +60,9 @@ export interface WrapInShellOptions {
 
 const BORDER_COLOR = "{primitives.color.border}";
 const TEXT_SECONDARY = "{primitives.color.text-secondary}";
+/** The page's own surface, so a list and a form stand on the same ground whatever the host's is. */
+const PAGE_SURFACE = "{primitives.color.surface}";
+const DEFAULT_USER_PATH = "session.user.name";
 
 export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapInShellOptions): UIDLDocument {
   if (meta.signOutCommand && !options.hostCapabilities.commands.includes(meta.signOutCommand)) {
@@ -62,70 +77,19 @@ export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapIn
   const say = (value: LocalizedText) => value[lang] ?? value.en;
   const prefix = `shell-${meta.name}`;
 
-  const navItems: UIDLNode[] = meta.items.map((item) => {
-    const current = options.currentRoute ?? page.route;
-    const active = current !== undefined && current === item.route;
-    return {
-      id: `${prefix}-nav-${item.id}`,
-      type: "Button",
-      props: {
-        label: say(item.label),
-        variant: active ? "primary" : "secondary",
-        ...(item.icon ? { iconName: item.icon } : {}),
-        ...(active ? { "aria-current": "page" } : {}),
-      },
-      style: { width: "w-full", justifyContent: "start" },
-      events: { onClick: [{ navigate: { route: item.route } }] },
-      ...(item.permission ? { visibility: { condition: { path: `session.permissions.${item.permission}` } } } : {}),
-    };
-  });
+  const title = hasPageHeading(page.root) ? undefined : page.name ?? say(meta.title);
+  const users = userNodes(meta, prefix, lang);
+  const inMenu = meta.userArea === "menu";
+  const userArea = inMenu ? menuUserArea(prefix, users) : undefined;
+  // With the user's name alone, a session without one would leave a rule above nothing.
+  if (userArea && users.length === 1) userArea.visibility = { condition: { path: meta.userPath ?? DEFAULT_USER_PATH } };
+  const sidebar = sidebarNode(meta, { prefix, say, current: options.currentRoute ?? page.route }, userArea ? [userArea] : []);
+  const bar = navbarNode({ prefix, title, label: say(meta.title), userNodes: inMenu ? [] : users });
+  // Only the user's name is left in it: without one, an empty band with a rule would remain.
+  if (title === undefined && users.length === 1) bar.visibility = { condition: { path: meta.userPath ?? DEFAULT_USER_PATH } };
+  const bars = inMenu && title === undefined ? [] : [bar];
 
-  const sidebar: UIDLNode = {
-    id: `${prefix}-sidebar`,
-    type: "Sidebar",
-    // From `md` up a column beside the page, which keeps its width while the main area gives
-    // way; below `md` it lies across the top.
-    props: { style: { flexShrink: 0 } },
-    style: { display: "flex", flexDirection: "column", width: { base: "w-full", md: "w-64" }, height: "h-auto", padding: "p-4", gap: "gap-1", borderWidth: { md: "border-r" }, borderColor: BORDER_COLOR },
-    children: [
-      ...(meta.logo ? [{ id: `${prefix}-logo`, type: "Image", props: { src: meta.logo, alt: say(meta.title) }, style: { height: "h-8" } } as UIDLNode] : []),
-      { id: `${prefix}-title`, type: "Text", props: { value: say(meta.title), heading: 2 }, style: { fontSize: "text-lg", fontWeight: 600, marginBottom: "mb-4" } },
-      ...navItems,
-    ],
-  };
-
-  const userNodes: UIDLNode[] = [
-    { id: `${prefix}-user`, type: "Text", props: { value: { $expr: { path: meta.userPath ?? "session.user.name" } } }, style: { color: TEXT_SECONDARY } },
-  ];
-  if (meta.signOutCommand) {
-    userNodes.push({
-      id: `${prefix}-sign-out`,
-      type: "Button",
-      props: { label: lang === "id" ? "Keluar" : "Sign out", variant: "secondary" },
-      events: {
-        onClick: [
-          {
-            command: {
-              name: meta.signOutCommand,
-              ...(meta.signOutRoute ? { onSuccess: { navigate: { route: meta.signOutRoute } } } : {}),
-            },
-          },
-        ],
-      },
-    });
-  }
-
-  const navbar: UIDLNode = {
-    id: `${prefix}-navbar`,
-    type: "Navbar",
-    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4", height: "h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
-    children: [
-      { id: `${prefix}-page-title`, type: "Text", props: { value: page.name ?? say(meta.title) }, style: { fontWeight: 600 } },
-      { id: `${prefix}-user-area`, type: "Row", style: { alignItems: "center", gap: "gap-2" }, children: userNodes },
-    ],
-  };
-
-  const shellIds = new Set(collectIds([sidebar, navbar]));
+  const shellIds = new Set(collectIds([sidebar, ...bars]));
   shellIds.add(`${prefix}-root`).add(`${prefix}-main`);
   const clash = collectIds([page.root]).find((id) => shellIds.has(id));
   if (clash) throw new Error(`wrapInShell: page node id "${clash}" is also a shell node id`);
@@ -135,18 +99,72 @@ export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapIn
     root: {
       id: `${prefix}-root`,
       type: "Row",
+      props: { className: "uidl-shell" },
       style: { display: "flex", flexDirection: { base: "column", md: "row" }, minHeight: "min-h-screen", width: "w-full" },
       children: [
         sidebar,
         {
           id: `${prefix}-main`,
           type: "Column",
-          style: { width: "w-full", minWidth: "min-w-0" },
-          children: [navbar, page.root],
+          props: { className: "uidl-shell-main" },
+          style: { width: "w-full", minWidth: "min-w-0", background: PAGE_SURFACE },
+          children: [...bars, page.root],
         },
       ],
     },
   };
+}
+
+/** The signed-in user's name, the shell's own actions and sign-out. */
+function userNodes(meta: ShellMeta, prefix: string, lang: Language): UIDLNode[] {
+  const name: UIDLNode = {
+    id: `${prefix}-user`,
+    type: "Text",
+    props: { value: { $expr: { path: meta.userPath ?? DEFAULT_USER_PATH } } },
+    style: { color: TEXT_SECONDARY },
+  };
+  if (!meta.signOutCommand) return [name, ...(meta.actions ?? [])];
+  const onSuccess = meta.signOutRoute ? { onSuccess: { navigate: { route: meta.signOutRoute } } } : {};
+  const signOut: UIDLNode = {
+    id: `${prefix}-sign-out`,
+    type: "Button",
+    props: { label: lang === "id" ? "Keluar" : "Sign out", variant: "secondary" },
+    events: { onClick: [{ command: { name: meta.signOutCommand, ...onSuccess } }] },
+  };
+  return [name, ...(meta.actions ?? []), signOut];
+}
+
+const menuUserArea = (prefix: string, children: UIDLNode[]): UIDLNode => ({
+  id: `${prefix}-user-area`,
+  type: "Column",
+  props: { className: "uidl-shell-user" },
+  style: { display: "flex", flexDirection: "column", alignItems: "start", gap: "gap-2", marginTop: "mt-3", padding: "pt-3", borderWidth: "border-t", borderColor: BORDER_COLOR },
+  children,
+});
+
+/** The top bar. It holds the page's level-1 heading, unless the page has one of its own. */
+function navbarNode({ prefix, title, label, userNodes }: {
+  prefix: string; title?: string; label: string; userNodes: UIDLNode[];
+}): UIDLNode {
+  const pageTitle: UIDLNode[] = title === undefined
+    ? []
+    : [{ id: `${prefix}-page-title`, type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } }];
+  return {
+    id: `${prefix}-navbar`,
+    type: "Navbar",
+    // A bar holding only the title reads as the page's header rather than as a second band.
+    props: { "aria-label": label, ...(userNodes.length === 0 ? { className: "uidl-shell-title" } : {}) },
+    style: { justifyContent: title === undefined ? "end" : "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
+    children: userNodes.length === 0 ? pageTitle : [
+      ...pageTitle,
+      { id: `${prefix}-user-area`, type: "Row", style: { alignItems: "center", gap: "gap-2" }, children: userNodes },
+    ],
+  };
+}
+
+function hasPageHeading(node: UIDLNode): boolean {
+  if (node.type === "Text" && String(node.props?.heading) === "1") return true;
+  return (node.children ?? []).some(hasPageHeading);
 }
 
 function collectIds(nodes: UIDLNode[]): string[] {

@@ -73,6 +73,8 @@ For a hosted catalog, sign-in area or visual editor, see the
 [site, portal and editor integration plan](docs/architecture/host-integration-plan.md).
 It separates the 0.4.2 public API from proposed capabilities and lists the
 evidence required from a runtime, model projector and deploying host.
+The current exported editor descriptors and reusable commerce, member, and forum
+compositions are documented in the [public editor and page preset guide](docs/architecture/public-editor-and-domain-presets.md).
 
 The runtime and its reference suite are functional, extensively tested, and automated across multi-platform CI gates. The reference applications are executable blueprints, not certified systems — read the maturity table below before treating any of them as finished.
 
@@ -214,6 +216,11 @@ const page = wrapInShell(
   { hostCapabilities: caps, currentRoute: "/invoices" },
 );
 ```
+
+The recipes and `wrapInShell` mark their pages with class names that `uidl-runtime/style.css`
+composes (gutter, cards, sticky sidebar, form label column). A host tunes them with
+`--uidl-page-gutter`, `--uidl-form-label-width`, `--uidl-shell-text-size` and `--uidl-site-width`
+on any ancestor.
 
 ### Gallery catalog
 
