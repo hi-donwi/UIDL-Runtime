@@ -51,15 +51,14 @@ for (const suite of suites) {
 
     expect(consoleErrors, `console errors on ${suite.id}: ${consoleErrors.join("\n")}`).toEqual([]);
 
-    // A snapshot update must not conceal a missing component stylesheet in this host.
+    // A snapshot update must not conceal a missing component stylesheet in this host. Every table
+    // here fits on one page, and only the stylesheet hides the page buttons of such a table. The
+    // size of visible page buttons is checked by e2e/fixtures/pagination-layout.ts.
     const pagination = page.getByRole("navigation", { name: "Pagination", includeHidden: true }).first();
-    const previous = await pagination.getByRole("button", { name: "Previous page", includeHidden: true }).boundingBox();
-    const next = await pagination.getByRole("button", { name: "Next page", includeHidden: true }).boundingBox();
-    expect(previous).not.toBeNull();
-    expect(next).not.toBeNull();
-    expect(previous!.width).toBeGreaterThanOrEqual(32);
-    expect(Math.abs(previous!.width - previous!.height)).toBeLessThanOrEqual(1);
-    expect(Math.abs(previous!.y - next!.y)).toBeLessThanOrEqual(1);
+    await expect(pagination).toHaveAttribute("data-pages", "1");
+    await expect(pagination).toHaveCSS("display", "flex");
+    await expect(pagination.getByRole("button", { name: "Previous page", includeHidden: true })).toBeHidden();
+    await expect(pagination.getByRole("button", { name: "Next page", includeHidden: true })).toBeHidden();
 
     await expect(page).toHaveScreenshot(`${suite.id}.png`, { fullPage: true });
   });
