@@ -1,5 +1,6 @@
 import { useId, useState, type ChangeEvent, type HTMLAttributes } from "react";
 import { Badge } from "./Badge";
+import { FieldText } from "./controls/Field";
 import { formatMessage, type RuntimeMessages } from "../i18n/runtimeMessages";
 import { useRuntimeMessages } from "../i18n/runtimeMessagesContext";
 import { cn } from "../utils/cn";
@@ -42,8 +43,8 @@ const STATUS_META: Record<QuarantineStatus, [string, keyof RuntimeMessages]> = {
 };
 
 const BTN_CLS = "uidl-btn uidl-btn-secondary";
-const ERR_CLS = "text-xs text-red-600 dark:text-red-400";
-const MUTED_CLS = "text-xs text-gray-500 dark:text-gray-400";
+const ERR_CLS = "uidl-field-error";
+const MUTED_CLS = "uidl-field-help";
 
 function ProgressBar({ value, label }: { value: number; label: string }) {
   return (
@@ -76,11 +77,11 @@ function FileRow({ item, messages, disabled, onAction }: {
       </div>
       {pct !== undefined && <ProgressBar value={pct} label={`${item.name} ${pct}%`} />}
       {item.error && <p role="alert" className={ERR_CLS}>{item.error}</p>}
-      <div className="flex flex-wrap items-center gap-2">
+      {onAction && <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={locked} onClick={() => emit("preview")} className={BTN_CLS}>{messages.fileUploadPreview}</button>
         <button type="button" disabled={locked} onClick={() => emit("download")} className={BTN_CLS}>{messages.fileUploadDownload}</button>
         {!allowed && <span className={MUTED_CLS}>{messages.fileUploadBlockedNotClean}</span>}
-      </div>
+      </div>}
     </li>
   );
 }
@@ -115,7 +116,7 @@ export function FileUpload({
     for (const file of Array.from(event.target.files ?? [])) {
       const candidate = { name: file.name, size: file.size, type: file.type };
       const check = validateSelectedFile(candidate, { accept: acceptList, maxSizeBytes });
-      if (check.ok) accepted.push(candidate);
+      if (check.ok) accepted.push({ ...candidate, file });
       else nextRejected.push({ ...candidate, reason: check.reason });
     }
     setRejected(nextRejected);
@@ -134,16 +135,16 @@ export function FileUpload({
         <div className="flex flex-wrap items-center gap-2">
           {topStatus && <Badge variant="pill" color={STATUS_META[topStatus][0]} label={messages[STATUS_META[topStatus][1]]} />}
           {/* The input precedes its label so that keyboard focus on it can ring the label. */}
-          <input id={inputId} type="file" className="uidl-file-input sr-only" accept={acceptList.join(",") || undefined} multiple={multiple} disabled={disabled} onChange={handleChange} />
+          <input id={inputId} type="file" className="uidl-file-input sr-only" accept={acceptList.join(",") || undefined} multiple={multiple} disabled={disabled} aria-invalid={error ? true : undefined} aria-describedby={error ? `${inputId}-error` : undefined} onChange={handleChange} />
           <label htmlFor={inputId} className={cn(BTN_CLS, "cursor-pointer")} aria-disabled={disabled || undefined}>{messages.fileUploadSelect}</label>
         </div>
       </div>
       {topProgress !== undefined && <ProgressBar value={topProgress} label={`${topProgress}%`} />}
-      {error && <p role="alert" className={ERR_CLS}>{error}</p>}
+      {error && <div role="alert"><FieldText fieldId={inputId} error={error} /></div>}
       {rejected.length > 0 && (
-        <ul role="alert" className={cn("space-y-1", ERR_CLS)}>
+        <ul role="alert" className="space-y-1">
           {rejected.map((item, i) => (
-            <li key={`${item.name}-${i}`}>
+            <li key={`${item.name}-${i}`} className={ERR_CLS}>
               {item.name}: {item.reason === "INVALID_TYPE" ? messages.fileUploadInvalidType : formatMessage(messages.fileUploadFileTooLarge, { size: formatFileSize(maxSizeBytes ?? 0) })}
             </li>
           ))}

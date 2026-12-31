@@ -80,8 +80,11 @@ export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapIn
   const title = hasPageHeading(page.root) ? undefined : page.name ?? say(meta.title);
   const users = userNodes(meta, prefix, lang);
   const inMenu = meta.userArea === "menu";
-  const sidebar = sidebarNode(meta, { prefix, say, current: options.currentRoute ?? page.route }, inMenu ? [menuUserArea(prefix, users)] : []);
-  const bar = navbarNode(prefix, title, inMenu ? [] : users);
+  const userArea = inMenu ? menuUserArea(prefix, users) : undefined;
+  // With the user's name alone, a session without one would leave a rule above nothing.
+  if (userArea && users.length === 1) userArea.visibility = { condition: { path: meta.userPath ?? DEFAULT_USER_PATH } };
+  const sidebar = sidebarNode(meta, { prefix, say, current: options.currentRoute ?? page.route }, userArea ? [userArea] : []);
+  const bar = navbarNode({ prefix, title, label: say(meta.title), userNodes: inMenu ? [] : users });
   // Only the user's name is left in it: without one, an empty band with a rule would remain.
   if (title === undefined && users.length === 1) bar.visibility = { condition: { path: meta.userPath ?? DEFAULT_USER_PATH } };
   const bars = inMenu && title === undefined ? [] : [bar];
@@ -96,12 +99,14 @@ export function wrapInShell(page: UIDLDocument, meta: ShellMeta, options: WrapIn
     root: {
       id: `${prefix}-root`,
       type: "Row",
+      props: { className: "uidl-shell" },
       style: { display: "flex", flexDirection: { base: "column", md: "row" }, minHeight: "min-h-screen", width: "w-full" },
       children: [
         sidebar,
         {
           id: `${prefix}-main`,
           type: "Column",
+          props: { className: "uidl-shell-main" },
           style: { width: "w-full", minWidth: "min-w-0", background: PAGE_SURFACE },
           children: [...bars, page.root],
         },
@@ -132,18 +137,23 @@ function userNodes(meta: ShellMeta, prefix: string, lang: Language): UIDLNode[] 
 const menuUserArea = (prefix: string, children: UIDLNode[]): UIDLNode => ({
   id: `${prefix}-user-area`,
   type: "Column",
+  props: { className: "uidl-shell-user" },
   style: { display: "flex", flexDirection: "column", alignItems: "start", gap: "gap-2", marginTop: "mt-3", padding: "pt-3", borderWidth: "border-t", borderColor: BORDER_COLOR },
   children,
 });
 
 /** The top bar. It holds the page's level-1 heading, unless the page has one of its own. */
-function navbarNode(prefix: string, title: string | undefined, userNodes: UIDLNode[]): UIDLNode {
+function navbarNode({ prefix, title, label, userNodes }: {
+  prefix: string; title?: string; label: string; userNodes: UIDLNode[];
+}): UIDLNode {
   const pageTitle: UIDLNode[] = title === undefined
     ? []
     : [{ id: `${prefix}-page-title`, type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } }];
   return {
     id: `${prefix}-navbar`,
     type: "Navbar",
+    // A bar holding only the title reads as the page's header rather than as a second band.
+    props: { "aria-label": label, ...(userNodes.length === 0 ? { className: "uidl-shell-title" } : {}) },
     style: { justifyContent: title === undefined ? "end" : "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: userNodes.length === 0 ? pageTitle : [
       ...pageTitle,

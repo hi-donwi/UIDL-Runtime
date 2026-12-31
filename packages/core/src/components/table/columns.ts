@@ -46,6 +46,18 @@ export function dataTableColumnWidth(width: unknown): string | undefined {
   return typeof width === "string" && DATA_TABLE_WIDTH.test(width.trim()) ? width.trim() : undefined;
 }
 
+/**
+ * The width of a status, date, number or check column in a table of five columns or fewer that
+ * declares no width: two thirds of the share of a text column. Undefined keeps the shares equal.
+ */
+export function shortColumnWidth(columns: DataTableColumn[]): string | undefined {
+  if (columns.length > 5 || columns.some((column) => dataTableColumnWidth(column.width))) return undefined;
+  const short = columns.filter(isShortColumn).length;
+  return short && short < columns.length ? `${200 / (3 * columns.length - short)}%` : undefined;
+}
+
+export const isShortColumn = (column: DataTableColumn) => Boolean(column.format) && column.format !== "text";
+
 // Literal class names, so the stylesheet build keeps every breakpoint variant.
 export const HIDE_BELOW_COL: Record<DataTableBreakpoint, string> = {
   sm: "hidden sm:table-column",

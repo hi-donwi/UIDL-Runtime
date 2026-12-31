@@ -36,7 +36,12 @@ export function Paginator({
   );
 
   return (
-    <nav aria-label={messages.pagination} className="uidl-pagination text-sm">
+    <nav
+      aria-label={messages.pagination}
+      className="uidl-pagination text-sm"
+      data-pages={maxPages}
+      data-empty={itemCount === 0 ? "" : undefined}
+    >
       <div className="uidl-pagination-range">
         {`${itemCount === 0 ? 0 : (pageNo - 1) * count + 1} - ${Math.min(pageNo * count, itemCount)}`}
       </div>

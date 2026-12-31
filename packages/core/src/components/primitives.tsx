@@ -951,7 +951,9 @@ export function Snackbar({ message, duration = 3000, onClose, tone, iconName, ..
       className={cn(
         // Toast + App's #toast-container: a 24rem
         // white card, bordered and rounded-lg, pinned to the bottom end edge (`mb-3 pe-6`).
-        "w-toast fixed right-6 bottom-3 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 shadow-lg dark:border-gray-800 dark:bg-gray-850 dark:text-gray-25",
+        // A phone shows it at the top, away from the buttons at the end of a form. It holds
+        // nothing to press, so a tap always reaches the control below it.
+        "w-toast pointer-events-none fixed right-6 z-[100] top-3 md:top-auto md:bottom-3 flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-base text-gray-900 shadow-lg dark:border-gray-800 dark:bg-gray-850 dark:text-gray-25",
         props.className,
       )}
     >

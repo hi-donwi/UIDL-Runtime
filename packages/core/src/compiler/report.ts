@@ -25,7 +25,8 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "report-header",
     type: "Navbar",
-    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4", height: "h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
+    props: { className: "uidl-page-header" },
+    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: [
       { id: "report-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
       { id: "report-header-actions", type: "Toolbar", style: { display: "flex", gap: "gap-2" }, children: actions },
@@ -101,6 +102,7 @@ export function compileReportPage(meta: ReportPageMeta, options: CompileReportOp
     children.push({
       id: "report-filter-strip",
       type: "Toolbar",
+      props: { className: "uidl-filter-strip" },
       style: { display: "flex", alignItems: "center", gap: "gap-3", padding: "p-4", borderWidth: "border-b", borderColor: BORDER_COLOR },
       children: filterNodes,
     });
@@ -111,7 +113,7 @@ export function compileReportPage(meta: ReportPageMeta, options: CompileReportOp
     children.push({
       id: "report-summary-strip",
       type: "GridView",
-      props: { style: { display: "grid", gridTemplateColumns: FIGURE_COLUMNS } },
+      props: { className: "uidl-list-figures", style: { display: "grid", gridTemplateColumns: FIGURE_COLUMNS } },
       style: { borderWidth: "border-b", borderColor: BORDER_COLOR },
       children: summaries.map((summary, idx) => ({
         id: `summary-${idx}`,
@@ -173,6 +175,6 @@ export function compileReportPage(meta: ReportPageMeta, options: CompileReportOp
     name: title,
     state: Object.keys(state).length > 0 ? state : undefined,
     dataSources: Object.keys(dataSources).length > 0 ? dataSources : undefined,
-    root: { id: "page", type: "Column", style: { fontSize: "text-base", width: "w-full" }, children },
+    root: { id: "page", type: "Column", props: { className: "uidl-list-page" }, style: { fontSize: "text-base", width: "w-full" }, children },
   };
 }

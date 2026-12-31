@@ -23,7 +23,8 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "tree-header",
     type: "Navbar",
-    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4", height: "h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
+    props: { className: "uidl-page-header" },
+    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: [
       { id: "tree-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
       { id: "tree-header-actions", type: "Toolbar", style: { display: "flex", gap: "gap-2" }, children: actions },
@@ -101,18 +102,21 @@ export function compileTreePage(meta: TreePageMeta, options: CompileTreeOptions)
     root: {
       id: "page",
       type: "Column",
+      props: { className: "uidl-tree-page" },
       style: { fontSize: "text-base", width: "w-full" },
       children: [
         pageHeader(title, [createButton, ...(options.extraHeaderActions ?? [])]),
         {
           id: "tree-toolbar",
           type: "Toolbar",
+          props: { className: "uidl-filter-strip" },
           style: { display: "flex", gap: "gap-3", padding: "p-4", borderWidth: "border-b", borderColor: BORDER_COLOR },
           children: [searchNode],
         },
         {
           id: "tree-layout",
           type: "Row",
+          props: { className: "uidl-tree-layout" },
           style: { display: "flex", gap: "gap-4", padding: "p-4" },
           children: [
             { id: "tree-pane", type: "Container", style: { width: "w-1/3", borderWidth: "border", borderColor: BORDER_COLOR, borderRadius: "{primitives.radius.md}" }, children: [treeViewNode] },

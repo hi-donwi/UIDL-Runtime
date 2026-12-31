@@ -25,6 +25,7 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "dashboard-header",
     type: "Navbar",
+    props: { className: "uidl-page-header" },
     style: { justifyContent: "space-between", alignItems: "center", padding: "px-4", height: "h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: [
       { id: "dashboard-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
@@ -40,11 +41,12 @@ interface KpiCell {
   format?: string;
 }
 
-function kpiRow(id: string, cells: KpiCell[]): UIDLNode {
+/** `money` is how a formatted figure is written: without it a currency prints as a bare decimal. */
+function kpiRow(id: string, cells: KpiCell[], money: Record<string, string>): UIDLNode {
   return {
     id,
     type: "GridView",
-    props: { style: { display: "grid", gridTemplateColumns: FIGURE_COLUMNS } },
+    props: { className: "uidl-list-figures", style: { display: "grid", gridTemplateColumns: FIGURE_COLUMNS } },
     style: { borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: cells.map((cell, idx) => ({
       id: `${id}-kpi-${idx}`,
@@ -55,7 +57,7 @@ function kpiRow(id: string, cells: KpiCell[]): UIDLNode {
         {
           id: `${id}-kpi-${idx}-value`,
           type: "Text",
-          props: { value: cell.value, ...(cell.format ? { format: cell.format } : {}) },
+          props: { value: cell.value, ...(cell.format ? { format: cell.format } : {}), ...(cell.format === "currency" || cell.format === "decimal" ? money : {}) },
           style: { fontSize: "text-xl", fontWeight: 600 },
         },
       ],
@@ -72,7 +74,10 @@ function dashboardSection(id: string, content: UIDLNode[], opts: { border?: bool
   return {
     id,
     type: opts.grid ? "GridView" : "Column",
-    props: opts.grid ? { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))" } } : undefined,
+    props: {
+      className: "uidl-dashboard-section",
+      ...(opts.grid ? { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))" } } : {}),
+    },
     style: { padding: "p-4", gap: "gap-4", ...(opts.border ? { borderWidth: "border-b", borderColor: BORDER_COLOR } : {}) },
     children: content,
   };
@@ -98,7 +103,10 @@ export function compileDashboardPage(meta: DashboardPageMeta, options: CompileDa
       value: kpiValue(kpi.value),
       ...(kpi.format ? { format: kpi.format } : {}),
     }));
-    children.push(kpiRow("dashboard-kpis", cells));
+    children.push(kpiRow("dashboard-kpis", cells, {
+      locale: lang === "id" ? "id-ID" : "en-US",
+      ...(options.uiPolicy?.currency ? { currency: options.uiPolicy.currency } : {}),
+    }));
   }
 
   if (meta.shortcuts && meta.shortcuts.length > 0) {
@@ -173,6 +181,6 @@ export function compileDashboardPage(meta: DashboardPageMeta, options: CompileDa
     id: docId,
     name: title,
     dataSources: Object.keys(dataSources).length > 0 ? dataSources : undefined,
-    root: { id: "page", type: "Column", style: { gap: "gap-0", fontSize: "text-base", width: "w-full" }, children },
+    root: { id: "page", type: "Column", props: { className: "uidl-dashboard-page" }, style: { gap: "gap-0", fontSize: "text-base", width: "w-full" }, children },
   };
 }

@@ -155,6 +155,8 @@ export interface ListPageMeta {
   emptyMessage?: LocalizedText;
   /** Label of the button that creates a record. Defaults to "+ New <label>". */
   createLabel?: LocalizedText;
+  /** What the search box says while empty; defaults to "Search <label>…". */
+  searchPlaceholder?: LocalizedText;
   /** Numbers the rows. A generated list does not, unless asked. */
   showIndex?: boolean;
   /** Badge colour of each value of `statusField`, keyed by the stored value. */

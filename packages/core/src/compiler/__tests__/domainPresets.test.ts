@@ -7,6 +7,7 @@ import {
   createRegistry,
   type DashboardPageMeta,
   type FieldMeta,
+  type ForumPresetInput,
   type FormPageMeta,
   type HostCapabilities,
   type ListPageMeta,
@@ -87,6 +88,12 @@ describe("reusable commerce, member, and forum page presets (M2-U-R05, M3-U-R04c
       events: { onClick: [{ command: { name: "checkout.submit" } }] },
     });
     expect(JSON.stringify(preset.pages["/checkout"])).not.toContain('"mutate"');
+    expect(JSON.stringify(preset.pages["/checkout"])).not.toContain("uidl-form-card");
+    const carded = compileCheckoutPreset({
+      cart: listMeta("cart_items"), checkout: formMeta("checkout_request", label("Checkout", "Checkout")),
+      submitCommand: "checkout.submit", hostCapabilities: baseCapabilities, card: true,
+    });
+    expect(JSON.stringify(carded.pages["/checkout"])).toContain("uidl-form-card");
     expectPagesUseRegisteredWidgets(preset.pages);
     expect(() => compileCheckoutPreset({
       cart: listMeta("cart_items"),
@@ -149,7 +156,7 @@ describe("reusable commerce, member, and forum page presets (M2-U-R05, M3-U-R04c
   });
 
   it("composes forum thread and comment lists and command-backed authoring forms", () => {
-    const preset = compileForumPreset({
+    const input: ForumPresetInput = {
       threads: listMeta("forum_threads"),
       comments: listMeta("forum_comments", label("Komentar", "Comments")),
       threadForm: formMeta("thread_request", label("Utas baru", "New thread")),
@@ -157,7 +164,13 @@ describe("reusable commerce, member, and forum page presets (M2-U-R05, M3-U-R04c
       commands: { createThread: "forum.thread.create", createComment: "forum.comment.create" },
       hostCapabilities: baseCapabilities,
       uiPolicy: { lang: "en" },
-    });
+    };
+    const preset = compileForumPreset(input);
+    const carded = compileForumPreset({ ...input, card: true });
+    for (const route of ["/forum/new", "/forum/comments/new"]) {
+      expect(JSON.stringify(preset.pages[route])).not.toContain("uidl-form-card");
+      expect(JSON.stringify(carded.pages[route])).toContain("uidl-form-card");
+    }
     expect(Object.keys(preset.pages)).toEqual(["/forum", "/forum/new", "/forum/comments", "/forum/comments/new"]);
     expect(findNode(preset.pages["/forum/new"], "save-btn")).toMatchObject({
       props: { label: "Create thread" },

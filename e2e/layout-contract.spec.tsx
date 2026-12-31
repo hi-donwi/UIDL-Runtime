@@ -1,11 +1,13 @@
+import { paginationLayoutTests } from "./fixtures/pagination-layout";
+import { toastLayoutTests } from "./fixtures/toast-layout";
 import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; landing: string; list: string; dialogs: Record<"short" | "long", string>; projected?: string };
-// Common host integration: action-button styling must not turn a pager into a tall sliver.
-const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; toast: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; landing: string; list: string; console: string; badge: string; dialogs: Record<"short" | "long", string>; projected?: string };
+paginationLayoutTests(stylesheet, fixtures.pagination);
+toastLayoutTests(stylesheet, fixtures.toast);
 
 function contrast(foreground: string, background: string): number {
   const luminance = (color: string) => {
@@ -17,26 +19,6 @@ function contrast(foreground: string, background: string): number {
   };
   const values = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
   return (values[0]! + 0.05) / (values[1]! + 0.05);
-}
-
-for (const width of [320, 768, 1440]) {
-  test(`pagination retains square targets and aligned status at ${width}px under host CSS`, async ({ page }) => {
-    await page.setViewportSize({ width, height: 600 });
-    const html = fixtures.pagination;
-    await page.setContent(`<style>${stylesheet}</style><style>${hostCss}</style>${html}`);
-    const previous = page.getByRole("button", { name: "Previous page" });
-    const bounds = await previous.boundingBox();
-    expect(bounds).not.toBeNull();
-    expect(bounds!.width).toBeGreaterThanOrEqual(32);
-    expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThanOrEqual(1);
-    const glyph = await previous.locator("svg").boundingBox();
-    expect(glyph!.width).toBe(16);
-    expect(glyph!.height).toBe(16);
-    const next = await page.getByRole("button", { name: "Next page" }).boundingBox();
-    expect(Math.abs(next!.y - bounds!.y)).toBeLessThanOrEqual(1);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await test.info().attach("pagination", { body: await page.screenshot(), contentType: "image/png" });
-  });
 }
 
 for (const width of [320, 1440]) {
@@ -296,3 +278,74 @@ if (fixtures.projected) {
     });
   }
 }
+
+test("console sidebar stays in view and the list keeps its gutter", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 600 });
+  await page.setContent(`<style>${stylesheet} body { margin: 0 } .uidl-shell-main { min-height: 1400px }</style>${fixtures.console}`);
+  const sidebar = page.locator('[data-node-id="shell-ops-sidebar"]');
+  const main = (await page.locator('[data-node-id="shell-ops-main"]').boundingBox())!;
+  const table = (await page.locator(".uidl-table-section").boundingBox())!;
+  expect(table.x - main.x).toBe(24);
+  expect(main.x + main.width - (table.x + table.width)).toBe(24);
+  // One page of rows offers no page stepper.
+  await expect(page.locator(".uidl-pagination-stepper")).toBeHidden();
+  await page.evaluate(() => scrollTo(0, 300));
+  const side = (await sidebar.boundingBox())!;
+  expect(side.y).toBe(0);
+  expect(side.height).toBe(600);
+  expect(await sidebar.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true);
+  // The user's row is at the foot of the window wherever the menu is scrolled, and hides what is under it.
+  const user = page.locator('[data-node-id="shell-ops-user-area"]');
+  for (const top of [0, 200, 9999]) {
+    await sidebar.evaluate((el, y) => { el.scrollTop = y; }, top);
+    const row = (await user.boundingBox())!;
+    expect(row.y + row.height).toBe(600);
+    expect(await user.evaluate(el => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+    const last = (await page.locator(".uidl-nav-item").last().boundingBox())!;
+    if (top === 9999) expect(last.y + last.height).toBeLessThanOrEqual(row.y);
+  }
+  // Without a user's row the menu keeps the space below its last entry.
+  await user.evaluate(el => el.remove());
+  expect(await sidebar.evaluate(el => getComputedStyle(el).paddingBottom)).toBe("16px");
+});
+
+test("stacked rows keep their open control and skip empty values", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.setContent(`<style>${stylesheet} body { margin: 0 }</style>${fixtures.console}`);
+  await expect(page.locator(".uidl-table tbody tr td button").first()).toBeVisible();
+  await expect(page.locator("td[data-empty]")).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("a list beside the sidebar stacks for its own width, not for the window's", async ({ page }) => {
+  await page.setContent(`<style>${stylesheet} body { margin: 0 }</style>${fixtures.console}`);
+  const layout = () => page.locator(".uidl-table").evaluate(el => getComputedStyle(el).display);
+  await page.setViewportSize({ width: 768, height: 900 });
+  expect(await layout()).toBe("block");
+  expect((await page.locator(".uidl-table tbody tr td button").first().boundingBox())!.width).toBeGreaterThan(200);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.setViewportSize({ width: 1024, height: 900 });
+  expect(await layout()).toBe("table");
+});
+
+test("a form beside the sidebar on a tablet gives its controls most of the card", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.setContent(`<style>${stylesheet} body { margin: 0 }</style>${fixtures.shellUnthemed}`);
+  const card = (await page.locator(".uidl-form-card").boundingBox())!;
+  expect((await page.getByRole("textbox").boundingBox())!.width).toBeGreaterThan(card.width * 0.5);
+});
+
+test("a badge in a column is as wide as its words", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 400 });
+  await page.setContent(`<style>${stylesheet}</style>${fixtures.badge}`);
+  expect((await page.locator(".uidl-badge").boundingBox())!.width).toBeLessThan(200);
+});
+
+test("a form row inside the shell has a fixed label column", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.setContent(`<style>${stylesheet} body { margin: 0 }</style>${fixtures.shellUnthemed}`);
+  const label = (await page.locator('[data-node-id="row-name-label"]').boundingBox())!;
+  const control = (await page.getByRole("textbox").boundingBox())!;
+  expect(control.x - label.x).toBeGreaterThanOrEqual(256);
+  expect(control.x - label.x).toBeLessThanOrEqual(288);
+});

@@ -57,6 +57,6 @@ export function formErrorNode(id: string): UIDLNode {
     id,
     type: "Text",
     props: { value: { $bind: "state.formError" }, className: "uidl-alert", role: "alert" },
-    visibility: { condition: { "!=": [{ path: "state.formError" }, { literal: "" }] } },
+    visibility: { condition: { path: "state.formError" } },
   };
 }

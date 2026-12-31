@@ -17,11 +17,18 @@
 }
 
 /*
- * Below `sm` a table of three or more columns reads as a list: the first column names the row,
- * the others follow as label and value, so no column is cut off or lost. Unlayered, because it
+ * Below `sm`, and wherever a recipe's list has as little room, such as beside a sidebar on a
+ * tablet, a table of three or more columns reads as a list: the first column names the row, the
+ * others follow as label and value, so no column is cut off or lost. Unlayered, because it
  * overrides the breakpoint utilities of `hideBelow` and the inline row and cell sizes.
  */
-@media (max-width: 39.999rem) {
+@custom-variant uidl-narrow-table {
+  @media (max-width: 39.999rem) { @slot; }
+  @container uidl-list (max-width: 35.999rem) { @slot; }
+}
+/* Only the section a recipe lays out in a column: a container has no width of its own in a row. */
+.uidl-list-page > .uidl-table-stack { container: uidl-list / inline-size; }
+@variant uidl-narrow-table {
   .uidl-table-stack .uidl-table,
   .uidl-table-stack .uidl-table tbody { display: block; }
   .uidl-table-stack .uidl-table colgroup { display: none; }
@@ -34,6 +41,10 @@
   }
   .uidl-form-card .uidl-table-stack .uidl-table tr[data-row-id] { padding-inline: 0; }
   .uidl-table-stack .uidl-table tbody th { display: none; }
+  /* With numbered rows the number is the button that opens the row, so it stays, in the corner. */
+  .uidl-table-stack .uidl-table tbody tr[data-row-id]:has(> th > button) { position: relative; }
+  .uidl-table-stack .uidl-table tbody th:has(> button) { display: block; position: absolute; inset-block-start: 0.5rem; inset-inline-end: 0.5rem; height: auto; padding: 0 !important; border: 0; }
+  .uidl-table-stack .uidl-table tbody th:has(> button) ~ td[data-label]:first-of-type { padding-inline-end: 2.5rem !important; }
   .uidl-table-stack .uidl-table td[data-label] {
     display: flex !important;
     justify-content: space-between;
@@ -49,5 +60,6 @@
   .uidl-table-stack .uidl-table td[data-label] > :not(.uidl-badge) { padding-block: 0; }
   .uidl-table-stack .uidl-table td[data-label]:first-of-type { display: block !important; text-align: start; font-weight: 600; }
   .uidl-table-stack .uidl-table td[data-label]:first-of-type::before { content: none; }
+  .uidl-table-stack .uidl-table td[data-label][data-empty]:not(:first-of-type) { display: none !important; }
   .uidl-table-stack .uidl-table td:not([data-label]) { display: block; padding: 0.5rem 0 0 !important; border: 0; }
 }

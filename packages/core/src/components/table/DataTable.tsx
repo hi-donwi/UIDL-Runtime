@@ -4,7 +4,7 @@ import { useRuntimeLocale, useRuntimeMessages } from "../../i18n/runtimeMessages
 import { cn } from "../../utils/cn";
 import type { CellFormatOptions } from "../../utils/listCell";
 import type { DataTableAction, DataTableActionPresentation } from "../DataTableRowActions";
-import { dataTableColumnWidth, dataTableTrackInsets, HIDE_BELOW_COL, hideBelowOf, type DataTableColumn } from "./columns";
+import { dataTableColumnWidth, isShortColumn, shortColumnWidth, dataTableTrackInsets, HIDE_BELOW_COL, hideBelowOf, type DataTableColumn } from "./columns";
 import type { DataTableRowShared } from "./DataTableRow";
 import { Paginator } from "./Paginator";
 import { TableBody } from "./TableBody";
@@ -164,6 +164,7 @@ export function DataTable({
     [columns, showIndex, rowActions, rowActionPresentation, cellOptions, trackInsets, messages, onRowAction, onRowOpen],
   );
   const stacks = (narrowLayout ?? (columns.length >= 3 ? "stack" : "table")) === "stack";
+  const shortWidth = shortColumnWidth(columns);
 
   return (
     <section
@@ -189,7 +190,7 @@ export function DataTable({
           <colgroup>
             {showIndex && <col style={{ width: "2.5rem" }} />}
             {columns.map((column) => {
-              const width = dataTableColumnWidth(column.width);
+              const width = dataTableColumnWidth(column.width) ?? (isShortColumn(column) ? shortWidth : undefined);
               const hideBelow = hideBelowOf(column);
               return <col key={column.key} className={hideBelow && HIDE_BELOW_COL[hideBelow]} style={width ? { width } : undefined} />;
             })}

@@ -86,6 +86,8 @@ A native runtime takes a document with these members and does not act on them.
 |---|---|---|
 | `Button.confirm`, and `StateTransition.confirm` of the form recipe | **Runs `onClick` at once, without asking** | Does not send a destructive action to a native target this way. Asks with a `Dialog` bound to state, whose own button runs the action |
 | `$query` filter `omitWhenEmpty` | Sends the filter with its empty value | Leaves the filter out of the document, or lets the host drop empty values |
+| `format: "decimal"` | Show the stored string without grouping | Sends the formatted text in the rows |
+| Page composition by class hooks (`uidl-list-page`, `uidl-shell` and the others) | Ignore them; native screens keep their own spacing. The Java generator emits none | Needs no change: they alter how a node looks, not what it does |
 | `DescriptionList` | Shows no facts, because the type is not registered | Uses `Text` nodes |
 | `DataTable` `valueLabels`, `narrowLayout`, `status`, `sortable` | Shows stored values in plain columns | Sends display text in the rows |
 | `Sidebar` `collapsible`, control `help`, `required` and `valueType`, `Button` `loading` and `danger` | Ignores them | Needs no change: they alter how a node looks, not what it does |

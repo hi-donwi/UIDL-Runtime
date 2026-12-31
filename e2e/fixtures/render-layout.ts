@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 // @ts-expect-error jsdom ships no types, and one fixture is no reason for a further dependency.
 import { JSDOM } from "jsdom";
 import { Dialog } from "../../packages/core/src/components/Dialog";
-import { PageBar } from "../../packages/core/src/components/primitives";
+import { PageBar, Snackbar } from "../../packages/core/src/components/primitives";
 import { compileFormPage, compileListPage, createAdminForm, createAdminHeader, createAdminSection, wrapInShell } from "../../packages/core/src/compiler";
 import { renderUIDocument } from "../../packages/core/src/renderer/renderDocument";
 import { meridianLightTheme, meridianDarkTheme } from "../../packages/core/src/theme/meridianPreset";
@@ -15,6 +15,8 @@ import type { Theme, UIDLDocument } from "../../packages/core/src/types";
 
 const pagination = renderToStaticMarkup(createElement("div", { className: "meridian-ui" },
   createElement(PageBar, { total: 120, page: 2, pageSize: 20 })));
+const toast = renderToStaticMarkup(createElement("div", { className: "meridian-ui" },
+  createElement(Snackbar, { message: "Check the fields again.", tone: "error" })));
 function admin(theme: Theme): string {
   const document: UIDLDocument = {
     version: "1.0", id: "settings", name: "Settings",
@@ -93,6 +95,27 @@ function list(): string {
   document.state = { ...document.state, filterOpen: true };
   return renderToStaticMarkup(renderUIDocument(document, { theme: meridianLightTheme }) as ReturnType<typeof createElement>);
 }
+// A shell with more destinations than the window holds, around a list with one page of rows.
+function console_(): string {
+  const hostCapabilities = { collections: ["orders"], commands: [] };
+  const page = compileListPage(
+    { name: "orders", label: { id: "Pesanan", en: "Order" }, titleField: "number",
+      fields: ["number", "customer", "city"].map(key => ({ key, label: { id: key, en: key }, widget: "TextField" as const })),
+      columns: [{ field: "number" }, { field: "customer" }, { field: "city" }], defaultSort: { field: "number", dir: "asc" } },
+    { hostCapabilities });
+  const items = Array.from({ length: 30 }, (_, i) => ({ id: `n${i}`, label: { id: `Menu ${i}`, en: `Item ${i}` }, route: `/n${i}` }));
+  const document = wrapInShell(page, { name: "ops", title: { id: "Konsol", en: "Console" }, items, userArea: "menu",
+    actions: [{ id: "language", type: "Button", props: { label: "English" } }] }, { hostCapabilities, currentRoute: "/n20" });
+  const rows = [{ id: "1", number: "SO-1", customer: "A", city: "B" }, { id: "2", number: "SO-2", customer: "", city: "C" }];
+  document.state = { ...document.state, $data: { rows: { status: "success", total: rows.length } } };
+  return renderToStaticMarkup(renderUIDocument(document, { dataSources: { ...document.dataSources, rows } }) as ReturnType<typeof createElement>);
+}
+// A badge as the direct child of a Column, which stretches its children.
+function badge(): string {
+  const document: UIDLDocument = { version: "1.0", id: "badge", name: "Badge",
+    root: { id: "column", type: "Column", children: [{ id: "state", type: "Badge", props: { label: "Waiting" } }] } };
+  return renderToStaticMarkup(renderUIDocument(document) as ReturnType<typeof createElement>);
+}
 // An open dialog. It mounts in an effect, so it needs a DOM and not the static renderer.
 async function dialog(content: string): Promise<string> {
   const { window } = new JSDOM("<div id=root></div>");
@@ -114,7 +137,7 @@ const projectedDocument = projectedPath ? JSON.parse(readFileSync(projectedPath,
 if (projectedDocument) delete projectedDocument.dataSources;
 const projected = projectedPath ? renderToStaticMarkup(createElement("main", { className: "meridian-ui", style: { padding: "16px" } },
   renderUIDocument(projectedDocument!, { theme: meridianLightTheme }))) : undefined;
-const pages = { pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), prints: { light: prints(meridianLightTheme), dark: prints(meridianDarkTheme) }, shell: shell(meridianLightTheme), shellUnthemed: shell(), landing: landing(), list: list(), projected };
+const pages = { pagination, toast, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), prints: { light: prints(meridianLightTheme), dark: prints(meridianDarkTheme) }, shell: shell(meridianLightTheme), shellUnthemed: shell(), landing: landing(), list: list(), console: console_(), badge: badge(), projected };
 // Last, because the dialogs put a DOM in the globals, and the pages above are rendered without one.
 void (async () => {
   const dialogs = { short: await dialog("This cannot be undone."), long: await dialog("A long explanation. ".repeat(200)) };

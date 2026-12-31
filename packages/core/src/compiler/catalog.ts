@@ -179,7 +179,10 @@ export function compileCatalogPage(meta: CatalogPageMeta, options: CompileCatalo
     buildResultsNode(prefix, meta, lang, options.uiPolicy),
   ];
   const children = chrome.root.children ?? [];
-  const head = meta.footer ? children.slice(0, -1) : children;
+  // A catalog's hero introduces the list under it, so it takes less height than a landing hero.
+  const head = (meta.footer ? children.slice(0, -1) : children).map((node) =>
+    node.id === `landing-${meta.name}-hero` ? { ...node, style: { ...node.style, padding: "px-6 py-12" } } : node,
+  );
   const tail = meta.footer ? children.slice(-1) : [];
   return {
     ...chrome,

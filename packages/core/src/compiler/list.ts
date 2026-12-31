@@ -131,7 +131,7 @@ export function compileListPage(
       // and its name reached assistive tech only as a placeholder, which is not a name.
       label: lang === "id" ? "Cari" : "Search",
       valueType: "search",
-      placeholder: lang === "id" ? `Cari ${title}…` : `Search ${title}…`,
+      placeholder: meta.searchPlaceholder?.[lang] ?? (lang === "id" ? `Cari ${title}…` : `Search ${title}…`),
       value: { $bind: "state.search" },
     },
     events: {
@@ -294,6 +294,7 @@ export function compileListPage(
       id: "list-summaries",
       type: "GridView",
       props: {
+        className: "uidl-list-figures",
         style: {
           display: "grid",
           gridTemplateColumns: FIGURE_COLUMNS,
@@ -357,6 +358,7 @@ export function compileListPage(
     root: {
       id: "page",
       type: "Column",
+      props: { className: "uidl-list-page" },
       style: { fontSize: "text-base", width: "w-full" },
       children: [
         {
@@ -425,6 +427,7 @@ export function compileListPage(
           type: "PageBar",
           style: { borderWidth: "border-t", borderColor: BORDER_COLOR },
           props: {
+            className: "uidl-list-pager",
             total: { $bind: "state.$data.rows.total" },
             page: { $bind: "state.page" },
             pageSize: { $bind: "state.pageSize" },

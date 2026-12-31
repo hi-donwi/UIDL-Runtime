@@ -77,6 +77,8 @@ function cellContent(column: DataTableColumn, raw: unknown, options: CellFormatO
     const color = known === "gray" ? statusColor(text, column.statusColors) : known;
     return <Badge label={text} color={color} variant="pill" />;
   }
+  // Nothing to print: the cell is marked, so that a stacked row leaves out its label too.
+  if (!text) return null;
   return column.wrap
     ? <span className="block whitespace-normal break-words py-2">{text}</span>
     : <span className="block truncate" title={text}>{text}</span>;
@@ -91,6 +93,7 @@ function DataCell({ column, cellIndex, row, index, isLastRow, shared }: DataTabl
     <td
       role="cell"
       data-label={column.label}
+      data-empty={content === null ? "" : undefined}
       className={cn(
         "h-row-mid min-w-0 text-gray-900 dark:text-gray-300",
         separatorClass(isLastRow),

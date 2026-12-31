@@ -13,6 +13,8 @@ export interface CheckoutPresetInput {
   hostCapabilities: HostCapabilities;
   uiPolicy?: UiPolicy;
   routePolicy?: RoutePolicy;
+  /** Draws the checkout form as the centred card of `compileFormPage`. It stays full width without this. */
+  card?: boolean;
 }
 
 export interface CheckoutPresetResult {
@@ -41,7 +43,7 @@ export function compileCheckoutPreset(input: CheckoutPresetInput): CheckoutPrese
       uiPolicy: input.uiPolicy,
       routePolicy: input.routePolicy,
       listRoute: cartRoute,
-      useFullWidth: true,
+      useFullWidth: !input.card,
     },
   });
   return { pages: { [cartRoute]: { ...cart, route: cartRoute }, [checkoutRoute]: { ...checkout, route: checkoutRoute } } };

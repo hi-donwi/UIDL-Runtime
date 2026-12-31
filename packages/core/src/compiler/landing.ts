@@ -155,8 +155,8 @@ export function compileLandingPage(meta: LandingPageMeta, options: CompileLandin
   const heading = (id: string, value: LocalizedText, level: 1 | 2 | 3 = 2): UIDLNode => ({
     id,
     type: "Text",
-    props: { value: say(value), heading: level },
-    style: { fontSize: level === 1 ? "text-5xl" : level === 2 ? "text-3xl" : "text-xl", fontWeight: 700 },
+    props: { value: say(value), heading: level, className: "wrap-anywhere" },
+    style: { fontSize: level === 1 ? { base: "text-3xl", md: "text-5xl" } : level === 2 ? "text-3xl" : "text-xl", fontWeight: 700 },
   });
   const paragraph = (id: string, value: LocalizedText): UIDLNode => ({
     id,
@@ -380,6 +380,7 @@ export function compileLandingPage(meta: LandingPageMeta, options: CompileLandin
     root: {
       id: `${prefix}-page`,
       type: "Column",
+      props: { className: "uidl-site-page" },
       style: { minHeight: "min-h-screen", width: "w-full" },
       children: [navbar, ...sections, ...footer],
     },

@@ -18,7 +18,7 @@ export const textProps = [
   prop("value", "string", "Visible text content.", { bindable: true }),
   prop("heading", "enum", "Render as h1-h6 instead of a paragraph.", { values: ["1", "2", "3", "4", "5", "6"] }),
   prop("format", "enum", "Print a bound numeric/date value the way a list cell would.", {
-    values: ["text", "currency", "number", "integer", "date", "status", "check"],
+    values: ["text", "currency", "number", "decimal", "integer", "date", "status", "check"],
   }),
   prop("locale", "string", "BCP 47 tag used when `format` is set."),
   prop("currency", "string", "ISO 4217 code used when `format` is `currency`."),

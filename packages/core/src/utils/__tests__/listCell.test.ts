@@ -175,3 +175,21 @@ describe("statusColor — StatusPill's statusColorMap", () => {
     expect(statusColor("Paid", columnColors)).toBe("green");
   });
 });
+
+describe("formatCellValue — decimal strings", () => {
+  const id = (value: unknown) => formatCellValue(value, "decimal", { locale: "id-ID" });
+
+  it("groups the whole part and keeps every fraction digit", () => {
+    expect(id("2750000.5")).toBe("2.750.000,5");
+    expect(id("350000.00")).toBe("350.000,00");
+    expect(id("-1234567")).toBe("-1.234.567");
+    expect(id("12345678901234567890.000001")).toBe("12.345.678.901.234.567.890,000001");
+    expect(formatCellValue("2750000.5", "decimal", { locale: "en-US" })).toBe("2,750,000.5");
+  });
+
+  it("leaves what is not a plain decimal as it is", () => {
+    expect(id("n/a")).toBe("n/a");
+    expect(id("1e9")).toBe("1e9");
+    expect(isNumericFormat("decimal")).toBe(true);
+  });
+});

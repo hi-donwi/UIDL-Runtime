@@ -80,7 +80,7 @@ export function sidebarNode(meta: ShellMeta, context: NavContext, footer: UIDLNo
     type: "Sidebar",
     // From `md` up a column beside the page, which keeps its width while the main area gives
     // way; below `md` it lies across the top, its entries behind a menu button.
-    props: { style: { flexShrink: 0 }, collapsible: meta.collapsible ?? true, brand: title },
+    props: { style: { flexShrink: 0 }, collapsible: meta.collapsible ?? true, brand: title, className: "uidl-shell-sidebar" },
     style: { display: "flex", flexDirection: "column", width: { base: "w-full", md: "w-64" }, height: "h-auto", padding: "p-4", gap: "gap-1", borderWidth: { md: "border-r" }, borderColor: BORDER_COLOR },
     children: [
       ...logo,

@@ -5,6 +5,7 @@ import { compileFormPage } from "../form.js";
 import { evaluate } from "../../expr/evaluate.js";
 import { DocumentSchema } from "../../schemas/document.js";
 import type { FormPageMeta, HostCapabilities } from "../types.js";
+import type { Expr } from "../../expr/evaluate.js";
 
 function sampleMeta(): FormPageMeta {
   return {
@@ -158,6 +159,13 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     // root has formError alert
     const err = collectNodes(doc.root, (n) => n.id === "form-error")[0] as { props: Record<string, unknown> };
     expect(err.props.value).toEqual({ $bind: "state.formError" });
+  });
+
+  it("validation: the form alert shows a message only, not an error that a request cleared", () => {
+    const doc = compileFormPage(sampleMeta(), "new", { hostCapabilities: caps() });
+    const alert = collectNodes(doc.root, (n) => n.id === "form-error")[0] as { visibility: { condition: Expr } };
+    const shown = (formError: unknown) => Boolean(evaluate(alert.visibility.condition, { state: { formError } }));
+    expect([undefined, null, "", "Try again."].map(shown)).toEqual([false, false, false, true]);
   });
 
   it("lifecycle: transition buttons exist only in edit mode with correct visibility conditions", () => {

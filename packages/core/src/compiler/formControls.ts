@@ -157,7 +157,7 @@ const BUILDERS: Partial<Record<FieldMeta["widget"], (context: ControlContext) =>
   Textarea: (context) => textControl(context, "Textarea"),
   Currency: (context) =>
     textControl(context, "TextField", {
-      placeholder: placeholderOf(context.field, context.lang) || "0",
+      placeholder: placeholderOf(context.field, context.lang) ?? "0",
       inputMode: "decimal",
       className: "uidl-input-short",
     }),

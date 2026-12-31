@@ -8,6 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- **Recipe pages have a composition.** A new part of the stylesheet, hung only from class names the recipes and `wrapInShell` write, gives a list, report, dashboard and tree a page gutter and a card surface, keeps the sidebar in view while the page scrolls (it opens at the current entry, with the user's row at its foot), sets one label column for form rows, frames settings and wizards as one card, and puts landing and catalog sections on one content column. Text inside the shell is 14px (a `.meridian-ui` host keeps its scale). A host may set `--uidl-page-gutter`, `--uidl-form-label-width`, `--uidl-shell-text-size` and `--uidl-site-width`. Hand-composed documents are not affected, except that a badge is as wide as its words.
+- The `wizard` recipe lays its fields out as the `form` recipe does, so each control is named by its label.
+- In a table of five columns or fewer where no column declares a `width`, status, date, number and check columns take two thirds of the share of a text column.
+- A list or report whose table has less than 36rem, such as beside a sidebar on a tablet, stacks its rows as a phone does. A status wraps before it loses a word, and the labels of a form take at most 35% of a card.
+- A pager with one page shows only the range, and none at all for an empty list. A stacked row leaves out empty values and keeps its open button when the table has an index column.
+- `dashboardRecipe` prints a `currency` or `decimal` figure with the locale and currency of the page.
+
+- The alert of the `form`, `wizard` and `settings` recipes shows only while there is a message. A request that ran again or succeeded left an empty alert.
+- `FileUpload` gives each accepted file with its bytes (`event.accepted[].file`), and shows preview and download only where `onFileAction` is handled. Its help and error text use the styles of the other form controls, and the input names its error.
+- A toast no longer blocks the controls below it. A phone shows it at the top, away from the buttons at the end of a form.
+- The shell names its navigation bar in the current language. Catalog headings wrap on phones and pagination keeps both arrows inside a narrow container at double text size.
+
 - **Widgets have one look at rest.** Controls have a visible boundary, one height and linked help and error text;
   buttons, tables, navigation and form rows share one scale. The hooks are `uidl-*` class names, and a host may set
   `--uidl-control-height`, `--uidl-control-border`, `--uidl-danger` and `--uidl-primary-bg`/`--uidl-primary-fg`.
@@ -19,6 +31,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Headings and values no longer stay dark under `.dark` when the host sets no text colour. An empty amount field's `placeholder: ""` is kept.
+- A shell without a signed-in user shows no empty rule in its sidebar.
 - `min-h-row-large` and `min-h-row-largest`, which headers and bars are given, had no rule. A shell without a signed-in
   user, actions or sign-out no longer shows an empty top bar, and its pages all stand on the theme's `surface`. The page name in its top bar is a level-1 heading.
 - The `responsive` node property schema now describes what the renderer reads,
@@ -30,6 +44,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Column and `Text` `format: "decimal"` for a decimal kept as a string: grouped by locale, every fraction digit as stored.
+- `ListPageMeta.searchPlaceholder`.
+- `compileCheckoutPreset` and `compileForumPreset` option `card: true`, which draws their forms as a form card. The default pages are unchanged.
 - `DescriptionList`; `Button` `loading`, `danger` and `ghost`; `help`, `required` and `valueType` on controls;
   `DataTable` `status`, `narrowLayout`, sorting; `Sidebar` `collapsible`, `menuLabel`, `brand`; form `maxWidth`,
   `FormPageMeta.sections`, `FieldMeta.help`, `ListPageMeta.emptyMessage`; `ShellNavItem.group`, `ShellMeta.actions`,

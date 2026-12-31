@@ -6,7 +6,7 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
-import { MERIDIAN_SECTION_HEADER_STYLE } from "../utils/formLayout";
+import { MERIDIAN_FORM_SHELL_STYLE, MERIDIAN_SECTION_HEADER_STYLE } from "../utils/formLayout";
 import { formErrorNode, formRow } from "./formRows.js";
 import { semanticNodeId, validateHostCapabilities, type HostCapabilities, type RoutePolicy, type SettingsPageMeta, type UiPolicy } from "./types.js";
 
@@ -25,6 +25,7 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "settings-header",
     type: "Navbar",
+    props: { className: "uidl-page-header" },
     style: { justifyContent: "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: [
       { id: "settings-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
@@ -87,7 +88,8 @@ export function compileSettingsPage(meta: SettingsPageMeta, options: CompileSett
   const formNode: UIDLNode = {
     id: "settings-form",
     type: "Form",
-    style: { display: "flex", flexDirection: "column" },
+    props: { className: "uidl-form-card" },
+    style: { ...MERIDIAN_FORM_SHELL_STYLE, shadow: "{primitives.shadow.sm}" },
     children: sectionNodes,
   };
 
@@ -101,6 +103,7 @@ export function compileSettingsPage(meta: SettingsPageMeta, options: CompileSett
     root: {
       id: "page",
       type: "Column",
+      props: { className: "uidl-settings-page" },
       style: { fontSize: "text-base", width: "w-full" },
       children: [pageHeader(title, headerActions), formNode, errorNode],
     },

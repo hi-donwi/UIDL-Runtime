@@ -7,6 +7,7 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
+import { formRow } from "./formRows.js";
 import { semanticNodeId, validateHostCapabilities, type HostCapabilities, type RoutePolicy, type UiPolicy, type WizardPageMeta } from "./types.js";
 
 export interface CompileWizardOptions {
@@ -41,7 +42,8 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "wizard-header",
     type: "Navbar",
-    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4", height: "h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
+    props: { className: "uidl-page-header" },
+    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: [
       { id: "wizard-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
       { id: "wizard-header-actions", type: "Toolbar", style: { display: "flex", gap: "gap-2" }, children: actions },
@@ -79,6 +81,7 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
   const stepperNode: UIDLNode = {
     id: "wizard-stepper",
     type: "Toolbar",
+    props: { className: "uidl-wizard-part uidl-wizard-steps" },
     style: { display: "flex", gap: "gap-2", padding: "p-4", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: meta.steps.map((step, idx) => ({
       id: `wizard-step-${step.id}`,
@@ -94,20 +97,13 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
   const stepPanels: UIDLNode[] = meta.steps.map((step, idx) => ({
     id: `wizard-panel-${step.id}`,
     type: "Column",
+    props: { className: "uidl-wizard-part uidl-wizard-panel" },
     style: { gap: "gap-4", padding: "p-4" },
     children: [
       { id: `wizard-panel-${step.id}-title`, type: "Text", props: { value: step.label[lang] ?? step.id, heading: 2 }, style: { fontSize: "text-lg", fontWeight: 600 } },
       ...step.fields.map((field) => {
         const control = buildFieldNode(field, meta.name, lang);
-        return {
-          id: `wizard-row-${field.key}`,
-          type: "Row",
-          style: { display: "flex", gap: "gap-4", alignItems: "center" },
-          children: [
-            { id: `wizard-row-${field.key}-label`, type: "Text", props: { value: field.label[lang] ?? field.key }, style: { width: "w-1/3", fontSize: "text-sm" } },
-            { id: `wizard-row-${field.key}-control`, type: "Container", style: { width: "w-2/3" }, children: [control] },
-          ],
-        };
+        return formRow(`wizard-row-${field.key}`, field.label[lang] ?? field.key, control);
       }),
     ],
     visibility: { condition: { "==": [{ path: CURRENT_STEP }, { literal: idx }] } },
@@ -116,6 +112,7 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
   const navNode: UIDLNode = {
     id: "wizard-nav",
     type: "Toolbar",
+    props: { className: "uidl-wizard-part uidl-wizard-nav" },
     style: { display: "flex", justifyContent: "space-between", padding: "p-4", borderWidth: "border-t", borderColor: BORDER_COLOR },
     children: [
       {
@@ -174,6 +171,7 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
     root: {
       id: "page",
       type: "Column",
+      props: { className: "uidl-wizard-page" },
       style: { fontSize: "text-base", width: "w-full" },
       children: [
         pageHeader(title, options.extraHeaderActions ?? []),
@@ -182,9 +180,8 @@ export function compileWizardPage(meta: WizardPageMeta, options: CompileWizardOp
         {
           id: "wizard-error",
           type: "Text",
-          props: { value: { $bind: "state.formError" } },
-          style: { padding: "px-4", color: "{primitives.color.error}" },
-          visibility: { condition: { "!=": [{ path: "state.formError" }, { literal: "" }] } },
+          props: { value: { $bind: "state.formError" }, className: "uidl-alert", role: "alert" },
+          visibility: { condition: { path: "state.formError" } },
         },
         navNode,
       ],

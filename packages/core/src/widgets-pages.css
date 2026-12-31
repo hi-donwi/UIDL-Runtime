@@ -1,0 +1,237 @@
+/*
+ * Page composition of the recipes and of `wrapInShell`: the gutter, the surfaces a list and a
+ * form stand on, the sidebar and the column of a public page. Every rule hangs from a class a
+ * recipe writes, so a document that composes its own widgets is not touched. The rules are
+ * unlayered because they replace layout utilities those same recipes write.
+ *
+ * A host overrides these on any ancestor:
+ *   --uidl-page-gutter        space between the page edge and its content
+ *   --uidl-form-label-width   label column of a form row from 40rem up
+ *   --uidl-shell-text-size    base text size inside the application shell
+ *   --uidl-site-width         content column of a landing or catalog page
+ */
+
+/* The surfaces a recipe paints take the theme's text colour with them, so `.dark` on an ancestor
+   never leaves dark text on a dark page when the host sets no colour of its own. */
+@layer components {
+  :where(.uidl-shell, .uidl-list-page, .uidl-dashboard-page, .uidl-tree-page, .uidl-settings-page, .uidl-wizard-page, .uidl-site-page, .uidl-form-card) {
+    color: var(--color-text-primary, inherit);
+  }
+}
+
+/* --- Application shell ------------------------------------------------------------------- */
+
+/* A working console reads denser than a public page. A `.meridian-ui` host keeps its own scale. */
+.uidl-shell:not(:where(.meridian-ui *, .meridian-ui)) {
+  --text-base: var(--uidl-shell-text-size, 0.875rem);
+  font-size: var(--text-base);
+}
+/* A page under the title bar fills what the bar leaves, instead of adding the bar's height. A card
+   ends with its content. */
+.uidl-shell-main > :last-child:not(:first-child, .uidl-form-card) { flex: 1 0 auto; min-height: 0; }
+.uidl-shell-main > .uidl-shell-title {
+  min-height: 4rem;
+  padding: 0.75rem var(--uidl-page-gutter, 1.5rem);
+  border-width: 0;
+  background: transparent;
+}
+.uidl-shell-title + .uidl-dashboard-page > :first-child:not(.uidl-page-header) { margin-block-start: 0; }
+.uidl-shell-user { flex-direction: row; flex-wrap: wrap; align-items: center; }
+/* A session without a name leaves no gap ahead of the buttons. */
+.uidl-shell-user > :empty { display: none; }
+
+@media (min-width: 48rem) {
+  /* The navigation stays in view and scrolls on its own, however long the page is. */
+  .uidl-sidebar.uidl-shell-sidebar {
+    position: sticky;
+    top: 0;
+    align-self: flex-start;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    /* An entry reached with the keyboard stops above the user's row. */
+    scroll-padding-block: 1rem 6rem;
+  }
+  .uidl-shell-sidebar > * { flex-shrink: 0; }
+  .uidl-shell-sidebar > .uidl-sidebar-body { flex: 1 0 auto; gap: 0.125rem; background-color: inherit; }
+  .uidl-shell-sidebar .uidl-nav-group { gap: 0.125rem; }
+  /* The user's row stays at the foot of the window, over the entries that scroll under it. It
+     brings the space below itself, because browsers count a scroller's own padding differently. */
+  .uidl-sidebar.uidl-shell-sidebar:has(.uidl-shell-user) { padding-block-end: 0; }
+  .uidl-shell-sidebar .uidl-shell-user {
+    position: sticky;
+    inset-block-end: 0;
+    margin-block-start: auto;
+    padding-block-end: 1rem;
+    background-color: inherit;
+  }
+}
+/* A pointer can hit a shorter row; a touch screen keeps the control height. */
+@media (min-width: 48rem) and (pointer: fine) {
+  .uidl-shell-sidebar .uidl-btn.uidl-nav-item { min-height: 2rem; padding-block: 0.25rem; }
+}
+.uidl-shell-sidebar .uidl-nav-heading {
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-block-end: 0.25rem;
+}
+.uidl-shell-sidebar .uidl-nav-group { margin-block-start: 1rem; }
+
+/* --- List and report pages --------------------------------------------------------------- */
+
+.uidl-list-page {
+  --_gutter: var(--uidl-page-gutter, 1.5rem);
+  --_card-line: var(--color-border, #e5e5e5);
+  padding-block-end: var(--_gutter);
+}
+.uidl-list-page > .uidl-page-header {
+  min-height: 4rem;
+  padding: 0.75rem var(--_gutter);
+  border-width: 0;
+  background: transparent;
+}
+.uidl-list-page > :where(.uidl-table-section, .uidl-list-pager, .uidl-list-figures, .uidl-alert, .uidl-filter-strip) {
+  width: auto;
+  margin-inline: var(--_gutter);
+}
+.uidl-list-page > .uidl-table-section {
+  border: 1px solid var(--_card-line);
+  border-radius: var(--uidl-radius-card, 0.75rem);
+}
+.uidl-list-page > .uidl-table-section:has(+ .uidl-list-pager) {
+  border-block-end-width: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
+}
+/* The header band follows the card's corners. */
+.uidl-list-page .uidl-table thead tr > :first-child { border-start-start-radius: calc(var(--uidl-radius-card, 0.75rem) - 1px); }
+.uidl-list-page .uidl-table thead tr > :last-child { border-start-end-radius: calc(var(--uidl-radius-card, 0.75rem) - 1px); }
+.uidl-list-page > .uidl-list-pager {
+  border: 1px solid var(--_card-line);
+  border-radius: 0 0 var(--uidl-radius-card, 0.75rem) var(--uidl-radius-card, 0.75rem);
+}
+/* Nothing to page: the card closes under the table. */
+.uidl-list-page > .uidl-list-pager:has(> .uidl-pagination[data-empty]) { height: 0; border-width: 1px 0 0; }
+.uidl-list-page > .uidl-list-figures {
+  margin-block-end: 1rem;
+  border: 1px solid var(--_card-line);
+  border-radius: var(--uidl-radius-card, 0.75rem);
+}
+/* A status takes a second line before it loses a word. */
+.uidl-list-page .uidl-table td > .uidl-badge { white-space: normal; }
+.uidl-list-page > .uidl-alert { margin-block-end: 0.75rem; }
+.uidl-list-page > .uidl-filter-strip { flex-wrap: wrap; align-items: flex-end; padding: 0 0 1rem; border-width: 0; }
+
+/* --- Dashboard and tree pages ------------------------------------------------------------ */
+
+.uidl-dashboard-page, .uidl-tree-page {
+  --_gutter: var(--uidl-page-gutter, 1.5rem);
+  --_card-line: var(--color-border, #e5e5e5);
+  padding-block-end: var(--_gutter);
+}
+.uidl-dashboard-page > .uidl-page-header,
+.uidl-tree-page > .uidl-page-header {
+  min-height: 4rem;
+  padding: 0.75rem var(--_gutter);
+  border-width: 0;
+  background: transparent;
+}
+/* Without a header of its own the figures start at the gutter. */
+.uidl-dashboard-page > :first-child:not(.uidl-page-header) { margin-block-start: var(--_gutter); }
+.uidl-dashboard-page > .uidl-list-figures,
+.uidl-dashboard-page > .uidl-dashboard-section {
+  width: auto;
+  margin: 0 var(--_gutter) 1rem;
+  border: 1px solid var(--_card-line);
+  border-radius: var(--uidl-radius-card, 0.75rem);
+}
+.uidl-tree-page > .uidl-filter-strip { margin-inline: var(--_gutter); padding: 0 0 1rem; border-width: 0; }
+.uidl-tree-page > .uidl-tree-layout { align-items: flex-start; padding: 0 var(--_gutter); }
+
+/* --- Forms, settings and wizards --------------------------------------------------------- */
+
+:where(.uidl-shell-main) :where(.uidl-form-card) { --uidl-form-card-width: 48rem; }
+:where(.uidl-shell-main) .uidl-form-card-md { --uidl-form-card-width: 48rem; }
+.uidl-form-card { --uidl-card-pad: 1rem; }
+.uidl-form-card > .uidl-form-header { flex-wrap: wrap; gap: 0.5rem; padding-block: 0.75rem; }
+.uidl-form-header + * { margin-block-start: 0.5rem; }
+.uidl-form-actions { flex-wrap: wrap; margin-block-start: 0.5rem; border-block-start: 1px solid var(--color-border, #e5e5e5); }
+
+@media (min-width: 40rem) {
+  /* One label column for every card, so fields line up from page to page. A narrow card gives
+     most of its width to the controls. */
+  .uidl-form-row { grid-template-columns: minmax(0, min(var(--uidl-form-label-width, 16rem), 35%)) minmax(0, 1fr); }
+  .uidl-form-row > .uidl-form-control { max-width: 40rem; }
+}
+/* A run of checkboxes is one group, not a field each. */
+.uidl-form-row-check { padding-block: 0; }
+:not(.uidl-form-row-check) + .uidl-form-row-check { padding-block-start: 0.25rem; }
+.uidl-form-row-check .uidl-check { min-height: 2rem; padding-block: 0.25rem; }
+
+/* The page frame of settings and wizard: a header at the gutter and a card under it. */
+.uidl-settings-page, .uidl-wizard-page { --_gutter: var(--uidl-page-gutter, 1.5rem); align-items: center; padding-block-end: var(--_gutter); }
+.uidl-settings-page > .uidl-page-header,
+.uidl-wizard-page > .uidl-page-header {
+  align-self: stretch;
+  justify-content: space-between;
+  min-height: 4rem;
+  padding: 0.75rem var(--_gutter);
+  border-width: 0;
+  background: transparent;
+}
+.uidl-settings-page > .uidl-form-card { padding-block: 0 0.5rem; }
+.uidl-settings-page > .uidl-form-card > :first-child { border-start-start-radius: inherit; border-start-end-radius: inherit; }
+.uidl-settings-page > .uidl-alert, .uidl-wizard-page > .uidl-alert { width: min(48rem, 100% - 2rem); margin-block-start: 0.75rem; }
+
+/* The wizard's stepper, panels and navigation are siblings; together they draw one card. */
+.uidl-wizard-page > .uidl-wizard-part {
+  width: min(48rem, 100% - 2rem);
+  border: 0 solid var(--color-border, #e5e5e5);
+  border-inline-width: 1px;
+  background: var(--color-surface-elevated, var(--color-background, #fff));
+}
+.uidl-wizard-page > .uidl-wizard-steps {
+  flex-wrap: wrap;
+  border-block-width: 1px;
+  border-radius: var(--uidl-radius-card, 0.75rem) var(--uidl-radius-card, 0.75rem) 0 0;
+  counter-reset: uidl-step;
+}
+.uidl-wizard-steps > * { counter-increment: uidl-step; }
+.uidl-wizard-steps > *::before { content: counter(uidl-step) ". "; content: counter(uidl-step) ". " / ""; white-space: pre; }
+.uidl-wizard-page > .uidl-wizard-panel { padding-block: 1rem; gap: 0; }
+.uidl-wizard-panel > :first-child { padding-inline: 1rem; margin-block-end: 0.5rem; }
+.uidl-wizard-page > .uidl-wizard-nav {
+  border-block-width: 1px;
+  border-radius: 0 0 var(--uidl-radius-card, 0.75rem) var(--uidl-radius-card, 0.75rem);
+}
+
+/* --- Tree pages -------------------------------------------------------------------------- */
+
+@media (max-width: 39.999rem) {
+  .uidl-tree-layout { flex-direction: column; }
+  .uidl-tree-layout > * { width: 100%; }
+}
+
+/* --- Landing and catalog pages ----------------------------------------------------------- */
+
+/* Bands span the window; what they hold shares one column. */
+.uidl-site-page > * {
+  padding-inline: max(1.5rem, calc((100% - var(--uidl-site-width, 72rem)) / 2));
+}
+.uidl-site-page form > .uidl-field { flex: 1 1 0; }
+@media (max-width: 39.999rem) {
+  .uidl-site-page > * { padding-inline: 1rem; }
+}
+
+/* --- Small screens ------------------------------------------------------------------------ */
+
+@media (max-width: 39.999rem) {
+  .uidl-shell-main > .uidl-shell-title { padding-inline: var(--uidl-page-gutter, 0.75rem); }
+  .uidl-list-page, .uidl-dashboard-page, .uidl-tree-page, .uidl-settings-page, .uidl-wizard-page { --_gutter: var(--uidl-page-gutter, 0.75rem); }
+}
+/* Text in a field below 16px makes a phone browser zoom in on focus. */
+@media (max-width: 47.999rem) {
+  .uidl-shell .uidl-control { font-size: max(1rem, 1em); }
+}

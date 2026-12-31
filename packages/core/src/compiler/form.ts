@@ -111,6 +111,7 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "form-header",
     type: "Navbar",
+    props: { className: "uidl-form-header" },
     style: { ...MERIDIAN_FORM_HEADER_STYLE },
     children: [
       { id: "form-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
@@ -133,7 +134,7 @@ function formShell(children: UIDLNode[], maxWidth?: CompileFormOptions["maxWidth
     id: "form-shell",
     type: "Form",
     props: { className: maxWidth ? `uidl-form-card uidl-form-card-${maxWidth}` : "uidl-form-card" },
-    style: { ...MERIDIAN_FORM_SHELL_STYLE },
+    style: { ...MERIDIAN_FORM_SHELL_STYLE, shadow: "{primitives.shadow.sm}" },
     children,
   };
 }
@@ -258,6 +259,7 @@ export function compileFormPage(
   const formFooterNode: UIDLNode = {
     id: "form-actions",
     type: "Toolbar",
+    props: { className: "uidl-form-actions" },
     style: { ...MERIDIAN_FORM_FOOTER_STYLE },
     children: footerActions,
   };

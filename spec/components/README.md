@@ -104,6 +104,14 @@ keys are display labels, so a document in another language colours its own words
 runtime change. This contract describes the current reference runtime; other renderers may
 implement it as their DataTable adapters are brought to parity.
 
+## Reference-runtime component contract: `format: "decimal"`
+
+A `DataTable` column, and a `Text` node, with `format: "decimal"` shows a decimal that is kept
+as a string. The whole part is grouped by the document locale and every fraction digit is shown
+as stored, with the locale's decimal separator: `"2750000.50"` reads `2.750.000,50` in `id-ID`.
+Nothing is rounded or padded, and a value that is not a plain decimal is shown as it is. Other
+renderers may show the stored string.
+
 ## Reference-runtime component contract: `DataTable` column layout
 
 A fixed-layout `DataTable` shares its width equally between columns, which truncates long

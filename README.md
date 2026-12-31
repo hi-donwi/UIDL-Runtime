@@ -217,6 +217,11 @@ const page = wrapInShell(
 );
 ```
 
+The recipes and `wrapInShell` mark their pages with class names that `uidl-runtime/style.css`
+composes (gutter, cards, sticky sidebar, form label column). A host tunes them with
+`--uidl-page-gutter`, `--uidl-form-label-width`, `--uidl-shell-text-size` and `--uidl-site-width`
+on any ancestor.
+
 ### Gallery catalog
 
 Ready-made documents for a gallery UI (industry consoles, dashboards, forms) ship as data:

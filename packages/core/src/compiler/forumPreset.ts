@@ -15,6 +15,8 @@ export interface ForumPresetInput {
   hostCapabilities: HostCapabilities;
   uiPolicy?: UiPolicy;
   routePolicy?: RoutePolicy;
+  /** Draws the thread and comment forms as the centred card of `compileFormPage`. They stay full width without this. */
+  card?: boolean;
 }
 
 export interface ForumPresetResult {
@@ -46,13 +48,13 @@ export function compileForumPreset(input: ForumPresetInput): ForumPresetResult {
     meta: input.threadForm,
     commandName: input.commands.createThread,
     submitLabel: input.labels?.createThread ?? DEFAULT_THREAD_LABEL,
-    options: { ...common, listRoute: routes.threads, useFullWidth: true },
+    options: { ...common, listRoute: routes.threads, useFullWidth: !input.card },
   });
   const newComment = compileCommandFormPage({
     meta: input.commentForm,
     commandName: input.commands.createComment,
     submitLabel: input.labels?.createComment ?? DEFAULT_COMMENT_LABEL,
-    options: { ...common, listRoute: routes.comments, useFullWidth: true },
+    options: { ...common, listRoute: routes.comments, useFullWidth: !input.card },
   });
   return {
     pages: {

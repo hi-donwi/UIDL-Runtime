@@ -109,6 +109,7 @@ describe("shell navigation", () => {
   it("names a page without a heading once, as its level-1 heading", () => {
     const page: UIDLDocument = { version: "1.0.0", id: "home", name: "Home", root: { id: "page", type: "Column", children: [] } };
     render(<UIDocumentRenderer document={wrapInShell(page, shell, { ...english })} />);
+    expect(screen.getByRole("navigation", { name: "App" })).toHaveAttribute("data-node-id", "shell-app-navbar");
     expect(screen.getAllByRole("heading", { level: 1 }).map((node) => node.textContent)).toEqual(["Home"]);
   });
 

@@ -1,7 +1,8 @@
-import { useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
+import { useId, useRef, useState, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { useRuntimeMessages } from "../../i18n/runtimeMessagesContext";
 import { cn } from "../../utils/cn";
 import { Icon } from "../icons";
+import { useCurrentEntryInView } from "./useCurrentEntryInView";
 
 export interface SidebarProps extends HTMLAttributes<HTMLElement> {
   children?: ReactNode;
@@ -16,7 +17,7 @@ export interface SidebarProps extends HTMLAttributes<HTMLElement> {
 const SIDEBAR_CLASS = "uidl-sidebar w-sidebar flex h-full flex-col bg-gray-25 py-2 dark:bg-gray-900";
 
 /** Below `md` a bar with a menu button; choosing an entry or Escape closes the menu again. */
-function CollapsibleSidebar({ children, menuLabel, brand, ...props }: Omit<SidebarProps, "collapsible">) {
+function CollapsibleSidebar({ children, menuLabel, brand, sidebarRef, ...props }: Omit<SidebarProps, "collapsible"> & { sidebarRef: RefObject<HTMLElement | null> }) {
   const messages = useRuntimeMessages();
   const bodyId = useId();
   const [open, setOpen] = useState(false);
@@ -33,6 +34,7 @@ function CollapsibleSidebar({ children, menuLabel, brand, ...props }: Omit<Sideb
   return (
     <aside
       {...props}
+      ref={sidebarRef}
       data-open={open ? "" : undefined}
       onKeyDown={closeOnEscape}
       className={cn(SIDEBAR_CLASS, "uidl-sidebar-collapsible", props.className)}
@@ -60,11 +62,13 @@ function CollapsibleSidebar({ children, menuLabel, brand, ...props }: Omit<Sideb
 
 /** Sidebar — 14rem wide, gray-25, 0.5rem vertical inset. */
 export function Sidebar({ collapsible, menuLabel, brand, children, ...props }: SidebarProps) {
+  const sidebarRef = useRef<HTMLElement>(null);
+  useCurrentEntryInView(sidebarRef);
   if (collapsible) {
-    return <CollapsibleSidebar {...props} menuLabel={menuLabel} brand={brand}>{children}</CollapsibleSidebar>;
+    return <CollapsibleSidebar {...props} menuLabel={menuLabel} brand={brand} sidebarRef={sidebarRef}>{children}</CollapsibleSidebar>;
   }
   return (
-    <aside {...props} className={cn(SIDEBAR_CLASS, props.className)}>
+    <aside {...props} ref={sidebarRef} className={cn(SIDEBAR_CLASS, props.className)}>
       {children}
     </aside>
   );
