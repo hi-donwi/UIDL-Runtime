@@ -177,7 +177,10 @@ fn a_command_writes_the_field_errors_of_a_refusal() {
     assert_eq!(runtime.state().value(), &json!({"fields": {}}));
     let error = HostError::new("The email is taken").with_field("email", "taken");
     runtime.settle(pending, Err(error));
-    assert_eq!(runtime.state().value(), &json!({"fields": {"email": "taken"}}));
+    assert_eq!(
+        runtime.state().value(),
+        &json!({"fields": {"email": "taken"}})
+    );
 
     let pending = requested(runtime.run(&save, None));
     assert_eq!(runtime.state().value(), &json!({"fields": {}}));
