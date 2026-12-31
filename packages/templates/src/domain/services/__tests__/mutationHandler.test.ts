@@ -65,7 +65,7 @@ describe("createAdapterMutationHandler", () => {
 
     expect(result).toMatchObject({
       record: {
-        id: "SINV-2026-00001",
+        id: `SINV-${new Date().getFullYear()}-00001`,
         customer: "PT Andalan",
         total: 1000,
       },
