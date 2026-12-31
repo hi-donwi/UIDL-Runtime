@@ -1,5 +1,6 @@
 ## Unreleased
 
+* `command.fieldErrorsPath` receives the field errors of a refused command, as `mutate.fieldErrorsPath` does.
 * **Components take parameters** and have variants (ADR-0029). A definition declares `params` and `variants`, an instance gives `args`, and the nodes inside read them as `param.<name>`: a prop, a condition, the rows of a `repeat`, or the actions of an event. `UidlDocument.components` holds each definition as a `UidlDefinition`, which is a `UidlNode` with `params` and `variants`.
 * `param` is a scope of a binding now. An item of a `repeat` that a document calls `param` is read as `local.param`, and no longer as `param`.
 * A document whose actions grow too large, because components pass them on twice, is refused with the code `RENDER`.

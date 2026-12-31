@@ -3,6 +3,14 @@ import type { ComponentRegistry, UIDLDocument, WidgetManifest } from "../types";
 /** Host-owned optimistic concurrency token paired with a controlled document. */
 export type EditorRevision = string | number;
 
+/** Returns true only when a defined editor base revision still matches the host revision. */
+export function isEditorRevisionCurrent(
+  baseRevision: EditorRevision | undefined,
+  currentRevision: EditorRevision | undefined,
+): boolean {
+  return baseRevision !== undefined && currentRevision !== undefined && Object.is(baseRevision, currentRevision);
+}
+
 /** Payload emitted when a controlled editor produces a document change. */
 export interface EditorDocumentChangeEvent {
   document: UIDLDocument;

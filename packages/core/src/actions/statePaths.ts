@@ -8,7 +8,7 @@ import { hasOwn } from "../utils/hasOwn";
 const STATE_PATH_FIELDS = {
   setState: ["path"],
   mutate: ["statusPath", "errorPath", "fieldErrorsPath", "resultPath"],
-  command: ["statusPath", "errorPath", "resultPath"],
+  command: ["statusPath", "errorPath", "fieldErrorsPath", "resultPath"],
   download: ["statusPath", "errorPath", "resultPath"],
   api: ["dataSource"],
 } as const;

@@ -1,0 +1,1 @@
+{"$schema":"https://uidl.dev/schema/v1/conformance-case.schema.json","id":"command-field-errors","class":"action","status":"active","spec":"v1","input":{"command":{"name":"saveContact","payload":{"email":"ada@example.test"},"statusPath":"save.status","errorPath":"save.error","fieldErrorsPath":"save.fields"}},"context":{},"expected":true}

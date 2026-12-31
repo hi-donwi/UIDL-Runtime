@@ -55,6 +55,8 @@ export interface CommandActionConfig {
   payload?: ResolvableActionValue<Record<string, unknown>>;
   resultPath?: string;
   errorPath?: string;
+  /** Receives the field errors of a refusal, by field name, as `mutate.fieldErrorsPath` does. */
+  fieldErrorsPath?: string;
   statusPath?: string;
   onSuccess?: Action;
   onError?: Action;

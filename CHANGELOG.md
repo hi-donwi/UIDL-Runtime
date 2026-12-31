@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- **`command.fieldErrorsPath`.** A `command` writes the field errors of a refusal to this state path, as `mutate` does,
+  and empties it when the command starts and when it succeeds. The React, Android, Flutter and Rust runtimes do the
+  same. A validator of an earlier release refuses a document that names it.
 - **SEO output for Site/Portal Manifest sites.** A section's `seo` block also takes `locales` (`id`, `en`), `og`
   (`image`, `type`) and `jsonLd` (`Product`, `Article`, `Organization` or `FAQPage`). `renderRouteSeo` returns the
   escaped `<head>` tags and response headers of a request, `buildSitemapXml` and `buildRobotsTxt` cover the public
@@ -38,6 +41,11 @@ All notable changes to this project are documented here. The format follows
   threw a `TypeError` for `null`, and said of a number or a text that its id is missing.
 - `validateUidlSemantic` reports a `root` or a definition that is not an object as `INVALID_NODE`, and a document without
   a `root`. It called such a document valid.
+
+### Fixed
+
+- A button whose label wraps on a narrow screen grows instead of letting the text spill out of its 2rem.
+- A toast is no wider than the screen; on a phone its left edge and start of the message were cut off.
 
 ## [0.4.2] - 2026-12-24
 

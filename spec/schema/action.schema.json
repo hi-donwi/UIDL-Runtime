@@ -143,6 +143,7 @@
             "payload": { "$ref": "#/$defs/resolvableRecord" },
             "resultPath": { "type": "string" },
             "errorPath": { "type": "string" },
+            "fieldErrorsPath": { "type": "string" },
             "statusPath": { "type": "string" },
             "onSuccess": { "$ref": "#/$defs/action" },
             "onError": { "$ref": "#/$defs/action" }

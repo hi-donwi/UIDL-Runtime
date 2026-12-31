@@ -270,7 +270,8 @@ export function Button({
       {...props}
       className={cn(
         "flex items-center justify-center gap-1.5 rounded-md text-sm",
-        background && "h-8",
+        // 2rem for one line; a label that wraps on a narrow screen makes the button taller instead of spilling out.
+        background && "h-fit min-h-8 py-1",
         isPrimary ? "text-white dark:text-black" : "text-gray-700 dark:text-gray-200",
         background && (isPrimary ? "bg-black dark:bg-gray-300 dark:font-semibold" : "bg-gray-200 dark:bg-gray-900"),
         padding && (icon ? "px-3" : "px-6"),

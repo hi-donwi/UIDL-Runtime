@@ -84,6 +84,15 @@ class HostRequestTest {
     }
 
     @Test
+    fun `a refused command writes its field errors`() {
+        dispatcher().execute(json("""{"command": {"name": "contact.save", "fieldErrorsPath": "save.fields"}}"""))
+        assertThat(state["save"]).isEqualTo(mapOf("fields" to emptyMap<String, Any?>()))
+
+        asked.single().second.fail(HostFailure("The email is taken", "conflict", mapOf("email" to "taken")))
+        assertThat(state["save"]).isEqualTo(mapOf("fields" to mapOf("email" to "taken")))
+    }
+
+    @Test
     fun `what the handler throws before it answers is a failure of the request`() {
         dispatcher { _, _ -> error("offline") }.execute(save, mapOf("id" to 7))
         assertThat(messages).containsExactly("offline")
@@ -251,6 +260,10 @@ class HostRequestTest {
         val expected = mapOf(
             "api" to (listOf(HostRequest.Api("https://example.com/api/users", "GET")) to nothing),
             "command" to (listOf(HostRequest.Command("exportReport", mapOf("format" to "pdf"))) to nothing),
+            "command-field-errors" to (
+                listOf(HostRequest.Command("saveContact", mapOf("email" to "ada@example.test"))) to
+                    mapOf("save" to mapOf("status" to "success", "error" to null, "fields" to emptyMap<String, Any?>()))
+                ),
             "download-resolvable" to (
                 listOf(HostRequest.Download("https://reports.example.com/invoice-march.xlsx", "invoice-march.xlsx")) to
                     mapOf("downloadStatus" to "success", "downloadError" to null)

@@ -453,6 +453,24 @@ export function validateHostCapabilities(
     }
   }
 
+  if (input.recipe === "dashboard") {
+    const dashboardMeta = input.meta as DashboardPageMeta;
+    for (const [key, source] of Object.entries(dashboardMeta.dataSources ?? {})) {
+      if (!source || typeof source !== "object" || !("$query" in source)) continue;
+      const query = (source as { $query?: unknown }).$query;
+      const collection = query && typeof query === "object" && "collection" in query
+        ? (query as { collection?: unknown }).collection
+        : undefined;
+      if (typeof collection !== "string" || !collections.has(collection)) {
+        issues.push({
+          code: "unknown_collection",
+          path: `meta.dataSources.${key}.$query.collection`,
+          message: `dashboard collection "${String(collection ?? "")}" is not in hostCapabilities.collections`,
+        });
+      }
+    }
+  }
+
   if (caps.limits?.maxPageSize !== undefined && input.recipe === "list") {
     const pageSize = (input.meta as ListPageMeta).pageSize ?? 20;
     if (pageSize > caps.limits.maxPageSize) {

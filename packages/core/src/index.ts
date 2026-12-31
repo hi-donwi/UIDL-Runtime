@@ -45,6 +45,7 @@ export type {
   IfAction,
 } from "./types/actions";
 export {
+  BindingMapSchema, BindingReferenceSchema,
   DocumentSchema, NodeSchema, DefinitionSchema, VisibilitySchema, RepeatSchema,
   ResponsiveValueSchema,
   LayoutConfigSchema,
@@ -54,6 +55,7 @@ export {
 } from "./schemas/document";
 export type { DocumentInput, NodeInput } from "./schemas/document";
 export { ActionSchema, ActionsSchema } from "./schemas/actions";
+export { StyleIntentSchema } from "./schemas/theme";
 export { generateJsonSchemas } from "./schema/jsonSchema";
 export type { JsonSchemaExport } from "./schema/jsonSchema";
 export {
@@ -215,6 +217,7 @@ export type { ErrorCode } from "./errors/errors";
 export {
   Editor,
   filterAllowedWidgets,
+  isEditorRevisionCurrent,
   isCommandAllowed,
   isSectionAllowed,
   isWidgetAllowed,
@@ -224,6 +227,8 @@ export {
   DEFAULT_MAX_EXPRESSION_DEPTH,
   DEFAULT_MAX_PROPERTY_ENTRIES,
   DEFAULT_REPEAT_MAX_ITEMS,
+  DOCUMENT_PROPERTY_DESCRIPTORS,
+  NODE_PROPERTY_SCHEMAS,
   NODE_PROPERTY_DESCRIPTORS,
   NODE_PROPERTY_GROUPS,
   RESPONSIVE_BREAKPOINTS,
@@ -248,6 +253,7 @@ export type {
   NodePropertyDescriptor,
   NodePropertyGroup,
   NodePropertyKind,
+  NodePropertyValue,
   NodePropertyValidationOptions,
   PropertyValidationError,
   PropertyValidationResult,
@@ -400,6 +406,12 @@ export type {
   CompileLandingOptions,
 } from "./compiler/landing.js";
 export { compileCatalogPage, CATALOG_DEFAULT_PRIVATE_COLUMNS } from "./compiler/catalog.js";
+export { compileCheckoutPreset } from "./compiler/checkoutPreset.js";
+export type { CheckoutPresetInput, CheckoutPresetResult } from "./compiler/checkoutPreset.js";
+export { compileMemberPreset } from "./compiler/memberPreset.js";
+export type { MemberHostAction, MemberPresetBaseInput, MemberPresetInput, MemberPresetResult } from "./compiler/memberPreset.js";
+export { compileForumPreset } from "./compiler/forumPreset.js";
+export type { ForumPresetInput, ForumPresetResult } from "./compiler/forumPreset.js";
 export type {
   CatalogSummaryMetric,
   CatalogFilterOption,

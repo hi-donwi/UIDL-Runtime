@@ -141,7 +141,7 @@ class ActionDispatcher {
   /// `resultPath` and `errorPath` this runtime also reads for `api` and `query`.
   static const Map<String, List<String>> _statePathFields = {
     'mutate': ['statusPath', 'errorPath', 'fieldErrorsPath', 'resultPath'],
-    'command': ['statusPath', 'errorPath', 'resultPath'],
+    'command': ['statusPath', 'errorPath', 'fieldErrorsPath', 'resultPath'],
     'download': ['statusPath', 'errorPath', 'resultPath'],
     'api': ['dataSource', 'resultPath', 'errorPath'],
     'query': ['resultPath', 'errorPath'],

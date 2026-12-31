@@ -1,6 +1,10 @@
 import type { UIDLDocument } from "../types";
 import type { BreakpointId } from "../types/editor";
+import { ActionSchema, ActionsSchema } from "../schemas/actions";
+import { BindingMapSchema, RepeatSchema, VisibilitySchema } from "../schemas/document";
+import { StyleIntentSchema } from "../schemas/theme";
 import type { EditorCapabilities } from "./contract";
+import * as z from "zod";
 
 /** Contract property groups exposed to host authoring studios for a UIDL node. */
 export const NODE_PROPERTY_GROUPS = [
@@ -16,7 +20,7 @@ export type NodePropertyGroup = (typeof NODE_PROPERTY_GROUPS)[number];
 export type NodePropertyKind = "object" | "map" | "expression" | "binding" | "action" | "loop";
 
 /** Canonical responsive breakpoints shared with the editor and theme presets. */
-export const RESPONSIVE_BREAKPOINTS: readonly BreakpointId[] = ["base", "sm", "md", "lg", "xl", "2xl"] as const;
+export const RESPONSIVE_BREAKPOINTS = ["base", "sm", "md", "lg", "xl", "2xl"] as const satisfies readonly BreakpointId[];
 
 /** Viewport breakpoint names accepted inside `visibility.breakpoints`. */
 export const VISIBILITY_BREAKPOINTS = ["mobile", "tablet", "desktop", "wide"] as const;
@@ -39,6 +43,27 @@ export const DEFAULT_REPEAT_MAX_ITEMS = 500;
 export const DEFAULT_MAX_PROPERTY_ENTRIES = 64;
 export const DEFAULT_MAX_EXPRESSION_DEPTH = 8;
 export const DEFAULT_MAX_EVENT_DEPTH = 6;
+
+/** Zod schemas backing the public editor property groups. */
+export const NODE_PROPERTY_SCHEMAS = {
+  style: StyleIntentSchema.strict(),
+  responsive: z.partialRecord(z.enum(RESPONSIVE_BREAKPOINTS), z.union([
+    z.string(),
+    z.number().finite(),
+    StyleIntentSchema.strict(),
+  ])).refine(
+    (value) => Object.keys(value).length > 0,
+    { message: "Responsive properties must include at least one breakpoint." },
+  ),
+  visibility: VisibilitySchema.strict(),
+  bindings: BindingMapSchema,
+  events: z.record(z.string(), z.union([ActionSchema, ActionsSchema])),
+  repeat: RepeatSchema.extend({
+    maxItems: z.number().int().min(1).max(DEFAULT_REPEAT_MAX_ITEMS).optional(),
+  }).strict(),
+} as const satisfies Record<NodePropertyGroup, z.ZodType>;
+
+export type NodePropertyValue<K extends NodePropertyGroup> = z.infer<(typeof NODE_PROPERTY_SCHEMAS)[K]>;
 
 export interface NodePropertyBounds {
   readonly min?: number;
@@ -136,7 +161,7 @@ export const NODE_PROPERTY_DESCRIPTORS: readonly NodePropertyDescriptor[] = [
   },
 ] as const;
 
-const DOCUMENT_PROPERTY_DESCRIPTORS: readonly DocumentPropertyDescriptor[] = [
+export const DOCUMENT_PROPERTY_DESCRIPTORS: readonly DocumentPropertyDescriptor[] = [
   { key: "name", label: "Name", description: "Human-readable document title.", kind: "string", required: true },
   { key: "route", label: "Route", description: "Target route pattern for the document.", kind: "string" },
   { key: "theme", label: "Theme", description: "Theme preset identifier applied at render time.", kind: "string" },

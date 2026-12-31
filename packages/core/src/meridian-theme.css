@@ -326,6 +326,8 @@
 }
 .w-toast {
   width: var(--w-toast);
+  /* A phone is narrower than the toast; it keeps the margin of `right-6` on both sides. */
+  max-width: calc(100vw - 3rem);
 }
 .w-quick-edit {
   width: var(--w-quick-edit);

@@ -87,6 +87,14 @@ void main() {
           ],
           state: {},
         ),
+        'command-field-errors': (
+          calls: [
+            ['command', 'saveContact', {'email': 'ada@example.test'}],
+          ],
+          state: {
+            'save': {'status': 'success', 'error': null, 'fields': <String, dynamic>{}},
+          },
+        ),
         'download-resolvable': (
           calls: [
             ['download', 'https://reports.example.com/invoice-march.xlsx', 'invoice-march.xlsx'],
