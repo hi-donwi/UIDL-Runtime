@@ -6,41 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Changed
+## [0.5.0] - 2027-01-01
 
-- **Recipe pages have a composition.** A new part of the stylesheet, hung only from class names the recipes and `wrapInShell` write, gives a list, report, dashboard and tree a page gutter and a card surface, keeps the sidebar in view while the page scrolls (it opens at the current entry, with the user's row at its foot), sets one label column for form rows, frames settings and wizards as one card, and puts landing and catalog sections on one content column. Text inside the shell is 14px (a `.meridian-ui` host keeps its scale). A host may set `--uidl-page-gutter`, `--uidl-form-label-width`, `--uidl-shell-text-size` and `--uidl-site-width`. Hand-composed documents are not affected, except that a badge is as wide as its words.
-- The `wizard` recipe lays its fields out as the `form` recipe does, so each control is named by its label.
-- In a table of five columns or fewer where no column declares a `width`, status, date, number and check columns take two thirds of the share of a text column.
-- A list or report whose table has less than 36rem, such as beside a sidebar on a tablet, stacks its rows as a phone does. A status wraps before it loses a word, and the labels of a form take at most 35% of a card.
-- A pager with one page shows only the range, and none at all for an empty list. A stacked row leaves out empty values and keeps its open button when the table has an index column.
-- `dashboardRecipe` prints a `currency` or `decimal` figure with the locale and currency of the page.
-
-- The alert of the `form`, `wizard` and `settings` recipes shows only while there is a message. A request that ran again or succeeded left an empty alert.
-- `FileUpload` gives each accepted file with its bytes (`event.accepted[].file`), and shows preview and download only where `onFileAction` is handled. Its help and error text use the styles of the other form controls, and the input names its error.
-- A toast no longer blocks the controls below it. A phone shows it at the top, away from the buttons at the end of a form.
-- The shell names its navigation bar in the current language. Catalog headings wrap on phones and pagination keeps both arrows inside a narrow container at double text size.
-
-- **Widgets have one look at rest.** Controls have a visible boundary, one height and linked help and error text;
-  buttons, tables, navigation and form rows share one scale. The hooks are `uidl-*` class names, and a host may set
-  `--uidl-control-height`, `--uidl-control-border`, `--uidl-danger` and `--uidl-primary-bg`/`--uidl-primary-fg`.
-- The `list` recipe shows no row numbers; the `form` recipe prints a checkbox's label after its box and takes a
-  checkbox row out of the two columns; a `wrapInShell` sidebar collapses behind a menu button below `md`, and the top
-  bar no longer repeats the title of a page that has its own heading.
-- A `DataTable` of three or more columns reads as label and value lines on a phone (`narrowLayout: "table"` keeps
-  the columns).
-
-### Fixed
-
-- Headings and values no longer stay dark under `.dark` when the host sets no text colour. An empty amount field's `placeholder: ""` is kept.
-- A shell without a signed-in user shows no empty rule in its sidebar.
-- `min-h-row-large` and `min-h-row-largest`, which headers and bars are given, had no rule. A shell without a signed-in
-  user, actions or sign-out no longer shows an empty top bar, and its pages all stand on the theme's `surface`. The page name in its top bar is a level-1 heading.
-- The `responsive` node property schema now describes what the renderer reads,
-  `{ padding: { md: "p-4" } }`; the earlier shape was accepted and ignored.
-- An unchosen filter of a generated list or report no longer empties it.
-- A theme's primary colour (`--color-primary`) fills primary buttons.
-- A `Switch` can be focused and turned, and writes its new state. A `Dialog` keeps focus and closes on Escape.
-  Radio groups without a name no longer share one.
+Widgets and recipe pages look different at rest and on a phone. A host that compares screenshots needs new ones; no name or
+type that a host uses was removed. A validator of an earlier release refuses documents that use the new members.
 
 ### Added
 
@@ -80,16 +49,44 @@ All notable changes to this project are documented here. The format follows
 - The shared suite has the class `event`: it fires events of a shown document and compares the state after them. There
   are 139 shared cases now.
 
+### Changed
+
+- **Recipe pages have a composition.** A new part of the stylesheet, hung only from class names the recipes and `wrapInShell` write, gives a list, report, dashboard and tree a page gutter and a card surface, keeps the sidebar in view while the page scrolls (it opens at the current entry, with the user's row at its foot), sets one label column for form rows, frames settings and wizards as one card, and puts landing and catalog sections on one content column. Text inside the shell is 14px (a `.meridian-ui` host keeps its scale). A host may set `--uidl-page-gutter`, `--uidl-form-label-width`, `--uidl-shell-text-size` and `--uidl-site-width`. Hand-composed documents are not affected, except that a badge is as wide as its words.
+- The `wizard` recipe lays its fields out as the `form` recipe does, so each control is named by its label.
+- In a table of five columns or fewer where no column declares a `width`, status, date, number and check columns take two thirds of the share of a text column.
+- A list or report whose table has less than 36rem, such as beside a sidebar on a tablet, stacks its rows as a phone does. A status wraps before it loses a word, and the labels of a form take at most 35% of a card.
+- A pager with one page shows only the range, and none at all for an empty list. A stacked row leaves out empty values and keeps its open button when the table has an index column.
+- `dashboardRecipe` prints a `currency` or `decimal` figure with the locale and currency of the page.
+- The alert of the `form`, `wizard` and `settings` recipes shows only while there is a message. A request that ran again or succeeded left an empty alert.
+- `FileUpload` gives each accepted file with its bytes (`event.accepted[].file`), and shows preview and download only where `onFileAction` is handled. Its help and error text use the styles of the other form controls, and the input names its error.
+- A toast no longer blocks the controls below it. A phone shows it at the top, away from the buttons at the end of a form.
+- The shell names its navigation bar in the current language. Catalog headings wrap on phones and pagination keeps both arrows inside a narrow container at double text size.
+- **Widgets have one look at rest.** Controls have a visible boundary, one height and linked help and error text;
+  buttons, tables, navigation and form rows share one scale. The hooks are `uidl-*` class names, and a host may set
+  `--uidl-control-height`, `--uidl-control-border`, `--uidl-danger` and `--uidl-primary-bg`/`--uidl-primary-fg`.
+- The `list` recipe shows no row numbers; the `form` recipe prints a checkbox's label after its box and takes a
+  checkbox row out of the two columns; a `wrapInShell` sidebar collapses behind a menu button below `md`, and the top
+  bar no longer repeats the title of a page that has its own heading.
+- A `DataTable` of three or more columns reads as label and value lines on a phone (`narrowLayout: "table"` keeps
+  the columns).
+
 ### Fixed
 
+- Headings and values no longer stay dark under `.dark` when the host sets no text colour. An empty amount field's `placeholder: ""` is kept.
+- A shell without a signed-in user shows no empty rule in its sidebar.
+- `min-h-row-large` and `min-h-row-largest`, which headers and bars are given, had no rule. A shell without a signed-in
+  user, actions or sign-out no longer shows an empty top bar, and its pages all stand on the theme's `surface`. The page name in its top bar is a level-1 heading.
+- The `responsive` node property schema now describes what the renderer reads,
+  `{ padding: { md: "p-4" } }`; the earlier shape was accepted and ignored.
+- An unchosen filter of a generated list or report no longer empties it.
+- A theme's primary colour (`--color-primary`) fills primary buttons.
+- A `Switch` can be focused and turned, and writes its new state. A `Dialog` keeps focus and closes on Escape.
+  Radio groups without a name no longer share one.
 - An `api` action whose `url` is not a string is refused. It asked for the text the value turns into.
 - `validateUidlSemantic` reports a child that is `null`, or anything else that is not an object, as `INVALID_NODE`. It
   threw a `TypeError` for `null`, and said of a number or a text that its id is missing.
 - `validateUidlSemantic` reports a `root` or a definition that is not an object as `INVALID_NODE`, and a document without
   a `root`. It called such a document valid.
-
-### Fixed
-
 - A button whose label wraps on a narrow screen grows instead of letting the text spill out of its 2rem.
 - A toast is no wider than the screen; on a phone its left edge and start of the message were cut off.
 
@@ -1068,7 +1065,8 @@ Initial public release.
 - JSON Schema exports for the document, action, theme-presets and design-tokens contracts.
 - `uidl-validate` CLI for validating UIDL documents against the schema.
 
-[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.2...HEAD
+[Unreleased]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.5.0...HEAD
+[0.5.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.2...uidl-runtime-v0.5.0
 [0.4.2]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.1...uidl-runtime-v0.4.2
 [0.4.1]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.4.0...uidl-runtime-v0.4.1
 [0.4.0]: https://github.com/hi-donwi/UIDL-Runtime/compare/uidl-runtime-v0.3.0...uidl-runtime-v0.4.0
