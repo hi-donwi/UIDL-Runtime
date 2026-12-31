@@ -54,6 +54,17 @@
  */
 @import "./meridian-theme.css";
 @import "./administration.css";
+/*
+ * The look of the widgets. Rules sit in the components layer, so a document's style utilities
+ * still win; the few that must beat a utility are unlayered and say why.
+ */
+@import "./widgets-tokens.css";
+@import "./widgets-controls.css";
+@import "./widgets-buttons.css";
+@import "./widgets-table.css";
+@import "./widgets-shell.css";
+@import "./widgets-record.css";
+@import "./widgets-layout.css";
 
 /*
  * Editor chrome light/dark: <Editor />'s `themeMode` state (default "light", same store field
@@ -191,6 +202,8 @@
 @source inline("text-{gray,orange,green,red,yellow,blue,indigo,pink,purple,teal}-700");
 @source inline("dark:bg-{gray,orange,green,red,yellow,blue,indigo,pink,purple,teal}-800");
 @source inline("dark:text-{gray,orange,green,red,yellow,blue,indigo,pink,purple,teal}-200");
+@source inline("text-{gray,orange,red,blue,indigo,pink,purple,teal}-800 text-{green,yellow}-900 min-h-6 min-w-6 min-h-row-largest min-h-row-large bg-gray-500 left-px top-px");
+@source inline("dark:text-{gray,orange,green,red,yellow,blue,indigo,pink,purple,teal}-100");
 
 /*
  * Literal classes used by defaultLightTheme/defaultDarkTheme's semantics.typography tokens

@@ -1,6 +1,13 @@
 @import "tailwindcss";
 @import "../../../packages/core/src/meridian-theme.css";
 @import "../../../packages/core/src/administration.css";
+@import "../../../packages/core/src/widgets-tokens.css";
+@import "../../../packages/core/src/widgets-controls.css";
+@import "../../../packages/core/src/widgets-buttons.css";
+@import "../../../packages/core/src/widgets-table.css";
+@import "../../../packages/core/src/widgets-shell.css";
+@import "../../../packages/core/src/widgets-record.css";
+@import "../../../packages/core/src/widgets-layout.css";
 
 /*
  * Inter variable font, bundled locally (see assets/fonts/NOTICE.md). Meridian's whole

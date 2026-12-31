@@ -1,0 +1,60 @@
+@layer components {
+  .uidl-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: var(--uidl-control-height);
+    min-width: var(--uidl-control-height);
+    height: fit-content;
+    padding: 0.375rem 1rem;
+    border: 1px solid transparent;
+    border-radius: var(--uidl-radius-control, 0.375rem);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.5;
+    cursor: pointer;
+  }
+  .uidl-btn > svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+  .uidl-btn-icon { padding-inline: 0.75rem; }
+  .uidl-btn-secondary { background-color: var(--_bg); border-color: color-mix(in srgb, var(--_ink) 30%, var(--_bg)); color: var(--_ink); }
+  .uidl-btn-danger { background-color: var(--_bg); border-color: var(--uidl-danger); color: var(--uidl-danger); }
+  /* The primary fill comes from utilities, so that a document or a variant can replace it. */
+  .uidl-btn-primary:hover { filter: brightness(1.25); }
+  .dark .uidl-btn-primary:hover { filter: brightness(0.9); }
+  .uidl-btn-secondary:hover, .uidl-btn-ghost:hover { background-color: var(--_fill); }
+  .uidl-btn-danger:hover { background-color: color-mix(in srgb, var(--uidl-danger) 10%, var(--_bg)); }
+  .uidl-btn-ghost { background-color: transparent; border-color: transparent; color: var(--_ink); }
+  .uidl-btn-danger.uidl-btn-ghost { color: var(--uidl-danger); }
+  .uidl-btn-bare { padding-inline: 0; min-width: 0; }
+  .uidl-btn:focus-visible { outline: 2px solid var(--_focus); outline-offset: 2px; }
+  .uidl-btn:disabled { opacity: 0.55; cursor: not-allowed; filter: none; }
+  .uidl-btn[aria-busy="true"] { cursor: progress; }
+  .uidl-page-header, .uidl-page-header [role="toolbar"] { flex-wrap: wrap; gap: 0.5rem; }
+  .uidl-spinner {
+    width: 1rem;
+    height: 1rem;
+    flex-shrink: 0;
+    border: 2px solid currentColor;
+    border-inline-end-color: transparent;
+    border-radius: 9999px;
+    animation: uidl-spin 0.8s linear infinite;
+  }
+  @keyframes uidl-spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .uidl-spinner { animation: none; } }
+}
+
+/*
+ * A theme's primary colour fills primary buttons. In the utilities layer, and only beside the
+ * default fill, so that a document or variant that names its own fill still wins.
+ */
+@layer utilities {
+  .uidl-btn-primary.bg-black {
+    background-color: var(--uidl-primary-bg, var(--color-primary, var(--color-black)));
+    color: var(--uidl-primary-fg, var(--color-text-inverse, var(--color-white)));
+  }
+  .dark .uidl-btn-primary.bg-black {
+    background-color: var(--uidl-primary-bg, var(--color-primary, var(--color-gray-300)));
+    color: var(--uidl-primary-fg, var(--color-text-inverse, var(--color-black)));
+  }
+}

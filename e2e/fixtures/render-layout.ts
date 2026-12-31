@@ -1,8 +1,11 @@
-import { createElement } from "react";
+import { act, createElement } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
+// @ts-expect-error jsdom ships no types, and one fixture is no reason for a further dependency.
+import { JSDOM } from "jsdom";
+import { Dialog } from "../../packages/core/src/components/Dialog";
 import { PageBar } from "../../packages/core/src/components/primitives";
-import { compileFormPage, createAdminForm, createAdminHeader, createAdminSection, wrapInShell } from "../../packages/core/src/compiler";
+import { compileFormPage, compileListPage, createAdminForm, createAdminHeader, createAdminSection, wrapInShell } from "../../packages/core/src/compiler";
 import { renderUIDocument } from "../../packages/core/src/renderer/renderDocument";
 import { meridianLightTheme, meridianDarkTheme } from "../../packages/core/src/theme/meridianPreset";
 import { defaultLightTheme } from "../../packages/core/src/theme/presets";
@@ -79,6 +82,27 @@ function shell(theme?: Theme): string {
     { hostCapabilities });
   return renderToStaticMarkup(renderUIDocument(document, { theme }) as ReturnType<typeof createElement>);
 }
+// A list with its filter panel open above the table.
+function list(): string {
+  const document = compileListPage(
+    { name: "orders", label: { id: "Pesanan", en: "Order" }, titleField: "number",
+      fields: ["number", "customer"].map(key => ({ key, label: { id: key, en: key }, widget: "TextField" as const })),
+      columns: [{ field: "number" }, { field: "customer" }],
+      filters: [{ field: "customer", widget: "TextField" as const }], defaultSort: { field: "number", dir: "asc" } },
+    { hostCapabilities: { collections: ["orders"], commands: [] } });
+  document.state = { ...document.state, filterOpen: true };
+  return renderToStaticMarkup(renderUIDocument(document, { theme: meridianLightTheme }) as ReturnType<typeof createElement>);
+}
+// An open dialog. It mounts in an effect, so it needs a DOM and not the static renderer.
+async function dialog(content: string): Promise<string> {
+  const { window } = new JSDOM("<div id=root></div>");
+  Object.assign(window, { matchMedia: () => ({ matches: true }) });
+  Object.assign(globalThis, { window, document: window.document, HTMLElement: window.HTMLElement, IS_REACT_ACT_ENVIRONMENT: true });
+  const host = window.document.getElementById("root")!;
+  const { createRoot } = await import("react-dom/client");
+  await act(async () => createRoot(host).render(createElement(Dialog, { open: true, title: "Reject the request?", content })));
+  return host.innerHTML;
+}
 // The landing page that the templates package ships as JSON.
 function landing(): string {
   const document = JSON.parse(readFileSync("packages/templates/src/documents/website-landing.json", "utf8")) as UIDLDocument;
@@ -90,4 +114,9 @@ const projectedDocument = projectedPath ? JSON.parse(readFileSync(projectedPath,
 if (projectedDocument) delete projectedDocument.dataSources;
 const projected = projectedPath ? renderToStaticMarkup(createElement("main", { className: "meridian-ui", style: { padding: "16px" } },
   renderUIDocument(projectedDocument!, { theme: meridianLightTheme }))) : undefined;
-process.stdout.write(JSON.stringify({ pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), prints: { light: prints(meridianLightTheme), dark: prints(meridianDarkTheme) }, shell: shell(meridianLightTheme), shellUnthemed: shell(), landing: landing(), projected }));
+const pages = { pagination, light: admin(meridianLightTheme), dark: admin(meridianDarkTheme), signatures: signatures(), deliveryNote: deliveryNote(), prints: { light: prints(meridianLightTheme), dark: prints(meridianDarkTheme) }, shell: shell(meridianLightTheme), shellUnthemed: shell(), landing: landing(), list: list(), projected };
+// Last, because the dialogs put a DOM in the globals, and the pages above are rendered without one.
+void (async () => {
+  const dialogs = { short: await dialog("This cannot be undone."), long: await dialog("A long explanation. ".repeat(200)) };
+  process.stdout.write(JSON.stringify({ ...pages, dialogs }));
+})();

@@ -1,6 +1,5 @@
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
-import { cn } from "../utils/cn";
 import { useRuntimeMessages } from "../i18n/runtimeMessagesContext";
 import { formatMessage } from "../i18n/runtimeMessages";
 import type { Expr } from "../expr/evaluate";
@@ -31,8 +30,7 @@ interface MenuPosition {
   left: number;
 }
 
-const ACTION_BUTTON_CLASS =
-  "flex h-row-smallest items-center rounded-md bg-gray-100 px-3 text-sm text-gray-700 hover:bg-gray-200 dark:bg-gray-890 dark:text-gray-200 dark:hover:bg-gray-800";
+const ACTION_BUTTON_CLASS = "uidl-btn uidl-btn-secondary";
 
 function positionMenu(trigger: HTMLButtonElement, actionCount: number): MenuPosition {
   const rect = trigger.getBoundingClientRect();
@@ -167,7 +165,7 @@ export function DataTableRowActions({ actions, presentation, onAction }: DataTab
           event.stopPropagation();
           toggleMenu();
         }}
-        className={cn(ACTION_BUTTON_CLASS, "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500")}
+        className={ACTION_BUTTON_CLASS}
       >
         {triggerLabel}
       </button>

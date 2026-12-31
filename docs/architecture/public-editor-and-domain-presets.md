@@ -36,6 +36,10 @@ They use the runtime's existing StyleIntent, visibility, repeat, and action sche
 available. Schema success does not authorize data access or host commands. A host must still
 provide a capability allowlist and enforce it when an action runs.
 
+`node.responsive` is keyed by style field first and breakpoint second, the shape the renderer
+reads: `{ "padding": { "base": "p-4", "md": "p-6" } }`. Fields are the `StyleIntent` keys except
+`typography`; breakpoints are `base`, `sm`, `md`, `lg`, `xl` and `2xl`.
+
 `Editor` emits `{ document, baseRevision }` in controlled mode. Hosts should treat this as a
 compare-and-swap request and persist only when `isEditorRevisionCurrent(baseRevision,
 currentRevision)` is true. A missing revision fails that check. A stale write must be rejected

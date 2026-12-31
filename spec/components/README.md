@@ -123,6 +123,18 @@ text in a narrow column and wastes space in a short one. A column may shape its 
 This contract describes the current reference runtime; other renderers may implement it as
 their DataTable adapters are brought to parity.
 
+## Reference-runtime component contract: `Button.confirm`
+
+```json
+{ "label": "Revoke", "variant": "danger", "confirm": { "title": "Revoke access?", "content": "The customer is signed out." } }
+```
+
+The runtime asks in a dialog that holds the focus. The actions of `onClick` run only after the
+reader confirms. This describes the current reference runtime. The Android, Flutter and Rust
+runtimes ignore `confirm` and run the actions at once, so a document for them must not rely on it;
+see the [conformance matrix](../../docs/conformance-matrix.md). It is a safeguard against a slip,
+not authorization: the host still checks every command.
+
 ## Reference-runtime contract: runtime messages
 
 Some text is rendered by the runtime itself rather than supplied by a document: the Drawer

@@ -11,6 +11,6 @@ export const DEFAULT_WIDGET_TYPES: readonly string[] = [
   "ListView", "GridView", "DataTable", "PageBar", "Chart", "KanbanBoard", "TreeView",
   "Sidebar", "Navbar", "Toolbar", "Drawer", "Panel", "Popover", "Dialog", "Snackbar",
   "QRCode", "Barcode", "DataMatrix",
-  "FileUpload", "RichText", "CalendarView",
+  "FileUpload", "RichText", "CalendarView", "DescriptionList",
   "custom",
 ];

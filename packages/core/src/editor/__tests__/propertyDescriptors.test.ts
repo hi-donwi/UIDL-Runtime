@@ -83,18 +83,20 @@ describe("property descriptors (M3-U-R07b)", () => {
   it("validates responsive patches across canonical breakpoints only", () => {
     expect(
       validateNodePropertyPatch("responsive", {
-        base: { padding: "8px", flexDirection: "column" },
-        md: { padding: "16px", flexDirection: "row" },
-        "2xl": { maxWidth: "1440px" },
+        padding: { base: "8px", md: "16px" },
+        flexDirection: { base: "column", md: "row" },
+        maxWidth: { "2xl": "1440px" },
       }).ok,
     ).toBe(true);
-    expect(validateNodePropertyPatch("responsive", { sm: "12px" }).ok).toBe(true);
 
     expect(validateNodePropertyPatch("responsive", {}).ok).toBe(false);
-    expect(validateNodePropertyPatch("responsive", { "3xl": { gap: "8px" } }).ok).toBe(false);
-    expect(validateNodePropertyPatch("responsive", { sm: null }).ok).toBe(false);
-    expect(validateNodePropertyPatch("responsive", { md: { unknownStyle: "1px" } }).ok).toBe(false);
-    expect(validateNodePropertyPatch("responsive", { lg: { color: "red; behavior: url(x)" } }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { sm: "12px" }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { md: { padding: "16px" } }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { gap: { "3xl": "8px" } }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { gap: { sm: null } }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { zIndex: { md: "10" } }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { unknownStyle: { md: "1px" } }).ok).toBe(false);
+    expect(validateNodePropertyPatch("responsive", { color: { lg: "red; behavior: url(x)" } }).ok).toBe(false);
   });
 
   it("validates visibility patches and rejects executable JS or prototype keys", () => {

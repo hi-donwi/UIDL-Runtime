@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { test, expect } from "@playwright/test";
 
 const stylesheet = readFileSync("dist/style.css", "utf8");
-const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; landing: string; projected?: string };
+const fixtures = JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "e2e/fixtures/render-layout.ts"], { encoding: "utf8" })) as { pagination: string; light: string; dark: string; signatures: string; deliveryNote: string; prints: Record<"light" | "dark", string>; shell: string; shellUnthemed: string; landing: string; list: string; dialogs: Record<"short" | "long", string>; projected?: string };
 // Common host integration: action-button styling must not turn a pager into a tall sliver.
 const hostCss = ".meridian-ui button{min-height:40px;border:1px solid #64748b;border-radius:8px;background:#e2e8f0;color:#0f172a}";
 
@@ -203,6 +203,41 @@ for (const width of [390, 1280]) {
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await test.info().attach("landing", { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
+  });
+}
+
+for (const width of [390, 1360]) {
+  test(`filter panel lies above the table head and its controls share one width at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await page.setContent(`<style>${stylesheet}</style>${fixtures.list}`);
+    const panel = (await page.getByRole("dialog", { name: "Filter" }).boundingBox())!;
+    const head = (await page.locator("thead").boundingBox())!;
+    expect(panel.y + panel.height).toBeGreaterThan(head.y + head.height);
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    const controls = page.locator('[data-node-id="filter-popover"]').locator("input, button");
+    const widths = await controls.evaluateAll(all => all.map(one => Math.round(one.getBoundingClientRect().width)));
+    expect(widths.length).toBeGreaterThanOrEqual(3);
+    expect(new Set(widths).size, widths.join(", ")).toBe(1);
+    const covered = await controls.evaluateAll(all => all.filter(one => {
+      const box = one.getBoundingClientRect();
+      const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return !(top && (one.contains(top) || top.contains(one)));
+    }).length);
+    expect(covered).toBe(0);
+  });
+}
+
+for (const [length, html] of Object.entries(fixtures.dialogs)) {
+  test(`a dialog with a ${length} message keeps a margin and its buttons on a phone`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 600 });
+    await page.setContent(`<style>${stylesheet}</style>${html}`);
+    const box = (await page.getByRole("dialog").boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(16);
+    expect(box.x + box.width).toBeLessThanOrEqual(390 - 16);
+    expect(box.y).toBeGreaterThanOrEqual(16);
+    expect(box.y + box.height).toBeLessThanOrEqual(600 - 16);
+    await expect(page.getByRole("button")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("heading")).toBeInViewport({ ratio: 1 });
   });
 }
 

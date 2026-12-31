@@ -59,6 +59,7 @@ export function compileReportPage(meta: ReportPageMeta, options: CompileReportOp
       field: f.field,
       op: f.widget === "DateRange" ? "between" : "eq",
       value: { $bind: `state.filter_${f.field}` },
+      omitWhenEmpty: true,
     }));
     dataSources["rows"] = { $query: { ...rawQuery, filters: filterBinds.length > 0 ? filterBinds : rawQuery.filters } };
   } else if (meta.dataSource && typeof meta.dataSource === "object") {

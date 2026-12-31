@@ -27,7 +27,7 @@ describe("WidgetPalette", () => {
   it("shows the correct count of available components", () => {
     render(<WidgetPalette {...makeProps()} />);
 
-    expect(screen.getByText("21 components available")).toBeInTheDocument();
+    expect(screen.getByText("22 components available")).toBeInTheDocument();
   });
 
   it("does not render navigation category when all its widgets are hidden", () => {
@@ -40,6 +40,6 @@ describe("WidgetPalette", () => {
     render(<WidgetPalette {...makeProps()} />);
 
     const buttons = screen.getAllByRole("button");
-    expect(buttons).toHaveLength(21);
+    expect(buttons).toHaveLength(22);
   });
 });

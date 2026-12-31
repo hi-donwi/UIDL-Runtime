@@ -1,5 +1,5 @@
 import { useId, useState, type ChangeEvent, type HTMLAttributes } from "react";
-import { Badge } from "./primitives";
+import { Badge } from "./Badge";
 import { formatMessage, type RuntimeMessages } from "../i18n/runtimeMessages";
 import { useRuntimeMessages } from "../i18n/runtimeMessagesContext";
 import { cn } from "../utils/cn";
@@ -41,7 +41,7 @@ const STATUS_META: Record<QuarantineStatus, [string, keyof RuntimeMessages]> = {
   rejected: ["red", "fileStatusRejected"],
 };
 
-const BTN_CLS = "rounded border border-gray-300 px-2 py-1 text-xs disabled:opacity-50 dark:border-gray-600";
+const BTN_CLS = "uidl-btn uidl-btn-secondary";
 const ERR_CLS = "text-xs text-red-600 dark:text-red-400";
 const MUTED_CLS = "text-xs text-gray-500 dark:text-gray-400";
 
@@ -124,17 +124,18 @@ export function FileUpload({
   };
 
   return (
-    <div {...props} className={cn("flex flex-col gap-3", className)}>
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded border border-dashed border-gray-300 p-3 dark:border-gray-700">
-        <div className="flex flex-col gap-0.5 text-xs">
-          {label && <label htmlFor={inputId} className="text-sm font-medium">{label}</label>}
-          {acceptList.length > 0 && <span>{formatMessage(messages.fileUploadAccepted, { types: acceptList.join(", ") })}</span>}
-          {typeof maxSizeBytes === "number" && <span>{formatMessage(messages.fileUploadMaxSize, { size: formatFileSize(maxSizeBytes) })}</span>}
+    <div {...props} className={cn("uidl-upload flex flex-col gap-3", className)}>
+      <div className="uidl-upload-drop">
+        <div className="flex flex-col gap-0.5">
+          {label && <label htmlFor={inputId} className="uidl-field-label">{label}</label>}
+          {acceptList.length > 0 && <span className="uidl-field-help">{formatMessage(messages.fileUploadAccepted, { types: acceptList.join(", ") })}</span>}
+          {typeof maxSizeBytes === "number" && <span className="uidl-field-help">{formatMessage(messages.fileUploadMaxSize, { size: formatFileSize(maxSizeBytes) })}</span>}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           {topStatus && <Badge variant="pill" color={STATUS_META[topStatus][0]} label={messages[STATUS_META[topStatus][1]]} />}
-          <label htmlFor={inputId} className={cn(BTN_CLS, "cursor-pointer", disabled && "opacity-50")}>{messages.fileUploadSelect}</label>
-          <input id={inputId} type="file" className="sr-only" accept={acceptList.join(",") || undefined} multiple={multiple} disabled={disabled} onChange={handleChange} />
+          {/* The input precedes its label so that keyboard focus on it can ring the label. */}
+          <input id={inputId} type="file" className="uidl-file-input sr-only" accept={acceptList.join(",") || undefined} multiple={multiple} disabled={disabled} onChange={handleChange} />
+          <label htmlFor={inputId} className={cn(BTN_CLS, "cursor-pointer")} aria-disabled={disabled || undefined}>{messages.fileUploadSelect}</label>
         </div>
       </div>
       {topProgress !== undefined && <ProgressBar value={topProgress} label={`${topProgress}%`} />}

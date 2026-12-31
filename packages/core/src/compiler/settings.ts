@@ -6,14 +6,8 @@
 
 import type { UIDLDocument, UIDLNode } from "../types";
 import type { Language } from "../utils/i18n";
-import { nameControl } from "./form.js";
-import {
-  MERIDIAN_FORM_CONTROL_STYLE,
-  MERIDIAN_FORM_LABEL_STYLE,
-  MERIDIAN_FORM_ROW_GRID,
-  MERIDIAN_FORM_ROW_STYLE,
-  MERIDIAN_SECTION_HEADER_STYLE,
-} from "../utils/formLayout";
+import { MERIDIAN_SECTION_HEADER_STYLE } from "../utils/formLayout";
+import { formErrorNode, formRow } from "./formRows.js";
 import { semanticNodeId, validateHostCapabilities, type HostCapabilities, type RoutePolicy, type SettingsPageMeta, type UiPolicy } from "./types.js";
 
 export interface CompileSettingsOptions {
@@ -31,7 +25,7 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
   return {
     id: "settings-header",
     type: "Navbar",
-    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4", height: "h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
+    style: { justifyContent: "space-between", alignItems: "center", padding: "px-4 py-2", minHeight: "min-h-row-large", borderWidth: "border-b", borderColor: BORDER_COLOR },
     children: [
       { id: "settings-header-title", type: "Text", props: { value: title, heading: 1 }, style: { fontSize: "text-xl", fontWeight: 600 } },
       { id: "settings-header-actions", type: "Toolbar", style: { display: "flex", gap: "gap-2" }, children: actions },
@@ -40,7 +34,7 @@ function pageHeader(title: string, actions: UIDLNode[]): UIDLNode {
 }
 
 function sectionHeader(id: string, title: string): UIDLNode {
-  return { id, type: "Text", props: { value: title, heading: 3 }, style: { ...MERIDIAN_SECTION_HEADER_STYLE } };
+  return { id, type: "Text", props: { value: title, heading: 2 }, style: { ...MERIDIAN_SECTION_HEADER_STYLE } };
 }
 
 export function compileSettingsPage(meta: SettingsPageMeta, options: CompileSettingsOptions): UIDLDocument {
@@ -81,16 +75,7 @@ export function compileSettingsPage(meta: SettingsPageMeta, options: CompileSett
     for (const field of section.fields) {
       const control = buildFieldControl(field, meta.name, lang);
       const label = `${field.label[lang] ?? field.key}${field.required ? " *" : ""}`;
-      sectionNodes.push({
-        id: `row-${field.key}`,
-        type: "Row",
-        props: { style: { ...MERIDIAN_FORM_ROW_GRID } },
-        style: { ...MERIDIAN_FORM_ROW_STYLE },
-        children: [
-          { id: `row-${field.key}-label`, type: "Text", props: { value: label }, style: { ...MERIDIAN_FORM_LABEL_STYLE } },
-          { id: `row-${field.key}-control`, type: "Column", style: { ...MERIDIAN_FORM_CONTROL_STYLE }, children: [nameControl(control, label)] },
-        ],
-      });
+      sectionNodes.push(formRow(`row-${field.key}`, label, control));
     }
   }
 
@@ -106,13 +91,7 @@ export function compileSettingsPage(meta: SettingsPageMeta, options: CompileSett
     children: sectionNodes,
   };
 
-  const errorNode: UIDLNode = {
-    id: "settings-error",
-    type: "Text",
-    props: { value: { $bind: "state.formError" } },
-    style: { padding: "px-4", color: "{primitives.color.error}" },
-    visibility: { condition: { "!=": [{ path: "state.formError" }, { literal: "" }] } },
-  };
+  const errorNode = formErrorNode("settings-error");
 
   return {
     version: "1.0.0",
@@ -130,7 +109,10 @@ export function compileSettingsPage(meta: SettingsPageMeta, options: CompileSett
 
 function buildFieldControl(field: SettingsPageMeta["sections"][number]["fields"][number], metaName: string, _lang: Language): UIDLNode {
   const id = semanticNodeId("settings", metaName, field.key);
-  const baseProps: Record<string, unknown> = { error: { $bind: `state.formErrors.${field.key}` } };
+  const baseProps: Record<string, unknown> = {
+    error: { $bind: `state.formErrors.${field.key}` },
+    ...(field.required && field.widget !== "Switch" ? { required: true } : {}),
+  };
   if (field.widget === "Checkbox" || field.widget === "Switch") {
     return { id, type: field.widget, props: { ...baseProps, checked: { $bind: `state.${field.key}` } }, events: { onChange: [{ setState: { path: field.key, value: null } }] } };
   }

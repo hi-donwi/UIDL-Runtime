@@ -6,8 +6,37 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- **Widgets have one look at rest.** Controls have a visible boundary, one height and linked help and error text;
+  buttons, tables, navigation and form rows share one scale. The hooks are `uidl-*` class names, and a host may set
+  `--uidl-control-height`, `--uidl-control-border`, `--uidl-danger` and `--uidl-primary-bg`/`--uidl-primary-fg`.
+- The `list` recipe shows no row numbers; the `form` recipe prints a checkbox's label after its box and takes a
+  checkbox row out of the two columns; a `wrapInShell` sidebar collapses behind a menu button below `md`, and the top
+  bar no longer repeats the title of a page that has its own heading.
+- A `DataTable` of three or more columns reads as label and value lines on a phone (`narrowLayout: "table"` keeps
+  the columns).
+
+### Fixed
+
+- `min-h-row-large` and `min-h-row-largest`, which headers and bars are given, had no rule. A shell without a signed-in
+  user, actions or sign-out no longer shows an empty top bar, and its pages all stand on the theme's `surface`. The page name in its top bar is a level-1 heading.
+- The `responsive` node property schema now describes what the renderer reads,
+  `{ padding: { md: "p-4" } }`; the earlier shape was accepted and ignored.
+- An unchosen filter of a generated list or report no longer empties it.
+- A theme's primary colour (`--color-primary`) fills primary buttons.
+- A `Switch` can be focused and turned, and writes its new state. A `Dialog` keeps focus and closes on Escape.
+  Radio groups without a name no longer share one.
+
 ### Added
 
+- `DescriptionList`; `Button` `loading`, `danger` and `ghost`; `help`, `required` and `valueType` on controls;
+  `DataTable` `status`, `narrowLayout`, sorting; `Sidebar` `collapsible`, `menuLabel`, `brand`; form `maxWidth`,
+  `FormPageMeta.sections`, `FieldMeta.help`, `ListPageMeta.emptyMessage`; `ShellNavItem.group`, `ShellMeta.actions`,
+  `ShellMeta.userArea` and `ShellMeta.collapsible`.
+- Recipe options `FieldMeta.inputType`/`inputMode`/`width`, `ListPageMeta.createLabel`/`showIndex`/`statusColors`,
+  `StateTransition.danger`, and a confirmation for a transition with `confirm`; `Button.confirm` and `Dialog.footer`; `DataTable` column `valueLabels`; a
+  `$query` filter's `omitWhenEmpty`.
 - **`command.fieldErrorsPath`.** A `command` writes the field errors of a refusal to this state path, as `mutate` does,
   and empties it when the command starts and when it succeeds. The React, Android, Flutter and Rust runtimes do the
   same. A validator of an earlier release refuses a document that names it.

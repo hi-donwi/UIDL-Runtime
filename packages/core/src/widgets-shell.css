@@ -1,0 +1,34 @@
+@layer components {
+  .uidl-sidebar-bar { display: none; }
+  .uidl-sidebar-body { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+  .uidl-nav-group { display: flex; flex-direction: column; gap: 0.25rem; margin-block-start: 0.75rem; }
+  .uidl-nav-heading { padding: 0 0.75rem; font-size: 0.75rem; font-weight: 600; color: color-mix(in srgb, var(--color-text-primary, #171717) 72%, var(--color-surface-elevated, var(--color-background, #fff))); }
+}
+
+/* A navigation entry is a row, not a button. Unlayered: the current one carries primary utilities. */
+.uidl-btn.uidl-nav-item {
+  justify-content: flex-start;
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--color-text-primary, #171717);
+  padding-inline: 0.75rem;
+  font-weight: 400;
+  text-align: start;
+  filter: none;
+}
+.uidl-btn.uidl-nav-item:hover { background-color: color-mix(in srgb, var(--color-text-primary, #171717) 7%, transparent); }
+.uidl-btn.uidl-nav-item[aria-current="page"] {
+  background-color: color-mix(in srgb, var(--color-accent, #2563eb) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--color-accent, #2563eb);
+  font-weight: 600;
+}
+
+/* Below `md` the navigation is a bar with a menu button. */
+@media (max-width: 47.999rem) {
+  .uidl-sidebar-collapsible .uidl-sidebar-bar { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 1rem; }
+  .uidl-sidebar-brand { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .uidl-sidebar-collapsible .uidl-sidebar-body { width: 100%; margin-block-start: 0.5rem; }
+  .uidl-sidebar-collapsible:not([data-open]) .uidl-sidebar-body { display: none; }
+  .uidl-sidebar-collapsible .uidl-nav-title { display: none; }
+  .uidl-sidebar-collapsible .uidl-nav-item { width: 100%; }
+}

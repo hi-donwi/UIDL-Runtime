@@ -12,6 +12,8 @@ export interface QueryFilter {
   op: QueryOp;
   /** `in`/`between` take an array; every other op takes a scalar. */
   value: unknown;
+  /** In a document's `$query`: leave this filter out while its value is empty. */
+  omitWhenEmpty?: boolean;
 }
 
 export interface QuerySort {

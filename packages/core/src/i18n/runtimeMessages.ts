@@ -13,6 +13,8 @@
 export interface RuntimeMessages {
   /** Dialog footer button that dismisses the dialog. */
   close: string;
+  /** Dismisses a confirmation without acting. */
+  cancel: string;
   /** Accessible name of the Drawer header close button. */
   closeDrawer: string;
   /** Accessible name of a DataTable without a title. */
@@ -23,6 +25,8 @@ export interface RuntimeMessages {
   dataTableRegionUntitled: string;
   /** DataTable empty state. */
   dataTableEmpty: string;
+  dataTableLoading: string;
+  menu: string;
   /** Accessible name of the row-open button. Placeholder: `{row}`. */
   openRow: string;
   /** Accessible name of the row-actions column header and menu trigger. */
@@ -92,11 +96,14 @@ export type RuntimeMessageKey = keyof RuntimeMessages;
 /** English: the default catalog. Its strings match what the runtime rendered before catalogs existed. */
 export const runtimeMessagesEn: Readonly<RuntimeMessages> = Object.freeze({
   close: "Close",
+  cancel: "Cancel",
   closeDrawer: "Close drawer",
   dataTable: "Data table",
   dataTableRegion: "{title} rows",
   dataTableRegionUntitled: "Data table rows",
   dataTableEmpty: "No entries found",
+  dataTableLoading: "Loading",
+  menu: "Menu",
   openRow: "Open row {row}",
   rowActions: "Row actions",
   rowActionsTrigger: "Actions",
@@ -145,11 +152,14 @@ export const runtimeMessagesEn: Readonly<RuntimeMessages> = Object.freeze({
 /** Indonesian. */
 export const runtimeMessagesId: Readonly<RuntimeMessages> = Object.freeze({
   close: "Tutup",
+  cancel: "Batal",
   closeDrawer: "Tutup panel",
   dataTable: "Tabel data",
   dataTableRegion: "Baris {title}",
   dataTableRegionUntitled: "Baris tabel data",
   dataTableEmpty: "Tidak ada data",
+  dataTableLoading: "Memuat",
+  menu: "Menu",
   openRow: "Buka baris {row}",
   rowActions: "Aksi baris",
   rowActionsTrigger: "Aksi",

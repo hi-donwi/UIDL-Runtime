@@ -108,6 +108,15 @@ describe("runtime messages", () => {
     expect(screen.getByRole("table", { name: "Tabel data" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Baris tabel data" })).toBeTruthy();
     unmount();
+    const named = render(
+      <RuntimeMessagesProvider locale="id">
+        <DataTable label="Tagihan" columns={[{ key: "name", label: "Name" }]} rows={[]} />
+      </RuntimeMessagesProvider>,
+    );
+    expect(screen.getByRole("table", { name: "Tagihan" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Baris Tagihan" })).toBeTruthy();
+    expect(screen.queryByText("Tagihan"), "the name is not shown a second time").toBeNull();
+    named.unmount();
     render(
       <RuntimeMessagesProvider locale="id">
         <DataTable title="Orders" columns={[{ key: "name", label: "Name" }]} rows={[]} emptyMessage="Belum ada pesanan" />

@@ -66,6 +66,8 @@ describe("List recipe — search/filter/sort/page/action", () => {
       }
     }
     expect(content).toContain("compileListPage");
+    const sibling = readFileSync(resolve(import.meta.dirname ?? ".", "..", "listTable.ts"), "utf-8");
+    expect(sibling).not.toMatch(/from\s+["'][^"']*(templates|@host-app|ErpModuleSpec)/);
     const importLines = content.split("\n").filter((l) => l.trim().startsWith("import "));
     const importsText = importLines.join("\n");
     for (const needle of ["@host-app", "templates", "ErpModuleSpec", "ShoeCompany", "koperasi"]) {
@@ -75,7 +77,7 @@ describe("List recipe — search/filter/sort/page/action", () => {
     const fromSpecifiers = Array.from(importsText.matchAll(/from\s+["']([^"']+)["']/g)).map((m) => m[1]);
     for (const spec of fromSpecifiers) {
       expect(spec).toMatch(
-        /^(\.\.\/types(\.js)?|\.\.\/utils\/(i18n|listCell)(\.js)?|\.\/(figures|types)(\.js)?)$/,
+        /^(\.\.\/types(\.js)?|\.\.\/utils\/(i18n|listCell)(\.js)?|\.\/(figures|types)(\.js)?|\.\/listTable\.js)$/,
       );
     }
   });

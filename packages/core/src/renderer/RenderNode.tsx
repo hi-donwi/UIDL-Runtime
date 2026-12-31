@@ -549,6 +549,12 @@ export function resolveEvents(
           interpreter.execute({ sequence: events["onOpen"] as Action[] }, row);
         };
       }
+      // A column header sorts only when the document says what sorting does.
+      if (Array.isArray(events["onSortChange"])) {
+        handlers.onSortChange = (sort: { field: string; dir: string }) => {
+          interpreter.execute({ sequence: events["onSortChange"] as Action[] }, sort);
+        };
+      }
     }
     return handlers;
   }
@@ -588,7 +594,8 @@ function getValueExtractor(nodeType: string): ((e: React.ChangeEvent) => unknown
     case "Checkbox":
       return (e) => (e.target as HTMLInputElement).checked;
     case "Switch":
-      return () => undefined;
+      // The switch is a button, so the click carries the state it had; the new one is its opposite.
+      return (e) => (e.currentTarget as Element).getAttribute("aria-checked") !== "true";
     case "Slider":
       return (e) => Number((e.target as HTMLInputElement).value);
     case "Select":

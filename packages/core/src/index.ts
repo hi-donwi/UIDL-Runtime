@@ -317,8 +317,8 @@ export type {
   AiPipelineResult,
   AiPipelineOptions,
 } from "./services/aiPipeline";
-export { Drawer, Snackbar, Dialog, Button, Badge } from "./components/primitives";
-export type { DrawerProps, SnackbarProps, DialogProps, ButtonProps, BadgeProps, BadgeColor } from "./components/primitives";
+export { Drawer, Snackbar, Dialog, Button, Badge, DescriptionList } from "./components/primitives";
+export type { DrawerProps, SnackbarProps, DialogProps, ButtonProps, ButtonVariant, ButtonConfirm, BadgeProps, BadgeColor, DescriptionListProps, DescriptionItem } from "./components/primitives";
 export type { DataTableAction, DataTableActionPresentation, DataTableBreakpoint, DataTableColumn, DataTableProps } from "./components/primitives";
 export {
   PAGE_RECIPES,

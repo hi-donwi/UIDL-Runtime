@@ -74,7 +74,7 @@ function buildFilterNode(prefix: string, filter: CatalogFilterSpec, lang: Langua
     return {
       id: `${prefix}-filter-${filter.field}`,
       type: "Select",
-      style: { width: "w-52" },
+      style: { width: { base: "w-full", md: "w-52" } },
       props: {
         label,
         value: { $bind: `state.filter_${filter.field}` },
@@ -89,7 +89,7 @@ function buildFilterNode(prefix: string, filter: CatalogFilterSpec, lang: Langua
   return {
     id: `${prefix}-filter-${filter.field}`,
     type: "TextField",
-    style: { width: "w-48" },
+    style: { width: { base: "w-full", md: "w-48" } },
     props: { label, placeholder: lang === "id" ? `Cari ${label}` : `Filter ${label}`, value: { $bind: `state.filter_${filter.field}` } },
     events: { onChange: reset },
   };
@@ -107,7 +107,7 @@ function buildControlsNode(prefix: string, meta: CatalogPageMeta, lang: Language
       {
         id: `${prefix}-search`,
         type: "TextField",
-        style: { width: "w-64" },
+        style: { width: { base: "w-full", md: "w-64" } },
         props: { label: lang === "id" ? "Cari" : "Search", placeholder, value: { $bind: "state.search" } },
         events: { onChange: [{ setState: { path: "search", value: null } }, { setState: { path: "page", value: 1 } }] },
       },

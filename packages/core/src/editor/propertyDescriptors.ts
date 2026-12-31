@@ -4,6 +4,7 @@ import { ActionSchema, ActionsSchema } from "../schemas/actions";
 import { BindingMapSchema, RepeatSchema, VisibilitySchema } from "../schemas/document";
 import { StyleIntentSchema } from "../schemas/theme";
 import type { EditorCapabilities } from "./contract";
+import { createResponsiveSchema, RESPONSIVE_STYLE_KEYS } from "./responsiveSchema";
 import * as z from "zod";
 
 /** Contract property groups exposed to host authoring studios for a UIDL node. */
@@ -47,14 +48,7 @@ export const DEFAULT_MAX_EVENT_DEPTH = 6;
 /** Zod schemas backing the public editor property groups. */
 export const NODE_PROPERTY_SCHEMAS = {
   style: StyleIntentSchema.strict(),
-  responsive: z.partialRecord(z.enum(RESPONSIVE_BREAKPOINTS), z.union([
-    z.string(),
-    z.number().finite(),
-    StyleIntentSchema.strict(),
-  ])).refine(
-    (value) => Object.keys(value).length > 0,
-    { message: "Responsive properties must include at least one breakpoint." },
-  ),
+  responsive: createResponsiveSchema(RESPONSIVE_BREAKPOINTS),
   visibility: VisibilitySchema.strict(),
   bindings: BindingMapSchema,
   events: z.record(z.string(), z.union([ActionSchema, ActionsSchema])),
@@ -112,12 +106,12 @@ export const NODE_PROPERTY_DESCRIPTORS: readonly NodePropertyDescriptor[] = [
     key: "responsive",
     group: "responsive",
     label: "Responsive",
-    description: "Breakpoint-keyed overrides using canonical viewport keys.",
+    description: "Style-key overrides, each a map from canonical breakpoint to value.",
     kind: "map",
     breakpoints: RESPONSIVE_BREAKPOINTS,
-    allowedKeys: STYLE_INTENT_KEYS,
-    bounds: { maxEntries: RESPONSIVE_BREAKPOINTS.length },
-    securityNote: "Accepts only canonical breakpoint keys and non-null safe values.",
+    allowedKeys: RESPONSIVE_STYLE_KEYS,
+    bounds: { maxEntries: RESPONSIVE_STYLE_KEYS.length },
+    securityNote: "Accepts only known style keys, canonical breakpoints and safe values of the key's type.",
   },
   {
     key: "visibility",

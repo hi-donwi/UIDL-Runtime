@@ -1,0 +1,68 @@
+@layer components {
+  .uidl-field { display: flex; flex-direction: column; min-width: 0; gap: 0.25rem; }
+  .uidl-field-label { font-size: 0.875em; font-weight: 500; line-height: 1.5; color: var(--_ink); }
+  .uidl-required { margin-inline-start: 0.25rem; color: var(--uidl-danger); }
+  .uidl-field-help { font-size: max(0.75rem, 0.8125em); color: var(--_ink-2); }
+  .uidl-field-error { display: flex; gap: 0.25rem; font-size: max(0.75rem, 0.8125em); color: var(--uidl-danger); }
+  .uidl-field-error > svg { width: 1em; height: 1em; flex-shrink: 0; margin-block-start: 0.2em; }
+
+  .uidl-control {
+    box-sizing: border-box;
+    width: 100%;
+    min-width: 0;
+    min-height: var(--uidl-control-height);
+    padding: 0.375rem 0.75rem;
+    border: 1px solid var(--_line);
+    border-radius: var(--uidl-radius-control, 0.375rem);
+    background-color: var(--_bg);
+    color: var(--_ink);
+    font: inherit;
+    line-height: 1.5;
+  }
+  .uidl-control-sm { min-height: calc(var(--uidl-control-height) - 0.25rem); padding-block: 0.25rem; }
+  .uidl-form-row .uidl-control-sm { min-height: var(--uidl-control-height); }
+  /* A document that asks for no box keeps a visible baseline. */
+  .uidl-control-flush { border-width: 0 0 1px; border-radius: 0; }
+  .uidl-control::placeholder { color: var(--_ink-2); opacity: 1; }
+  .uidl-control:hover:not(:disabled, :read-only) { border-color: var(--_ink-2); }
+  .uidl-control:focus-visible { outline: 2px solid var(--_focus); outline-offset: 1px; border-color: var(--_focus); }
+  .uidl-control[aria-invalid="true"] { border-color: var(--uidl-danger); box-shadow: inset 0 0 0 1px var(--uidl-danger); }
+  input.uidl-control:read-only, textarea.uidl-control:read-only { background-color: var(--_fill); }
+  .uidl-control:disabled { background-color: var(--_fill); color: var(--_ink-2); border-style: dashed; cursor: not-allowed; }
+  .dark .uidl-control, .dark.uidl-control { color-scheme: dark; }
+  textarea.uidl-control { resize: vertical; }
+  select.uidl-control {
+    appearance: none;
+    cursor: pointer;
+    padding-inline-end: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%236b7280' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.5rem center;
+    background-size: 1rem;
+  }
+  [dir="rtl"] select.uidl-control { background-position: left 0.5rem center; }
+  .uidl-input-short { max-width: 14rem; }
+
+  .uidl-check-field, .uidl-radio-group { display: flex; flex-direction: column; min-width: 0; gap: 0.25rem; }
+  .uidl-check { display: flex; align-items: flex-start; gap: 0.5rem; min-height: 2.5rem; padding-block: 0.5rem; line-height: 1.5; color: var(--_ink); cursor: pointer; }
+  .uidl-check > input {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    margin: calc((1.5em - 1.125rem) / 2) 0 0;
+    accent-color: var(--_focus);
+    cursor: pointer;
+  }
+  .uidl-check > input:focus-visible { outline: 2px solid var(--_focus); outline-offset: 2px; }
+  .uidl-check:has(> input:disabled) { color: var(--_ink-2); cursor: not-allowed; }
+  .dark .uidl-check > input { color-scheme: dark; }
+  .uidl-radio-group .uidl-check { min-height: 2rem; padding-block: 0.25rem; }
+
+  .uidl-switch { display: inline-block; flex-shrink: 0; border: 1px solid transparent; cursor: pointer; }
+  .uidl-switch:focus-visible { outline: 2px solid var(--color-accent, #2563eb); outline-offset: 2px; }
+  .uidl-switch:disabled { opacity: 0.5; cursor: not-allowed; }
+
+  .uidl-upload-drop { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem; border: 1px dashed var(--_line); border-radius: var(--uidl-radius-card, 0.75rem); }
+  .uidl-file-input + label[aria-disabled="true"] { opacity: 0.55; cursor: not-allowed; }
+  .uidl-file-input:focus-visible + label { outline: 2px solid var(--_focus); outline-offset: 2px; }
+}

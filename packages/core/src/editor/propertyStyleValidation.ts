@@ -6,9 +6,11 @@ import {
   pushError,
   type PropertyValidationError,
 } from "./propertyGuards";
+import { RESPONSIVE_STYLE_KEYS, responsiveScalarSchema } from "./responsiveSchema";
 
 const STYLE_KEY_SET = new Set<string>(STYLE_INTENT_KEYS);
 const BREAKPOINT_SET = new Set<string>(RESPONSIVE_BREAKPOINTS);
+const RESPONSIVE_KEY_SET = new Set<string>(RESPONSIVE_STYLE_KEYS);
 
 export function validateStyleScalar(
   key: string,
@@ -73,26 +75,33 @@ export function validateStylePatch(value: unknown, maxEntries: number, errors: P
   }
 }
 
-function validateResponsiveOverride(bp: string, override: unknown, errors: PropertyValidationError[]): void {
-  const at = `responsive.${bp}`;
+function validateResponsiveField(key: string, map: unknown, errors: PropertyValidationError[]): void {
+  const at = `responsive.${key}`;
+  if (isReservedKey(key) || !RESPONSIVE_KEY_SET.has(key)) {
+    pushError(errors, at, "UNKNOWN_STYLE_KEY", `Style key "${key}" cannot be set per breakpoint.`);
+    return;
+  }
+  if (!isPlainObject(map)) {
+    pushError(errors, at, "INVALID_TYPE", `Responsive "${key}" must map breakpoints to values.`);
+    return;
+  }
+  const entries = Object.entries(map);
+  if (entries.length === 0) {
+    pushError(errors, at, "EMPTY_RESPONSIVE_MAP", `Responsive map for "${key}" must not be empty.`);
+  }
+  for (const [bp, value] of entries) {
+    validateResponsiveValue(key, bp, value, errors);
+  }
+}
+
+function validateResponsiveValue(key: string, bp: string, value: unknown, errors: PropertyValidationError[]): void {
+  const at = `responsive.${key}.${bp}`;
   if (!BREAKPOINT_SET.has(bp)) {
     pushError(errors, at, "INVALID_BREAKPOINT", `Unknown breakpoint "${bp}".`);
-    return;
-  }
-  if (override === null || override === undefined) {
-    pushError(errors, at, "INVALID_VALUE", `Responsive value for "${bp}" must not be null or undefined.`);
-    return;
-  }
-  if (!isPlainObject(override)) {
-    validateStyleScalar(bp, override, at, errors);
-    return;
-  }
-  for (const [styleKey, styleVal] of Object.entries(override)) {
-    if (isReservedKey(styleKey) || !STYLE_KEY_SET.has(styleKey)) {
-      pushError(errors, `${at}.${styleKey}`, "UNKNOWN_STYLE_KEY", `Style key "${styleKey}" is not permitted.`);
-      continue;
-    }
-    validateStyleScalar(styleKey, styleVal, `${at}.${styleKey}`, errors);
+  } else if (!responsiveScalarSchema(key).safeParse(value).success) {
+    pushError(errors, at, "INVALID_STYLE_VALUE", `Value of "${key}" at "${bp}" has the wrong type.`);
+  } else {
+    validateStyleScalar(key, value, at, errors);
   }
 }
 
@@ -103,14 +112,14 @@ export function validateResponsivePatch(value: unknown, maxEntries: number, erro
   }
   const entries = Object.entries(value);
   if (entries.length === 0) {
-    pushError(errors, "responsive", "EMPTY_RESPONSIVE_MAP", "Responsive patch must include at least one breakpoint.");
+    pushError(errors, "responsive", "EMPTY_RESPONSIVE_MAP", "Responsive patch must include at least one style key.");
     return;
   }
   if (entries.length > maxEntries) {
     pushError(errors, "responsive", "MAX_ENTRIES_EXCEEDED", `Responsive patch exceeds maximum entries (${maxEntries}).`);
     return;
   }
-  for (const [bp, override] of entries) {
-    validateResponsiveOverride(bp, override, errors);
+  for (const [key, map] of entries) {
+    validateResponsiveField(key, map, errors);
   }
 }

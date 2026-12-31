@@ -1,4 +1,6 @@
-import type { ComponentEventDescriptor, ComponentPropDescriptor, ComponentPropType, WidgetManifest } from "../types";
+import type { WidgetManifest } from "../types";
+import { closeEvent, containerProps, event, fieldTextProps, formControlProps, optionProps, prop, textProps } from "./descriptors";
+import { dataTableEvents, dataTableProps } from "./dataTableDescriptors";
 import {
   Container,
   Row,
@@ -33,6 +35,7 @@ import {
   Popover,
   Dialog,
   Snackbar,
+  DescriptionList,
 } from "../components/primitives";
 import { BarcodeSVG, DataMatrixSVG, QRCodeSVG } from "../components/BarcodeAndQRCode";
 import { IconWidget } from "../components/icons";
@@ -40,43 +43,6 @@ import { FileUpload } from "../components/FileUpload";
 import { RichText } from "../components/RichText";
 import { CalendarView } from "../components/CalendarView";
 
-function prop(
-  name: string,
-  type: ComponentPropType,
-  description?: string,
-  options: Omit<ComponentPropDescriptor, "name" | "type" | "description"> = {},
-): ComponentPropDescriptor {
-  return { name, type, ...(description ? { description } : {}), ...options };
-}
-
-function event(name: string, payload: ComponentEventDescriptor["payload"], description?: string): ComponentEventDescriptor {
-  return { name, payload, ...(description ? { description } : {}) };
-}
-
-const containerProps = [prop("className", "string"), prop("style", "object")];
-const textProps = [
-  prop("value", "string", "Visible text content.", { bindable: true }),
-  prop("heading", "enum", "Render as h1-h6 instead of a paragraph.", { values: ["1", "2", "3", "4", "5", "6"] }),
-  prop("format", "enum", "Print a bound numeric/date value the way a list cell would.", {
-    values: ["text", "currency", "number", "integer", "date", "status", "check"],
-  }),
-  prop("locale", "string", "BCP 47 tag used when `format` is set."),
-  prop("currency", "string", "ISO 4217 code used when `format` is `currency`."),
-];
-const formControlProps = [
-  prop("label", "string"),
-  prop("aria-label", "string", "Accessible name, for a control whose visible label is a sibling node (TwoColumnForm rows)."),
-
-  prop("value", "string", "Controlled field value.", { bindable: true }),
-  prop("placeholder", "string"),
-  prop("error", "string"),
-  prop("size", "enum", "Meridian control density.", { values: ["small", "large"] }),
-  prop("border", "boolean"),
-  prop("disabled", "boolean"),
-  prop("readOnly", "boolean"),
-];
-const optionProps = [prop("options", "array", "Array of { value, label, disabled? } options.")];
-const closeEvent = event("onClose", "close", "Fires when the component requests dismissal.");
 const parity = (android: "list" | "text" | "unavailable", flutter = android, rust = android) => ({ android: { supported: false, fallback: android }, flutter: { supported: false, fallback: flutter }, rust: { supported: false, fallback: rust } });
 
 export const defaultWidgets: WidgetManifest[] = [
@@ -170,13 +136,15 @@ export const defaultWidgets: WidgetManifest[] = [
     defaultProps: {},
     propDescriptors: [
       prop("label", "string", "Button label text."),
-      prop("variant", "enum", "Meridian button variant.", { values: ["primary", "secondary"] }),
+      prop("variant", "enum", "Button variant. `danger` marks a destructive action, `ghost` draws no fill.", { values: ["primary", "secondary", "danger", "ghost"] }),
       prop("icon", "boolean", "Use compact icon-button padding."),
       prop("iconName", "string", "Optional leading or trailing icon from ICON_NAMES."),
       prop("iconPosition", "enum", "Icon placement.", { values: ["start", "end"] }),
       prop("background", "boolean"),
       prop("padding", "boolean"),
       prop("disabled", "boolean"),
+      prop("loading", "boolean", "An action is running: a spinner shows and a second click does nothing.", { bindable: true }),
+      prop("confirm", "object", "Asks first: { title, content?, confirmLabel?, cancelLabel? }. onClick runs on confirmation."),
     ],
     events: ["onClick"],
     eventDescriptors: [event("onClick", "event")],
@@ -200,7 +168,12 @@ export const defaultWidgets: WidgetManifest[] = [
     category: "form",
     acceptsChildren: false,
     defaultProps: {},
-    propDescriptors: [...formControlProps, prop("obscureText", "boolean", "Mask the value as it is typed, for a password.")],
+    propDescriptors: [
+      ...formControlProps,
+      prop("obscureText", "boolean", "Mask the value as it is typed, for a password."),
+      prop("valueType", "enum", "Kind of value, for the keyboard and picker it brings.", { values: ["text", "search", "email", "tel", "url", "number", "date"] }),
+      prop("inputMode", "string", "Keyboard hint, such as `decimal`, for a text input."),
+    ],
     events: ["onChange", "onBlur", "onFocus"],
     eventDescriptors: [event("onChange", "value"), event("onBlur", "event"), event("onFocus", "event")],
   },
@@ -210,7 +183,7 @@ export const defaultWidgets: WidgetManifest[] = [
     category: "form",
     acceptsChildren: false,
     defaultProps: {},
-    propDescriptors: [prop("label", "string"), prop("aria-label", "string"), prop("checked", "boolean", "Controlled checked state.", { bindable: true }), prop("disabled", "boolean")],
+    propDescriptors: [prop("label", "string"), prop("aria-label", "string"), prop("checked", "boolean", "Controlled checked state.", { bindable: true }), prop("disabled", "boolean"), prop("error", "string"), ...fieldTextProps],
     events: ["onChange"],
     eventDescriptors: [event("onChange", "value")],
   },
@@ -265,7 +238,7 @@ export const defaultWidgets: WidgetManifest[] = [
     category: "form",
     acceptsChildren: false,
     defaultProps: {},
-    propDescriptors: [prop("label", "string"), prop("name", "string"), prop("value", "string", "Controlled selected value.", { bindable: true }), ...optionProps, prop("error", "string")],
+    propDescriptors: [prop("label", "string"), prop("name", "string"), prop("value", "string", "Controlled selected value.", { bindable: true }), ...optionProps, prop("error", "string"), ...fieldTextProps],
     events: ["onChange"],
     eventDescriptors: [event("onChange", "value")],
   },
@@ -301,34 +274,9 @@ export const defaultWidgets: WidgetManifest[] = [
     category: "data",
     acceptsChildren: false,
     defaultProps: {},
-    propDescriptors: [
-      prop("title", "string"),
-      prop("dataSource", "string", "Name of a document data source resolved to rows."),
-      prop(
-        "columns",
-        "array",
-        "Array of { key, label, align?, format?, statusColors?, width?, wrap?, hideBelow? } columns. `format` is one of text | currency | number | integer | date | status | check and drives how the value is printed (status renders a coloured pill; numeric formats right-align). `statusColors` maps a status column's own labels to pill colours (gray | orange | green | red | yellow | blue | indigo | pink | purple | teal), compared case-insensitively; unlisted labels use the built-in status colours. `width` is a CSS length (rem | em | px | ch | %) fixing the column width; columns without one share the rest. `wrap: true` wraps long text instead of truncating it. `hideBelow` (sm | md | lg) hides the column on narrower viewports.",
-      ),
-      prop("rows", "array", "Static row objects. Prefer dataSource for adapter-backed data."),
-      prop("rowActions", "array", "Array of { label, event?, visibleWhen? } row actions. visibleWhen is a UIDL expression evaluated against data.row for each row. Omit for a Meridian-style list where the row itself opens the record."),
-      prop("rowActionPresentation", "object", "Optional row action presentation: { mode: buttons | menu, triggerLabel?, triggerAriaLabel?, menuLabel?, columnAriaLabel? }. Defaults to inline buttons."),
-      prop("emptyMessage", "string"),
-      prop("showIndex", "boolean"),
-      prop("paginate", "boolean"),
-      prop("pageSizes", "array"),
-      prop(
-        "windowing",
-        "boolean",
-        "`false` renders every row. By default a table that shows more than 100 rows renders only the rows near the screen, and find in page finds only those. Turn windowing off when every row must be in the page, or when a cell can be taller than its row. Only `false` turns it off.",
-      ),
-      prop("locale", "string", "BCP 47 tag used to format date and numeric cells."),
-      prop("currency", "string", "ISO 4217 code used to format `currency` columns."),
-    ],
-    events: ["onRowAction", "onOpen"],
-    eventDescriptors: [
-      event("onRowAction", "rowAction", "Fires for row action buttons; named row action events are also supported."),
-      event("onOpen", "rowAction", "Fires when a row is activated (click or Enter/Space), with that row's data."),
-    ],
+    propDescriptors: dataTableProps,
+    events: ["onRowAction", "onOpen", "onSortChange"],
+    eventDescriptors: dataTableEvents,
     hideFromPalette: true,
   },
   {
@@ -402,7 +350,12 @@ export const defaultWidgets: WidgetManifest[] = [
     category: "navigation",
     acceptsChildren: true,
     defaultProps: {},
-    propDescriptors: containerProps,
+    propDescriptors: [
+      ...containerProps,
+      prop("collapsible", "boolean", "On a narrow screen, keep the entries behind a menu button."),
+      prop("menuLabel", "string", "Name of the menu button and of the navigation."),
+      prop("brand", "string", "Name shown beside the menu button on a narrow screen."),
+    ],
     hideFromPalette: true,
   },
   {
@@ -467,6 +420,7 @@ export const defaultWidgets: WidgetManifest[] = [
     propDescriptors: [
       prop("open", "boolean", "Controlled visibility.", { bindable: true }),
       prop("align", "enum", "Which edge the panel hangs from.", { values: ["start", "end"] }),
+      prop("label", "string", "Accessible name of the panel."),
       prop("className", "string"),
     ],
     events: ["onClose"],
@@ -588,6 +542,20 @@ export const defaultWidgets: WidgetManifest[] = [
     eventDescriptors: [event("onEventSelect", "event")],
     parity: parity("list"),
     hideFromPalette: true,
+  },
+  {
+    type: "DescriptionList",
+    component: DescriptionList,
+    category: "data",
+    acceptsChildren: false,
+    defaultProps: {},
+    propDescriptors: [
+      prop("items", "array", "Array of { label, value, format?, color? } facts. An item without a value is left out; `color` shows the value as a badge.", { bindable: true }),
+      prop("locale", "string", "BCP 47 tag used to format date and numeric values."),
+      prop("currency", "string", "ISO 4217 code used by `currency` values."),
+      ...containerProps,
+    ],
+    parity: parity("list"),
   },
   {
     type: "custom",

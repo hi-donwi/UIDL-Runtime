@@ -69,6 +69,10 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
       }
     }
     expect(content).toContain("compileFormPage");
+    for (const sibling of ["formControls.ts", "formRows.ts", "stateActions.ts"]) {
+      const source = readFileSync(resolve(import.meta.dirname ?? ".", "..", sibling), "utf-8");
+      expect(source).not.toMatch(/from\s+["'][^"']*(templates|@host-app|ErpModuleSpec)/);
+    }
     const importLines = content.split("\n").filter((l) => l.trim().startsWith("import "));
     const importsText = importLines.join("\n");
     for (const needle of ["@host-app", "templates", "ShoeCompany", "koperasi", "ErpModuleSpec"]) {
@@ -78,7 +82,7 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     for (const spec of fromSpecifiers) {
       // `../i18n/runtimeMessages` is the React-free runtime message catalog (it imports nothing).
       // `./conditions` is the recipes' own helper for conditions; it imports nothing either.
-      expect(spec).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\.\/i18n\/runtimeMessages|\.\/types(\.js)?|\.\/conditions(\.js)?)$/);
+      expect(spec).toMatch(/^(\.\.\/types|\.\.\/utils\/i18n|\.\.\/i18n\/runtimeMessages|\.\/types(\.js)?|\.\/conditions(\.js)?|\.\/formControls\.js|\.\/formRows\.js|\.\/stateActions\.js)$/);
     }
   });
 
@@ -240,8 +244,8 @@ describe("Form/detail recipe — fields/links/children/validation/lifecycle", ()
     const doc = compileFormPage(sampleMeta(), "new", { hostCapabilities: caps() });
     // labels live in Row's first child Text — check row label texts
     const rowLabels = collectNodes(doc.root, (n) => (n.id?.startsWith("row-") ?? false) && n.type === "Row")
-      .map((n) => (n as { children: Array<{ props?: Record<string, unknown> }> }).children[0] as { props: Record<string, unknown> })
-      .map((c) => c.props?.value as string);
+      .map((n) => (n as { children: Array<{ props?: Record<string, unknown> }> }).children[0] as { props?: Record<string, unknown> })
+      .map((c) => (c.props?.value ?? "") as string);
     expect(rowLabels.some((l) => l.includes("Pelanggan") && l.includes("*"))).toBe(true);
   });
 
